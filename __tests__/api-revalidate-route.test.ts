@@ -33,7 +33,7 @@ describe("POST /api/revalidate", () => {
     process.env.REVALIDATE_SECRET = originalSecret;
   });
 
-  it("revalidates the current edition when no year is provided", async () => {
+  it("revalidates all scopes for the current edition when no body is provided", async () => {
     const { POST } = await import("@/app/api/revalidate/route");
     const request = new Request("https://www.devbcn.com/api/revalidate", {
       method: "POST",
@@ -43,15 +43,17 @@ describe("POST /api/revalidate", () => {
     });
 
     const response = await POST(request as never);
-    const payload = (await response.json()) as { revalidated: boolean; year: string };
+    const payload = (await response.json()) as { revalidated: boolean; year: string; scope: string };
 
     expect(response.status).toBe(200);
     expect(payload.revalidated).toBe(true);
     expect(payload.year).toBe("2027");
-    expect(revalidateTagMock).toHaveBeenCalledWith("sessionize:2027", "default");
+    expect(payload.scope).toBe("all");
+    expect(revalidateTagMock).toHaveBeenCalledWith("sessionize:2027", { expire: 0 });
+    expect(revalidateTagMock).toHaveBeenCalledWith("sponsors:2027", { expire: 0 });
   });
 
-  it("revalidates the requested current edition when the payload includes a valid year", async () => {
+  it("revalidates only sessionize when scope is 'sessionize'", async () => {
     const { POST } = await import("@/app/api/revalidate/route");
     const request = new Request("https://www.devbcn.com/api/revalidate", {
       method: "POST",
@@ -59,16 +61,57 @@ describe("POST /api/revalidate", () => {
         authorization: "Bearer test-secret",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ year: "2027" }),
+      body: JSON.stringify({ year: "2027", scope: "sessionize" }),
     });
 
     const response = await POST(request as never);
-    const payload = (await response.json()) as { revalidated: boolean; year: string };
+    const payload = (await response.json()) as { revalidated: boolean; year: string; scope: string };
 
     expect(response.status).toBe(200);
     expect(payload.revalidated).toBe(true);
     expect(payload.year).toBe("2027");
-    expect(revalidateTagMock).toHaveBeenCalledWith("sessionize:2027", "default");
+    expect(payload.scope).toBe("sessionize");
+    expect(revalidateTagMock).toHaveBeenCalledTimes(1);
+    expect(revalidateTagMock).toHaveBeenCalledWith("sessionize:2027", { expire: 0 });
+  });
+
+  it("revalidates only sponsors when scope is 'sponsors'", async () => {
+    const { POST } = await import("@/app/api/revalidate/route");
+    const request = new Request("https://www.devbcn.com/api/revalidate", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer test-secret",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ year: "2027", scope: "sponsors" }),
+    });
+
+    const response = await POST(request as never);
+    const payload = (await response.json()) as { revalidated: boolean; year: string; scope: string };
+
+    expect(response.status).toBe(200);
+    expect(payload.scope).toBe("sponsors");
+    expect(revalidateTagMock).toHaveBeenCalledTimes(1);
+    expect(revalidateTagMock).toHaveBeenCalledWith("sponsors:2027", { expire: 0 });
+  });
+
+  it("rejects invalid revalidation scopes", async () => {
+    const { POST } = await import("@/app/api/revalidate/route");
+    const request = new Request("https://www.devbcn.com/api/revalidate", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer test-secret",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ year: "2027", scope: "unknown" }),
+    });
+
+    const response = await POST(request as never);
+    const payload = (await response.json()) as { message: string };
+
+    expect(response.status).toBe(400);
+    expect(payload.message).toBe("Invalid revalidation scope");
+    expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 
   it("rejects archived editions", async () => {

@@ -1,7 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getPortalAccess } from "@/lib/auth/portal-access";
+import { getSponsorsTag } from "@/lib/revalidate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createRouteHandlerClient } from "@/lib/supabase/server";
 
@@ -118,6 +120,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: contactsInsertError.message }, { status: 500 });
     }
   }
+
+  revalidateTag(getSponsorsTag(payload.data.edition.trim()), { expire: 0 });
 
   return NextResponse.json({ ok: true, sponsorId: sponsor.id });
 }
