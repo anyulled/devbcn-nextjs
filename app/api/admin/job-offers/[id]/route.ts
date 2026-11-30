@@ -1,5 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
+import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { CURRENT_EDITION } from "@/config/editions";
+import { getSponsorsTag } from "@/lib/revalidate";
+import { createClient } from "@/lib/supabase/server";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -28,6 +31,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  const sponsorRow = data?.sponsor_id ? (await supabase.from("sponsors").select("edition").eq("id", data.sponsor_id).maybeSingle()).data : null;
+  const editionToRevalidate = sponsorRow?.edition || CURRENT_EDITION;
+  revalidateTag(getSponsorsTag(editionToRevalidate), { expire: 0 });
 
   return NextResponse.json(data);
 }

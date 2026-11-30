@@ -7,6 +7,7 @@
  * Uses schema-dts for TypeScript type safety and autocomplete support.
  */
 
+import { getEditionConfig } from "@/config/editions";
 import type { EditionConfig } from "@/config/editions/types";
 import type { Company, JobOffer } from "@/config/job-offers/types";
 import type { Speaker, Talk, TalkSpeaker } from "@/hooks/types";
@@ -178,7 +179,7 @@ export function generateJobPostingSchema(jobOffer: JobOffer, company: Company, y
     "@type": "JobPosting",
     title: jobOffer.title,
     description: jobOffer.text,
-    datePosted: new Date().toISOString(),
+    datePosted: getEditionConfig(year).event.startDay.toISOString(),
     jobLocation: {
       "@type": "Place",
       address: {

@@ -30,7 +30,7 @@ jest.mock("@/lib/shared/talk-filters", () => ({
   filterTalks: jest.fn((talks: unknown[]) => talks),
 }));
 
-jest.mock("@/hooks/useTalks", () => ({
+jest.mock("@/lib/shared/talk-metadata", () => ({
   __esModule: true,
   groupTalksByTrack: jest.fn((talks: Talk[]) => {
     const map = new Map<string, Talk[]>();

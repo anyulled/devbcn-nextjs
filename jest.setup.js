@@ -5,6 +5,15 @@ jest.mock("@vercel/analytics", () => ({
   track: jest.fn(),
 }));
 
+jest.mock("next/cache", () => ({
+  __esModule: true,
+  cacheLife: jest.fn(),
+  cacheTag: jest.fn(),
+  revalidateTag: jest.fn(),
+  revalidatePath: jest.fn(),
+  updateTag: jest.fn(),
+}));
+
 if (typeof window !== "undefined" && !window.matchMedia) {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
