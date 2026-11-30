@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller, UseFormRegister, FieldErrors, Control } from "react-hook-form";
 import { SupabaseClient } from "@supabase/supabase-js";

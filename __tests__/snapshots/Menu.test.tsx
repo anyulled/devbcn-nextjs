@@ -1,5 +1,4 @@
 import { expect, describe, it, jest } from "@jest/globals";
-import React from "react";
 import { render } from "@testing-library/react";
 import Menu from "../../components/layout/Menu";
 import "@testing-library/jest-dom";

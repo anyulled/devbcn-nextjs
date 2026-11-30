@@ -2,7 +2,6 @@ import { describe, expect, it, jest, beforeEach } from "@jest/globals";
 import "@testing-library/jest-dom";
 import "@testing-library/jest-dom/jest-globals";
 import { render, screen } from "@testing-library/react";
-import React from "react";
 import type { Talk } from "@/hooks/types";
 type TalkQuestionAnswer = Talk["questionAnswers"][number];
 

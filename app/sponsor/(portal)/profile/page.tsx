@@ -1,4 +1,3 @@
-import React from "react";
 import { createClient } from "@/lib/supabase/server";
 import SponsorProfileForm from "@/components/sponsor/SponsorProfileForm";
 import { redirect } from "next/navigation";
