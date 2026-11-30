@@ -178,7 +178,7 @@ export function generateJobPostingSchema(jobOffer: JobOffer, company: Company, y
     "@type": "JobPosting",
     title: jobOffer.title,
     description: jobOffer.text,
-    datePosted: new Date().toISOString(),
+    ...(jobOffer.datePosted ? { datePosted: jobOffer.datePosted } : {}),
     jobLocation: {
       "@type": "Place",
       address: {

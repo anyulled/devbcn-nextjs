@@ -201,10 +201,10 @@ export default function Section3({ year = "2026" }: Readonly<{ year?: string }>)
                               <div className="col-lg-5">
                                 <div className="img1">
                                   <Image
-                                    src="/assets/img/features/ama-sessions.png"
-                                    alt="AMA Sessions"
-                                    width={567}
-                                    height={567}
+                                    src="/assets/img/features/ama-session-discussion.jpg"
+                                    alt="Attendees at a DevBcn AMA session"
+                                    width={1024}
+                                    height={682}
                                     sizes="(max-width: 991px) 90vw, 220px"
                                   />
                                 </div>
@@ -234,10 +234,10 @@ export default function Section3({ year = "2026" }: Readonly<{ year?: string }>)
                               <div className="col-lg-5">
                                 <div className="img1">
                                   <Image
-                                    src="/assets/img/features/speaking-mentoring.png"
-                                    alt="Speaking Mentoring"
-                                    width={567}
-                                    height={567}
+                                    src="/assets/img/features/speaking-mentoring-session.jpg"
+                                    alt="Attendees at a DevBcn speaking mentoring session"
+                                    width={1024}
+                                    height={682}
                                     sizes="(max-width: 991px) 90vw, 220px"
                                   />
                                 </div>

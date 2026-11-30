@@ -1,6 +1,15 @@
 import { describe, expect, it } from "@jest/globals";
 import { CURRENT_EDITION } from "@/config/editions";
-import { getOpenGraphCacheControl, getSessionizeFetchOptions, getSessionizeTag, isArchivedEditionYear } from "@/lib/revalidate";
+import {
+  DEFAULT_EDITION_CACHE_LIFE,
+  SCHEDULE_CACHE_LIFE,
+  getEditionCacheLife,
+  getEditionYearForCache,
+  getOpenGraphCacheControl,
+  getSessionizeTag,
+  getSponsorsTag,
+  isArchivedEditionYear,
+} from "@/lib/revalidate";
 
 describe("revalidate helpers", () => {
   it("identifies archived editions", () => {
@@ -11,27 +20,27 @@ describe("revalidate helpers", () => {
     expect(isArchivedEditionYear(CURRENT_EDITION)).toBe(false);
   });
 
-  it("returns immutable fetch options for archived editions", () => {
-    expect(getSessionizeFetchOptions("2023")).toEqual({
-      next: {
-        revalidate: false,
-        tags: ["sessionize:2023"],
-      },
-    });
+  it("normalizes edition years for cache keys", () => {
+    expect(getEditionYearForCache(2025)).toBe("2025");
+    expect(getEditionYearForCache("2027")).toBe("2027");
+    expect(getEditionYearForCache("default")).toBe(CURRENT_EDITION);
   });
 
-  it("returns timed revalidation for current edition", () => {
-    expect(getSessionizeFetchOptions(CURRENT_EDITION)).toEqual({
-      next: {
-        revalidate: 43200,
-        tags: [`sessionize:${CURRENT_EDITION}`],
-      },
-    });
+  it("returns 'max' cacheLife for archived editions", () => {
+    expect(getEditionCacheLife("2023", DEFAULT_EDITION_CACHE_LIFE)).toBe("max");
+    expect(getEditionCacheLife("2026", SCHEDULE_CACHE_LIFE)).toBe("max");
   });
 
-  it("keeps stable sessionize tags by year", () => {
+  it("returns resource-specific cacheLife for current edition", () => {
+    expect(getEditionCacheLife(CURRENT_EDITION, DEFAULT_EDITION_CACHE_LIFE)).toEqual(DEFAULT_EDITION_CACHE_LIFE);
+    expect(getEditionCacheLife(CURRENT_EDITION, SCHEDULE_CACHE_LIFE)).toEqual(SCHEDULE_CACHE_LIFE);
+  });
+
+  it("keeps stable sessionize and sponsors tags by year", () => {
     expect(getSessionizeTag("2024")).toBe("sessionize:2024");
     expect(getSessionizeTag(CURRENT_EDITION)).toBe(`sessionize:${CURRENT_EDITION}`);
+    expect(getSponsorsTag("2024")).toBe("sponsors:2024");
+    expect(getSponsorsTag(CURRENT_EDITION)).toBe(`sponsors:${CURRENT_EDITION}`);
   });
 
   it("returns immutable OpenGraph cache control for archived years", () => {

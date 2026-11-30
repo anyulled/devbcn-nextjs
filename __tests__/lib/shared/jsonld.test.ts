@@ -243,6 +243,10 @@ describe("JSON-LD Schema Generators", () => {
       expect(schema.description).toBe("We are looking for a senior frontend developer...");
       expect(schema.jobLocation).toBeDefined();
       expect(schema.hiringOrganization).toBeDefined();
+      expect(schema).not.toHaveProperty("datePosted");
+
+      const datePosted = "2026-05-12T10:00:00Z";
+      expect(generateJobPostingSchema({ ...mockJobOffer, datePosted }, mockCompany, "2026")).toHaveProperty("datePosted", datePosted);
     });
   });
 

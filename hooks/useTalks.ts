@@ -1,4 +1,6 @@
+import { cacheTag } from "next/cache";
 import { cache } from "react";
+import { applyEditionCacheLife, DEFAULT_EDITION_CACHE_LIFE, getEditionYearForCache, getSessionizeTag } from "@/lib/revalidate";
 import { fetchSessionizeEndpoint, type SessionizeFetchOptions } from "@/lib/server/sessionize";
 import { getTrackFromTalk } from "@/lib/shared/talk-metadata";
 import { SessionGroup, Speaker, Talk } from "./types";
@@ -14,10 +16,26 @@ export {
   groupTalksByTrack,
 } from "@/lib/shared/talk-metadata";
 
-export const getTalks = cache(async (year: string | number = "default", options?: SessionizeFetchOptions): Promise<SessionGroup[]> => {
-  const data = await fetchSessionizeEndpoint<SessionGroup[]>(year, "/view/Sessions", "talks", options);
+async function getTalksCached(normalizedYear: string): Promise<SessionGroup[]> {
+  "use cache";
+  applyEditionCacheLife(normalizedYear, DEFAULT_EDITION_CACHE_LIFE);
+  cacheTag(getSessionizeTag(normalizedYear));
+
+  const data = await fetchSessionizeEndpoint<SessionGroup[]>(normalizedYear, "/view/Sessions", "talks", { strict: true });
   return data ?? [];
-});
+}
+
+export async function getTalks(year: string | number = "default", options?: SessionizeFetchOptions): Promise<SessionGroup[]> {
+  const normalizedYear = getEditionYearForCache(year);
+  try {
+    return await getTalksCached(normalizedYear);
+  } catch (error) {
+    if (options?.strict) {
+      throw error;
+    }
+    return [];
+  }
+}
 
 export const getAllTalks = cache(async (year: string | number): Promise<Talk[]> => {
   const sessionGroups = await getTalks(year);

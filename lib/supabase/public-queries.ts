@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
+import { cacheTag } from "next/cache";
 import { Sponsors, Sponsor } from "@/config/editions/types";
 import { Company, JobOffer } from "@/config/job-offers/types";
+import { applyEditionCacheLife, DEFAULT_EDITION_CACHE_LIFE, getEditionYearForCache, getSponsorsTag } from "@/lib/revalidate";
 import { unstable_rethrow } from "next/navigation";
 
 const PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_STORAGE_SUPABASE_URL;
@@ -36,22 +38,24 @@ function mapCategory(categoryName: string): keyof Sponsors {
   return "basic";
 }
 
-/**
- * Fetches all sponsors for a specific edition from Supabase and
- * formats them into the legacy Sponsors object structure expected by Section4.
- */
-export async function getSponsorsForEdition(edition: string): Promise<Sponsors> {
+const EMPTY_SPONSORS: Sponsors = {
+  top: null,
+  premium: null,
+  regular: null,
+  communities: null,
+  basic: null,
+  media_partners: null,
+  supporters: null,
+};
+
+async function getSponsorsForEditionCached(normalizedEdition: string): Promise<Sponsors> {
+  "use cache";
+  applyEditionCacheLife(normalizedEdition, DEFAULT_EDITION_CACHE_LIFE);
+  cacheTag(getSponsorsTag(normalizedEdition));
+
   const supabase = getPublicClient();
   if (!supabase) {
-    return {
-      top: null,
-      premium: null,
-      regular: null,
-      communities: null,
-      basic: null,
-      media_partners: null,
-      supporters: null,
-    };
+    throw new Error("Public Supabase client is not configured");
   }
 
   const { data, error } = await supabase
@@ -65,23 +69,15 @@ export async function getSponsorsForEdition(edition: string): Promise<Sponsors> 
       category:sponsor_categories(name)
     `
     )
-    .eq("edition", edition)
+    .eq("edition", normalizedEdition)
     .in("status", ["published", "needs_review"]);
 
   const sponsorsData = data as unknown as SponsorRow[];
 
   if (error) {
-    console.error("Error fetching sponsors for edition", edition, error);
+    console.error("Error fetching sponsors for edition", normalizedEdition, error);
     unstable_rethrow(error);
-    return {
-      top: null,
-      premium: null,
-      regular: null,
-      communities: null,
-      basic: null,
-      media_partners: null,
-      supporters: null,
-    };
+    throw new Error(`Failed to fetch sponsors for edition ${normalizedEdition}`);
   }
 
   const grouped: Sponsors = {
@@ -126,15 +122,32 @@ export async function getSponsorsForEdition(edition: string): Promise<Sponsors> 
 }
 
 /**
- * Fetches all companies (sponsors) that have job offers for a specific edition.
+ * Fetches all sponsors for a specific edition from Supabase and
+ * formats them into the legacy Sponsors object structure expected by Section4.
  */
-export async function getJobOffersForEdition(edition: string): Promise<Company[]> {
+export async function getSponsorsForEdition(edition: string): Promise<Sponsors> {
+  if (!getPublicClient()) {
+    return { ...EMPTY_SPONSORS };
+  }
+  const normalizedEdition = getEditionYearForCache(edition);
+  try {
+    return await getSponsorsForEditionCached(normalizedEdition);
+  } catch (error) {
+    console.error("Falling back to empty sponsors for edition", normalizedEdition, error);
+    return { ...EMPTY_SPONSORS };
+  }
+}
+
+async function getJobOffersForEditionCached(normalizedEdition: string): Promise<Company[]> {
+  "use cache";
+  applyEditionCacheLife(normalizedEdition, DEFAULT_EDITION_CACHE_LIFE);
+  cacheTag(getSponsorsTag(normalizedEdition));
+
   const supabase = getPublicClient();
   if (!supabase) {
-    return [];
+    throw new Error("Public Supabase client is not configured");
   }
 
-  // Find all sponsors for the given edition
   const { data: sponsors, error: sponsorsError } = await supabase
     .from("sponsors")
     .select(
@@ -151,7 +164,7 @@ export async function getJobOffersForEdition(edition: string): Promise<Company[]
       instagram
     `
     )
-    .eq("edition", edition)
+    .eq("edition", normalizedEdition)
     .in("status", ["published", "needs_review"])
     .order("name");
 
@@ -160,14 +173,13 @@ export async function getJobOffersForEdition(edition: string): Promise<Company[]
     if (sponsorsError) {
       unstable_rethrow(sponsorsError);
     }
-    return [];
+    throw new Error(`Failed to fetch sponsors for job offers (${normalizedEdition})`);
   }
 
   const sponsorIds = sponsors.map((s) => s.id);
 
   if (sponsorIds.length === 0) return [];
 
-  // Find all job offers for those sponsors
   const { data: offers, error: offersError } = await supabase
     .from("job_offers")
     .select("*")
@@ -177,7 +189,7 @@ export async function getJobOffersForEdition(edition: string): Promise<Company[]
   if (offersError) {
     console.error("Error fetching job offers", offersError);
     unstable_rethrow(offersError);
-    return [];
+    throw new Error(`Failed to fetch job offers (${normalizedEdition})`);
   }
 
   const companies: Company[] = [];
@@ -192,6 +204,7 @@ export async function getJobOffersForEdition(edition: string): Promise<Company[]
         url: String(o.url ?? ""),
         text: String(o.text ?? ""),
         location: String(o.location ?? ""),
+        ...(o.date_posted ? { datePosted: String(o.date_posted) } : {}),
       }));
 
       companies.push({
@@ -211,12 +224,29 @@ export async function getJobOffersForEdition(edition: string): Promise<Company[]
 }
 
 /**
- * Fetches a single company and its job offers for a specific edition using the company slug.
+ * Fetches all companies (sponsors) that have job offers for a specific edition.
  */
-export async function getCompanyJobOffersForEditionBySlug(edition: string, companySlug: string): Promise<Company | null> {
+export async function getJobOffersForEdition(edition: string): Promise<Company[]> {
+  if (!getPublicClient()) {
+    return [];
+  }
+  const normalizedEdition = getEditionYearForCache(edition);
+  try {
+    return await getJobOffersForEditionCached(normalizedEdition);
+  } catch (error) {
+    console.error("Falling back to empty job offers for edition", normalizedEdition, error);
+    return [];
+  }
+}
+
+async function getCompanyJobOffersForEditionBySlugCached(normalizedEdition: string, companySlug: string): Promise<Company | null> {
+  "use cache";
+  applyEditionCacheLife(normalizedEdition, DEFAULT_EDITION_CACHE_LIFE);
+  cacheTag(getSponsorsTag(normalizedEdition));
+
   const supabase = getPublicClient();
   if (!supabase) {
-    return null;
+    throw new Error("Public Supabase client is not configured");
   }
 
   const { data: sponsors, error: sponsorsError } = await supabase
@@ -235,7 +265,7 @@ export async function getCompanyJobOffersForEditionBySlug(edition: string, compa
       instagram
     `
     )
-    .eq("edition", edition)
+    .eq("edition", normalizedEdition)
     .in("status", ["published", "needs_review"]);
 
   if (sponsorsError || !sponsors) {
@@ -243,7 +273,7 @@ export async function getCompanyJobOffersForEditionBySlug(edition: string, compa
     if (sponsorsError) {
       unstable_rethrow(sponsorsError);
     }
-    return null;
+    throw new Error(`Failed to fetch sponsor for job offers (${normalizedEdition})`);
   }
 
   const sponsor = sponsors.find((currentSponsor) => sponsorSlugFromName(currentSponsor.name) === companySlug);
@@ -252,6 +282,22 @@ export async function getCompanyJobOffersForEditionBySlug(edition: string, compa
   }
 
   return buildCompanyFromSponsorAndOffers(supabase, sponsor);
+}
+
+/**
+ * Fetches a single company and its job offers for a specific edition using the company slug.
+ */
+export async function getCompanyJobOffersForEditionBySlug(edition: string, companySlug: string): Promise<Company | null> {
+  if (!getPublicClient()) {
+    return null;
+  }
+  const normalizedEdition = getEditionYearForCache(edition);
+  try {
+    return await getCompanyJobOffersForEditionBySlugCached(normalizedEdition, companySlug);
+  } catch (error) {
+    console.error("Falling back to null company job offers", normalizedEdition, companySlug, error);
+    return null;
+  }
 }
 
 async function buildCompanyFromSponsorAndOffers(
@@ -275,7 +321,7 @@ async function buildCompanyFromSponsorAndOffers(
   if (offersError) {
     console.error("Error fetching company job offers", offersError);
     unstable_rethrow(offersError);
-    return null;
+    throw new Error(`Failed to fetch company job offers for sponsor ${sponsor.id}`);
   }
 
   if (!offers || offers.length === 0) {
@@ -288,6 +334,7 @@ async function buildCompanyFromSponsorAndOffers(
     url: String(offer.url ?? ""),
     text: String(offer.text ?? ""),
     location: String(offer.location ?? ""),
+    ...(offer.date_posted ? { datePosted: String(offer.date_posted) } : {}),
   }));
 
   return {

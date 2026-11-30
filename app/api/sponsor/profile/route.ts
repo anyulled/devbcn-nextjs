@@ -1,7 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getPortalAccess } from "@/lib/auth/portal-access";
+import { getSponsorsTag } from "@/lib/revalidate";
 import { createRouteHandlerClient } from "@/lib/supabase/server";
 
 const sponsorProfileSchema = z.object({
@@ -66,7 +68,7 @@ export async function PUT(request: Request) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", sponsorId)
-    .select("id")
+    .select("edition")
     .maybeSingle();
 
   if (error) {
@@ -75,6 +77,10 @@ export async function PUT(request: Request) {
 
   if (!updatedSponsor) {
     return NextResponse.json({ error: "Update was blocked or no matching sponsor record was found." }, { status: 403 });
+  }
+
+  if (updatedSponsor.edition) {
+    revalidateTag(getSponsorsTag(updatedSponsor.edition), { expire: 0 });
   }
 
   return NextResponse.json({ ok: true });

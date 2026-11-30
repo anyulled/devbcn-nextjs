@@ -1,7 +1,7 @@
 "use client";
 
 import { Talk } from "@/hooks/types";
-import { groupTalksByTrack } from "@/hooks/useTalks";
+import { groupTalksByTrack } from "@/lib/shared/talk-metadata";
 import { filterTalks } from "@/lib/shared/talk-filters";
 import { AnimatePresence, motion } from "framer-motion";
 import { useSearchParams } from "next/navigation";

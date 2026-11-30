@@ -1,7 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getPortalAccess } from "@/lib/auth/portal-access";
+import { getSponsorsTag } from "@/lib/revalidate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createRouteHandlerClient } from "@/lib/supabase/server";
 
@@ -97,12 +99,14 @@ export async function POST(request: Request) {
       bluesky: normalizeOptionalString(payload.data.bluesky),
       instagram: normalizeOptionalString(payload.data.instagram),
     })
-    .select("id")
+    .select("id, edition")
     .single();
 
   if (sponsorInsertError || !sponsor) {
     return NextResponse.json({ error: sponsorInsertError?.message || "Failed to create sponsor" }, { status: 500 });
   }
+
+  revalidateTag(getSponsorsTag(sponsor.edition), { expire: 0 });
 
   if (normalizedContacts.length > 0) {
     const { error: contactsInsertError } = await supabase.from("sponsor_users").insert(

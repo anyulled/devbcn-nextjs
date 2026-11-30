@@ -1,11 +1,29 @@
+import { cacheTag } from "next/cache";
 import { cache } from "react";
+import { applyEditionCacheLife, DEFAULT_EDITION_CACHE_LIFE, getEditionYearForCache, getSessionizeTag } from "@/lib/revalidate";
 import { fetchSessionizeEndpoint, type SessionizeFetchOptions } from "@/lib/server/sessionize";
 import { Speaker } from "./types";
 
-export const getSpeakers = cache(async (year: string | number = "default", options?: SessionizeFetchOptions): Promise<Speaker[]> => {
-  const speakers = await fetchSessionizeEndpoint<Speaker[]>(year, "/view/Speakers", "speakers", options);
+async function getSpeakersCached(normalizedYear: string): Promise<Speaker[]> {
+  "use cache";
+  applyEditionCacheLife(normalizedYear, DEFAULT_EDITION_CACHE_LIFE);
+  cacheTag(getSessionizeTag(normalizedYear));
+
+  const speakers = await fetchSessionizeEndpoint<Speaker[]>(normalizedYear, "/view/Speakers", "speakers", { strict: true });
   return speakers ?? [];
-});
+}
+
+export async function getSpeakers(year: string | number = "default", options?: SessionizeFetchOptions): Promise<Speaker[]> {
+  const normalizedYear = getEditionYearForCache(year);
+  try {
+    return await getSpeakersCached(normalizedYear);
+  } catch (error) {
+    if (options?.strict) {
+      throw error;
+    }
+    return [];
+  }
+}
 
 const getSpeakersMap = cache(async (year: string | number): Promise<Map<string, Speaker>> => {
   const speakers = await getSpeakers(year);
