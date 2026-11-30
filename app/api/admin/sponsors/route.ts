@@ -99,12 +99,14 @@ export async function POST(request: Request) {
       bluesky: normalizeOptionalString(payload.data.bluesky),
       instagram: normalizeOptionalString(payload.data.instagram),
     })
-    .select("id")
+    .select("id, edition")
     .single();
 
   if (sponsorInsertError || !sponsor) {
     return NextResponse.json({ error: sponsorInsertError?.message || "Failed to create sponsor" }, { status: 500 });
   }
+
+  revalidateTag(getSponsorsTag(sponsor.edition), { expire: 0 });
 
   if (normalizedContacts.length > 0) {
     const { error: contactsInsertError } = await supabase.from("sponsor_users").insert(
@@ -120,8 +122,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: contactsInsertError.message }, { status: 500 });
     }
   }
-
-  revalidateTag(getSponsorsTag(payload.data.edition.trim()), { expire: 0 });
 
   return NextResponse.json({ ok: true, sponsorId: sponsor.id });
 }

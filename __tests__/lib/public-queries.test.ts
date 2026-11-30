@@ -112,7 +112,9 @@ describe("getCompanyJobOffersForEditionBySlug", () => {
         error: null,
       },
       offersResult: {
-        data: [{ id: 10, title: "Frontend Engineer", url: "https://acme.dev/jobs/10", text: "Details", location: "Barcelona" }],
+        data: [
+          { id: 10, title: "Frontend Engineer", url: "https://acme.dev/jobs/10", text: "Details", location: "Barcelona", date_posted: "2026-05-12T10:00:00Z" },
+        ],
         error: null,
       },
     });
@@ -135,6 +137,7 @@ describe("getCompanyJobOffersForEditionBySlug", () => {
           url: "https://acme.dev/jobs/10",
           text: "Details",
           location: "Barcelona",
+          datePosted: "2026-05-12T10:00:00Z",
         },
       ],
     });

@@ -3,23 +3,12 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, Controller, UseFormRegister, FieldErrors, Control } from "react-hook-form";
-import { SupabaseClient } from "@supabase/supabase-js";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import dynamic from "next/dynamic";
-import { createClient } from "@/lib/supabase/client";
+import { jobOfferSchema, type JobOfferValues } from "@/lib/shared/job-offer-form";
 
 // Dynamic import for the markdown editor to avoid SSR issues
 const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
-
-const jobOfferSchema = z.object({
-  title: z.string().min(3, "Title is too short").max(255, "Title is too long"),
-  location: z.string().max(255, "Location is too long").optional(),
-  url: z.string().pipe(z.string().url("Invalid URL")).optional().or(z.literal("")),
-  text: z.string().min(10, "Description is too short").max(5000, "Description cannot exceed 5000 characters"),
-});
-
-type JobOfferValues = z.infer<typeof jobOfferSchema>;
 
 interface JobOfferFormProps {
   sponsorId: string;
@@ -101,38 +90,21 @@ function useJobOfferForm(initialData?: Partial<JobOfferValues> & { id?: string }
   });
 }
 
-async function handleJobOfferSubmit({
-  values,
-  supabase,
-  sponsorId,
-  initialId,
-}: {
-  values: JobOfferValues;
-  supabase: SupabaseClient;
-  sponsorId: string;
-  initialId?: string;
-}) {
-  if (initialId) {
-    const { error } = await supabase
-      .from("job_offers")
-      .update({
-        ...values,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", initialId);
-    if (error) throw error;
-  } else {
-    const { error } = await supabase.from("job_offers").insert({
-      ...values,
-      sponsor_id: sponsorId,
-    });
-    if (error) throw error;
+async function handleJobOfferSubmit(values: JobOfferValues, sponsorId: string, id?: string) {
+  const response = await fetch("/api/sponsor/job-offers", {
+    method: id ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...values, sponsorId, id }),
+  });
+
+  if (!response.ok) {
+    const { error } = await response.json();
+    throw new Error(error || "Failed to save job offer");
   }
 }
 
 export default function JobOfferForm({ sponsorId, initialData }: Readonly<JobOfferFormProps>) {
   const router = useRouter();
-  const supabase = createClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -151,12 +123,7 @@ export default function JobOfferForm({ sponsorId, initialData }: Readonly<JobOff
     setErrorMessage(null);
 
     try {
-      await handleJobOfferSubmit({
-        values,
-        supabase,
-        sponsorId,
-        initialId: initialData?.id,
-      });
+      await handleJobOfferSubmit(values, sponsorId, initialData?.id);
       router.push("/sponsor/job-offers");
       router.refresh();
     } catch (err) {

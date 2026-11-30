@@ -61,6 +61,7 @@ CREATE TABLE job_offers (
     location VARCHAR(255),
     url VARCHAR(255),
     text TEXT CHECK (char_length(text) <= 5000),
+    date_posted TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );

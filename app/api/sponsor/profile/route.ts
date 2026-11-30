@@ -41,11 +41,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { data: currentSponsor, error: currentSponsorError } = await supabase
-    .from("sponsors")
-    .select("status, edition")
-    .eq("id", payload.data.sponsorId)
-    .single();
+  const { data: currentSponsor, error: currentSponsorError } = await supabase.from("sponsors").select("status").eq("id", payload.data.sponsorId).single();
 
   if (currentSponsorError || !currentSponsor) {
     return NextResponse.json({ error: "Sponsor not found" }, { status: 404 });
@@ -72,7 +68,7 @@ export async function PUT(request: Request) {
       updated_at: new Date().toISOString(),
     })
     .eq("id", sponsorId)
-    .select("id")
+    .select("edition")
     .maybeSingle();
 
   if (error) {
@@ -83,8 +79,8 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Update was blocked or no matching sponsor record was found." }, { status: 403 });
   }
 
-  if (currentSponsor.edition) {
-    revalidateTag(getSponsorsTag(currentSponsor.edition), { expire: 0 });
+  if (updatedSponsor.edition) {
+    revalidateTag(getSponsorsTag(updatedSponsor.edition), { expire: 0 });
   }
 
   return NextResponse.json({ ok: true });
