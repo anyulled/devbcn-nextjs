@@ -204,6 +204,7 @@ async function getJobOffersForEditionCached(normalizedEdition: string): Promise<
         url: String(o.url ?? ""),
         text: String(o.text ?? ""),
         location: String(o.location ?? ""),
+        ...(o.date_posted ? { datePosted: String(o.date_posted) } : {}),
       }));
 
       companies.push({
@@ -333,6 +334,7 @@ async function buildCompanyFromSponsorAndOffers(
     url: String(offer.url ?? ""),
     text: String(offer.text ?? ""),
     location: String(offer.location ?? ""),
+    ...(offer.date_posted ? { datePosted: String(offer.date_posted) } : {}),
   }));
 
   return {
