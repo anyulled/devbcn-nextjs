@@ -10,7 +10,7 @@ const FONTAWESOME_CSS_URL = "https://cdn.jsdelivr.net/npm/@fortawesome/fontaweso
 
 function ClientChrome() {
   const pathname = usePathname();
-  const isPortalLayout = pathname?.startsWith("/admin") || pathname?.startsWith("/sponsor");
+  const isPortalLayout = pathname?.startsWith("/admin") || pathname?.startsWith("/sponsor") || pathname?.startsWith("/scanner");
   const isMinimalLayout = isPortalLayout || pathname?.includes("/convince-your-boss") || pathname === "/sw-reset";
 
   useEffect(() => {

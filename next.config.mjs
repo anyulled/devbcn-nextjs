@@ -62,6 +62,10 @@ const withPWA = withPWAInit({
     cleanupOutdatedCaches: true,
     runtimeCaching: [
       {
+        urlPattern: ({ url }) => url.pathname === "/scanner" || url.pathname.startsWith("/scanner/") || url.pathname.startsWith("/api/scanner/"),
+        handler: "NetworkOnly",
+      },
+      {
         urlPattern: ({ request }) => request.mode === "navigate",
         handler: "NetworkFirst",
         options: {
