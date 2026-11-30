@@ -126,6 +126,9 @@ async function getSponsorsForEditionCached(normalizedEdition: string): Promise<S
  * formats them into the legacy Sponsors object structure expected by Section4.
  */
 export async function getSponsorsForEdition(edition: string): Promise<Sponsors> {
+  if (!getPublicClient()) {
+    return { ...EMPTY_SPONSORS };
+  }
   const normalizedEdition = getEditionYearForCache(edition);
   try {
     return await getSponsorsForEditionCached(normalizedEdition);
@@ -223,6 +226,9 @@ async function getJobOffersForEditionCached(normalizedEdition: string): Promise<
  * Fetches all companies (sponsors) that have job offers for a specific edition.
  */
 export async function getJobOffersForEdition(edition: string): Promise<Company[]> {
+  if (!getPublicClient()) {
+    return [];
+  }
   const normalizedEdition = getEditionYearForCache(edition);
   try {
     return await getJobOffersForEditionCached(normalizedEdition);
@@ -281,6 +287,9 @@ async function getCompanyJobOffersForEditionBySlugCached(normalizedEdition: stri
  * Fetches a single company and its job offers for a specific edition using the company slug.
  */
 export async function getCompanyJobOffersForEditionBySlug(edition: string, companySlug: string): Promise<Company | null> {
+  if (!getPublicClient()) {
+    return null;
+  }
   const normalizedEdition = getEditionYearForCache(edition);
   try {
     return await getCompanyJobOffersForEditionBySlugCached(normalizedEdition, companySlug);
