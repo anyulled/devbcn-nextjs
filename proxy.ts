@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
+import { resolveScannerSessionSecret, SCANNER_COOKIE_NAME, verifyScannerSessionToken } from "@/lib/scanner/auth";
 
 const SW_CLEANUP_QUERY_PARAM = "devbcn-sw-cleanup";
 
@@ -129,8 +130,45 @@ async function updateSupabaseSession(request: NextRequest): Promise<NextResponse
   return response;
 }
 
+async function handleScannerRoute(request: NextRequest, pathname: string): Promise<NextResponse> {
+  if (pathname === "/api/scanner/auth") {
+    return NextResponse.next();
+  }
+
+  const secret = resolveScannerSessionSecret();
+  const sessionToken = request.cookies.get(SCANNER_COOKIE_NAME)?.value;
+  const isAuthenticated = await verifyScannerSessionToken(sessionToken, secret);
+
+  if (pathname.startsWith("/api/scanner/")) {
+    if (!isAuthenticated) {
+      return new NextResponse(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return NextResponse.next();
+  }
+
+  if (pathname === "/scanner/login") {
+    if (isAuthenticated) {
+      return NextResponse.redirect(new URL("/scanner", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  if (!isAuthenticated) {
+    return NextResponse.redirect(new URL("/scanner/login", request.url));
+  }
+
+  return NextResponse.next();
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
+
+  if (pathname === "/scanner" || pathname.startsWith("/scanner/") || pathname.startsWith("/api/scanner/")) {
+    return handleScannerRoute(request, pathname);
+  }
 
   if (pathname.endsWith("/registerSW.js")) {
     return new NextResponse(buildLegacyRegisterSwScript(), {
@@ -164,5 +202,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/sponsor/:path*", "/auth/:path*", "/registerSW.js", "/service-worker.js", "/manifest.json"],
+  matcher: [
+    "/admin/:path*",
+    "/sponsor/:path*",
+    "/auth/:path*",
+    "/scanner",
+    "/scanner/:path*",
+    "/api/scanner/:path*",
+    "/registerSW.js",
+    "/service-worker.js",
+    "/manifest.json",
+  ],
 };

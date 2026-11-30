@@ -10,6 +10,7 @@ export interface JobOffer {
   url?: string;
   location: string;
   text: string;
+  datePosted?: string;
 }
 
 export interface Company {

@@ -19,21 +19,49 @@ export default function Section2027() {
   useEffect(() => {
     const desktopQuery = globalThis.window.matchMedia(`(min-width: ${DESKTOP_BREAKPOINT}px) and (pointer: fine)`);
     const reducedMotionQuery = globalThis.window.matchMedia("(prefers-reduced-motion: reduce)");
+    const connection = (globalThis.navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const isSaveData = Boolean(connection?.saveData);
+    const state = { triggered: false };
+
     const updateVideoSource = () => {
-      if (reducedMotionQuery.matches) {
+      if (reducedMotionQuery.matches || isSaveData) {
         videoRef.current?.pause();
         setVideoSource(null);
         setIsPlaying(false);
         return;
       }
-
-      setVideoSource(desktopQuery.matches ? edition2027.hero.desktopVideo : edition2027.hero.mobileVideo);
+      if (state.triggered) {
+        setVideoSource(desktopQuery.matches ? edition2027.hero.desktopVideo : edition2027.hero.mobileVideo);
+      }
     };
 
-    const timer: { current?: ReturnType<typeof setTimeout> } = {};
+    if (reducedMotionQuery.matches || isSaveData) {
+      return undefined;
+    }
+
+    const cleanupTimeouts: Array<() => void> = [];
+    const interactionEvents: Array<keyof WindowEventMap> = ["pointerdown", "scroll", "keydown", "touchstart"];
+
+    const triggerVideo = () => {
+      if (state.triggered) {
+        return;
+      }
+      state.triggered = true;
+      cleanupTimeouts.forEach((cancel) => cancel());
+      interactionEvents.forEach((eventName) => globalThis.window.removeEventListener(eventName, triggerVideo));
+      updateVideoSource();
+    };
+
+    // Defer background video download until user interaction or well after initial load so it doesn't compete with LCP/TBT.
     const scheduleVideo = () => {
-      timer.current = setTimeout(updateVideoSource, 1500);
+      if (state.triggered) {
+        return;
+      }
+      const id = setTimeout(triggerVideo, 5000);
+      cleanupTimeouts.push(() => clearTimeout(id));
     };
+
+    interactionEvents.forEach((eventName) => globalThis.window.addEventListener(eventName, triggerVideo, { once: true, passive: true }));
 
     if (document.readyState === "complete") {
       scheduleVideo();
@@ -41,10 +69,13 @@ export default function Section2027() {
       globalThis.window.addEventListener("load", scheduleVideo, { once: true });
     }
 
+    desktopQuery.addEventListener("change", updateVideoSource);
     reducedMotionQuery.addEventListener("change", updateVideoSource);
     return () => {
-      clearTimeout(timer.current);
+      cleanupTimeouts.forEach((cancel) => cancel());
+      interactionEvents.forEach((eventName) => globalThis.window.removeEventListener(eventName, triggerVideo));
       globalThis.window.removeEventListener("load", scheduleVideo);
+      desktopQuery.removeEventListener("change", updateVideoSource);
       reducedMotionQuery.removeEventListener("change", updateVideoSource);
     };
   }, []);
@@ -93,6 +124,7 @@ export default function Section2027() {
           src={edition2027.hero.fallbackImage}
           alt="World Trade Center Barcelona, home of DevBcn 2027"
           fill
+          priority
           fetchPriority="high"
           sizes="(min-width: 992px) 58vw, 100vw"
           className="hero8-video__fallback"

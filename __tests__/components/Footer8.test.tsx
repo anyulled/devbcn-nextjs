@@ -2,7 +2,6 @@ import { describe, expect, it, jest } from "@jest/globals";
 import "@testing-library/jest-dom";
 import "@testing-library/jest-dom/jest-globals";
 import { render, screen } from "@testing-library/react";
-import React from "react";
 
 jest.mock("next/navigation", () => ({
   __esModule: true,
@@ -41,5 +40,14 @@ describe("Footer8", () => {
 
     expect(container.querySelector(".footer8-sertion-area > img")).not.toBeInTheDocument();
     jest.mocked(usePathname).mockReturnValue("/2026");
+  });
+
+  it("renders accessible names for all social links", async () => {
+    const Footer8 = (await import("@/components/layout/footer/Footer8")).default;
+    render(<Footer8 />);
+
+    for (const label of ["DevBcn on X (Twitter)", "DevBcn on Instagram", "DevBcn on LinkedIn", "DevBcn on Bluesky", "DevBcn on YouTube", "DevBcn on Flickr"]) {
+      expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
+    }
   });
 });

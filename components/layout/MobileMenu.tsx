@@ -2,6 +2,7 @@
 import { EditionNavigation } from "@/config/editions/types";
 import { editionLinks, socialLinks } from "@/config/navigation";
 import { getEditionConfig, getEditionYearFromPathname } from "@/config/editions";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -29,7 +30,7 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
             <div className="mobile-header-elements">
               <div className="mobile-logo">
                 <Link href="/">
-                  <Image src="/assets/img/logo/devBcn.webp" alt="devBcn" width={75} height={20} />
+                  <Image src="/assets/img/logo/devBcn.webp" alt="devBcn" width={75} height={38} />
                 </Link>
               </div>
               <button
@@ -40,7 +41,7 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
                 aria-controls="mobile-navigation"
                 onClick={handleMobileMenu}
               >
-                <i className="fa-solid fa-bars-staggered" aria-hidden="true" />
+                <Menu size={23} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -49,10 +50,10 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
       <div id="mobile-navigation" className={`mobile-sidebar mobile-sidebar1 ${isMobileMenu ? "mobile-menu-active" : ""}`}>
         <div className="logosicon-area">
           <div className="logos">
-            <img src="/assets/img/logo/logo.png" alt="DevBcn" width={100} height={41} />
+            <Image src="/assets/img/logo/logo.png" alt="DevBcn" width={100} height={41} />
           </div>
           <div className="menu-close" onClick={handleMobileMenu}>
-            <i className="fa-solid fa-xmark" />
+            <X size={25} aria-hidden="true" />
           </div>
         </div>
         <div className="mobile-nav mobile-nav1">

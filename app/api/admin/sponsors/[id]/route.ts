@@ -1,7 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getPortalAccess } from "@/lib/auth/portal-access";
+import { getSponsorsTag } from "@/lib/revalidate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createRouteHandlerClient } from "@/lib/supabase/server";
 
@@ -88,7 +90,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return map;
   }, new Map());
 
-  const { error: sponsorUpdateError } = await supabase
+  const { data: currentSponsor, error: sponsorLookupError } = await supabase.from("sponsors").select("edition").eq("id", parsedId.data).maybeSingle();
+
+  if (sponsorLookupError) {
+    return NextResponse.json({ error: sponsorLookupError.message }, { status: 500 });
+  }
+
+  if (!currentSponsor) {
+    return NextResponse.json({ error: "Sponsor not found" }, { status: 404 });
+  }
+
+  const { data: updatedSponsor, error: sponsorUpdateError } = await supabase
     .from("sponsors")
     .update({
       name: payload.data.name.trim(),
@@ -105,13 +117,29 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       instagram: normalizeOptionalString(payload.data.instagram),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", parsedId.data);
+    .eq("id", parsedId.data)
+    .eq("edition", currentSponsor.edition)
+    .select("edition")
+    .single();
 
   if (sponsorUpdateError) {
     return NextResponse.json({ error: sponsorUpdateError.message }, { status: 500 });
   }
 
-  const { error: contactsDeleteError } = await supabase.from("sponsor_users").delete().eq("sponsor_id", parsedId.data);
+  const tags = new Set([getSponsorsTag(currentSponsor.edition), getSponsorsTag(updatedSponsor.edition)]);
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+
+  const contactError = await replaceContacts(supabase, parsedId.data, normalizedContacts, userIdByEmail);
+  return contactError ?? NextResponse.json({ ok: true });
+}
+
+async function replaceContacts(
+  supabase: Awaited<ReturnType<typeof createRouteHandlerClient>>,
+  sponsorId: string,
+  normalizedContacts: ReturnType<typeof normalizeContacts>,
+  userIdByEmail: Map<string, string>
+) {
+  const { error: contactsDeleteError } = await supabase.from("sponsor_users").delete().eq("sponsor_id", sponsorId);
 
   if (contactsDeleteError) {
     return NextResponse.json({ error: contactsDeleteError.message }, { status: 500 });
@@ -120,7 +148,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (normalizedContacts.length > 0) {
     const { error: contactsInsertError } = await supabase.from("sponsor_users").insert(
       normalizedContacts.map((contact) => ({
-        sponsor_id: parsedId.data,
+        sponsor_id: sponsorId,
         email: contact.email,
         name: contact.name,
         user_id: userIdByEmail.get(contact.email) ?? null,
@@ -132,5 +160,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
   }
 
-  return NextResponse.json({ ok: true });
+  return null;
 }

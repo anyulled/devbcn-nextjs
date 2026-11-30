@@ -1,5 +1,4 @@
 import { getEditionConfig } from "@/config/editions";
-import { getSessionizeFetchOptions } from "@/lib/revalidate";
 
 export interface SessionizeFetchOptions {
   strict?: boolean;
@@ -18,7 +17,7 @@ export async function fetchSessionizeEndpoint<T>(
 
   try {
     const url = `${config.sessionizeUrl}${endpoint}`;
-    const response = await fetch(url, getSessionizeFetchOptions(year));
+    const response = await fetch(url);
     if (!response.ok) {
       const errorMessage = `Failed to fetch ${resourceLabel} for year ${year}: ${response.statusText}`;
       console.error(errorMessage);

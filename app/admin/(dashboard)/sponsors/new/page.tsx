@@ -1,5 +1,3 @@
-import React from "react";
-
 import AdminSponsorForm from "@/components/admin/AdminSponsorForm";
 import { createEmptyAdminSponsor, getSelectedEdition, getUniqueEditions } from "@/lib/admin/sponsors";
 import { createAdminClient } from "@/lib/supabase/admin";

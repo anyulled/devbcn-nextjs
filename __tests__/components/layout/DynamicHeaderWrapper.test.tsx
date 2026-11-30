@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
 import type { EditionNavigation } from "@/config/editions/types";
 
 jest.mock("@/components/layout/header/Header8", () => ({
