@@ -26,7 +26,7 @@ export default function Footer8() {
         <div className="row">
           <div className="col-lg-3 col-md-12">
             <div className="footer-logo-area">
-              <Image src="/assets/img/logo/devBcn.webp" alt="devBcn" width={150} height={76} unoptimized />
+              <Image src="/assets/img/logo/devBcn.webp" alt="devBcn" width={150} height={76} />
               <div className="space16" />
               <p>Barcelona Developers Conference</p>
               <div className="space24" />

@@ -26,7 +26,7 @@ describe("Footer8", () => {
     render(<Footer8 />);
 
     const logo = screen.getByRole("img", { name: "devBcn" });
-    expect(logo).toHaveAttribute("src", "/assets/img/logo/devBcn.webp");
+    expect(logo.getAttribute("src")).toContain("devBcn.webp");
     expect(logo).toBeInTheDocument();
     expect(logo.getAttribute("width")).toBe("150");
     expect(logo.getAttribute("height")).toBe("76");

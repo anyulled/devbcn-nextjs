@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 const aosInit = jest.fn();
 const usePathname = jest.fn();
@@ -34,7 +34,7 @@ describe("ClientLayout", () => {
     usePathname.mockReturnValue("/");
   });
 
-  it("initializes AOS and renders children", async () => {
+  it("renders children directly and skips AOS when no [data-aos] element is present", async () => {
     const ClientLayout = (await import("@/components/layout/ClientLayout")).default;
     render(
       <ClientLayout>
@@ -44,21 +44,21 @@ describe("ClientLayout", () => {
 
     expect(screen.getByTestId("add-class-body")).toBeInTheDocument();
     expect(screen.getByTestId("child")).toBeInTheDocument();
-    expect(screen.getByTestId("child").parentElement).toHaveClass("edition-2027");
     expect(screen.getByTestId("footer-8")).toBeInTheDocument();
     expect(screen.getByTestId("back-to-top")).toHaveAttribute("data-target", "#top");
-    expect(aosInit).toHaveBeenCalledTimes(1);
+    expect(aosInit).not.toHaveBeenCalled();
   });
 
-  it("does not apply the edition theme to global information pages", async () => {
-    usePathname.mockReturnValue("/about-us");
+  it("initializes AOS when a [data-aos] element is present", async () => {
     const ClientLayout = (await import("@/components/layout/ClientLayout")).default;
     render(
       <ClientLayout>
-        <div data-testid="global-child" />
+        <div data-testid="aos-child" data-aos="fade-up" />
       </ClientLayout>
     );
 
-    expect(screen.getByTestId("global-child").parentElement).not.toHaveClass("edition-2027");
+    await waitFor(() => {
+      expect(aosInit).toHaveBeenCalledTimes(1);
+    });
   });
 });

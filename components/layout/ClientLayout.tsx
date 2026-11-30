@@ -1,7 +1,6 @@
 "use client";
 import BackToTop from "@/components/elements/BackToTop";
 import Footer8 from "@/components/layout/footer/Footer8";
-import AOS from "aos";
 import { Suspense, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import AddClassBody from "../elements/AddClassBody";
@@ -45,24 +44,21 @@ function ClientChrome() {
   );
 }
 
-function EditionShell({ children }: Readonly<{ children: React.ReactNode }>) {
-  const pathname = usePathname();
-  const is2027Edition = pathname === "/" || pathname === "/2027" || pathname?.startsWith("/2027/");
-
-  const aboutClass = pathname === "/about-devbcn" ? "about-devbcn" : undefined;
-
-  return (
-    <div className={is2027Edition ? "edition-2027" : aboutClass}>
-      {children}
-      <ClientChrome />
-    </div>
-  );
-}
-
 export default function ClientLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   useEffect(() => {
-    AOS.init();
-    void import("@/styles/vendor/aos.css");
+    const status = { mounted: true };
+
+    if (document.querySelector("[data-aos]")) {
+      void Promise.all([import("aos"), import("@/styles/vendor/aos.css")])
+        .then(([aosModule]) => {
+          if (status.mounted) {
+            aosModule.default.init();
+          }
+        })
+        .catch((error: unknown) => {
+          console.error("Failed to initialize AOS", error);
+        });
+    }
 
     // Load FontAwesome asynchronously after window load using media=print swap so it never blocks paint or shifts layout.
     const injectFontAwesome = () => {
@@ -81,11 +77,16 @@ export default function ClientLayout({ children }: Readonly<{ children: React.Re
 
     if (document.readyState === "complete") {
       injectFontAwesome();
-      return undefined;
+      return () => {
+        status.mounted = false;
+      };
     }
 
     window.addEventListener("load", injectFontAwesome, { once: true });
-    return () => window.removeEventListener("load", injectFontAwesome);
+    return () => {
+      status.mounted = false;
+      window.removeEventListener("load", injectFontAwesome);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,8 +106,9 @@ export default function ClientLayout({ children }: Readonly<{ children: React.Re
       <Suspense fallback={null}>
         <AddClassBody />
       </Suspense>
+      {children}
       <Suspense fallback={null}>
-        <EditionShell>{children}</EditionShell>
+        <ClientChrome />
       </Suspense>
     </>
   );

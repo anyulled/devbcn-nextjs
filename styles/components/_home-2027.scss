@@ -1,20 +1,18 @@
 @keyframes home-2027-heading-reveal {
   from {
-    opacity: 0.28;
-    filter: blur(4px);
-    inset-block-start: 0.34em;
+    opacity: 0.72;
+    transform: translateY(0.28em);
   }
 
   to {
     opacity: 1;
-    filter: none;
-    inset-block-start: 0;
+    transform: translateY(0);
   }
 }
 
 @keyframes cfp-2027-track-reveal {
   from {
-    opacity: 0.28;
+    opacity: 0.72;
     transform: translateY(0.8em);
   }
 
@@ -54,7 +52,7 @@
       view-timeline-name: --heading-entry;
 
       > span {
-        position: relative;
+        display: inline-block;
         animation: home-2027-heading-reveal linear both;
         animation-timeline: --heading-entry;
         animation-range: cover var(--word-offset) cover calc(22% + var(--word-offset));

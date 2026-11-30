@@ -19,7 +19,7 @@ export default function About() {
   const eventData = getCurrentEditionConfig();
 
   return (
-    <div>
+    <div className="about-devbcn">
       <PageHeader title="About DevBcn" breadcrumbText="About DevBcn" backgroundImageId={5} contentColClass="col-lg-8" />
       <div className="about1-section-area sp1">
         <div className="container">
