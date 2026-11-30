@@ -1,10 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen } from "@testing-library/react";
 import HomePage from "@/app/2027/page";
 import { edition2027 } from "@/config/editions/2027";
 
 jest.mock("@/components/sections/home8/section4", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/components/elements/TrackBadges", () => ({ __esModule: true, default: () => null }));
+
+function createMediaQuery(media: string) {
+  return Object.assign(new EventTarget(), {
+    media,
+    matches: false,
+    onchange: null,
+    addListener: jest.fn(),
+    removeListener: jest.fn(),
+  });
+}
 
 describe("2027 home page", () => {
   beforeEach(() => {
@@ -14,6 +24,41 @@ describe("2027 home page", () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it("defers video across breakpoint changes and responds to them after interaction", () => {
+    const desktop = createMediaQuery("(min-width: 768px)");
+    const reducedMotion = createMediaQuery("(prefers-reduced-motion: reduce)");
+    const changeMatch = (query: ReturnType<typeof createMediaQuery>, matches: boolean) => {
+      query.matches = matches;
+      act(() => {
+        query.dispatchEvent(new Event("change"));
+      });
+    };
+
+    jest.mocked(window.matchMedia).withImplementation(
+      (query) => [desktop, reducedMotion].find((mediaQuery) => mediaQuery.media === query) ?? createMediaQuery(query),
+      () => {
+        const { container } = render(<HomePage />);
+        const video = () => container.querySelector("video");
+
+        changeMatch(desktop, true);
+        expect(video()).not.toBeInTheDocument();
+
+        act(() => {
+          window.dispatchEvent(new Event("pointerdown"));
+        });
+        expect(video()).toHaveAttribute("src", edition2027.hero.desktopVideo);
+
+        changeMatch(desktop, false);
+        expect(video()).toHaveAttribute("src", edition2027.hero.mobileVideo);
+
+        changeMatch(reducedMotion, true);
+        expect(video()).not.toBeInTheDocument();
+        changeMatch(desktop, true);
+        expect(video()).not.toBeInTheDocument();
+      }
+    );
   });
 
   it("replaces the taking-shape messages with a live event countdown", () => {
