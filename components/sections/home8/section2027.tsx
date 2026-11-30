@@ -19,13 +19,16 @@ export default function Section2027() {
     const reducedMotionQuery = globalThis.window.matchMedia("(prefers-reduced-motion: reduce)");
     const connection = (globalThis.navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     const isSaveData = Boolean(connection?.saveData);
+    const state = { triggered: false };
 
     const updateVideoSource = () => {
       if (reducedMotionQuery.matches || isSaveData) {
         setVideoSource(null);
         return;
       }
-      setVideoSource(desktopQuery.matches ? edition2027.hero.desktopVideo : edition2027.hero.mobileVideo);
+      if (state.triggered) {
+        setVideoSource(desktopQuery.matches ? edition2027.hero.desktopVideo : edition2027.hero.mobileVideo);
+      }
     };
 
     if (reducedMotionQuery.matches || isSaveData) {
@@ -34,7 +37,6 @@ export default function Section2027() {
 
     const cleanupTimeouts: Array<() => void> = [];
     const interactionEvents: Array<keyof WindowEventMap> = ["pointerdown", "scroll", "keydown", "touchstart"];
-    const state = { triggered: false };
 
     const triggerVideo = () => {
       if (state.triggered) {

@@ -1,6 +1,7 @@
 "use client";
 import { EditionNavigation } from "@/config/editions/types";
 import { editionLinks, socialLinks } from "@/config/navigation";
+import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -32,7 +33,7 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
                 </Link>
               </div>
               <div className="mobile-nav-icon dots-menu" onClick={handleMobileMenu}>
-                <i className="fa-solid fa-bars-staggered" />
+                <Menu size={23} aria-hidden="true" />
               </div>
             </div>
           </div>
@@ -44,7 +45,7 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
             <Image src="/assets/img/logo/logo.png" alt="DevBcn" width={100} height={41} />
           </div>
           <div className="menu-close" onClick={handleMobileMenu}>
-            <i className="fa-solid fa-xmark" />
+            <X size={25} aria-hidden="true" />
           </div>
         </div>
         <div className="mobile-nav mobile-nav1">
