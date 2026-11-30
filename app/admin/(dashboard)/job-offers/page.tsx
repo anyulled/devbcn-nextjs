@@ -1,4 +1,3 @@
-import React from "react";
 import { createClient } from "@/lib/supabase/server";
 import { JobOffersClient } from "./JobOffersClient";
 import { editions } from "@/config/editions";

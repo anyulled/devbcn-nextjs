@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor } from "@testing-library/react";
-import React from "react";
 
 type UnregisterMock = jest.MockedFunction<() => Promise<void>>;
 type DeleteCacheMock = jest.MockedFunction<(cacheName: string) => Promise<boolean>>;
