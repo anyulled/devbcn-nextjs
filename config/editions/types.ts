@@ -144,7 +144,7 @@ export interface EditionConfig {
 export interface HeroConfig {
   mobileVideo: string;
   desktopVideo: string;
-  fallbackImage: string;
+  fallbackImage?: string;
 }
 
 /**

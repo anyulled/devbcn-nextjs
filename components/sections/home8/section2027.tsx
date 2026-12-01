@@ -2,7 +2,6 @@
 
 import HeroActions from "./HeroActions";
 import { CalendarDays, MapPin, Pause, Play } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
@@ -120,15 +119,7 @@ export default function Section2027() {
       </div>
 
       <div className="hero8-video__media">
-        <Image
-          src={edition2027.hero.fallbackImage}
-          alt="World Trade Center Barcelona, home of DevBcn 2027"
-          fill
-          priority
-          fetchPriority="high"
-          sizes="(min-width: 992px) 58vw, 100vw"
-          className="hero8-video__fallback"
-        />
+        <div className="hero8-video__fallback" aria-hidden="true" />
         {videoSource && !videoFailed && (
           <video
             ref={videoRef}

@@ -1,7 +1,6 @@
 import "@/styles/main.scss";
 import "@/styles/vendor/bootstrap.min.css";
 import "@/styles/vendor/mobile.css";
-import "@/styles/vendor/sidebar.css";
 
 import ClientLayout from "@/components/layout/ClientLayout";
 import { Analytics } from "@vercel/analytics/react";

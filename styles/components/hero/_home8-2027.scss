@@ -47,15 +47,19 @@
   .hero8-video,
   .hero8-video__fallback {
     height: 100%;
-    object-fit: cover;
     width: 100%;
   }
 
   .hero8-video__fallback {
+    background:
+      radial-gradient(circle at 78% 22%, rgb(142 234 255 / 0.34), transparent 48%),
+      radial-gradient(circle at 24% 84%, rgb(255 103 197 / 0.28), transparent 52%),
+      linear-gradient(135deg, #00183a 0%, var(--edition-navy, #002454) 52%, #0a3c78 100%);
     z-index: 0;
   }
 
   .hero8-video {
+    object-fit: cover;
     z-index: 1;
   }
 
