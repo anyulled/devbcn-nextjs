@@ -63,12 +63,14 @@
       box-shadow: 0 16px 38px rgb(0 18 42 / 0.2);
       backdrop-filter: blur(18px);
 
-      .main-menu ul li {
+      .main-menu > ul > li {
         > a:hover,
         &:hover > a {
           color: var(--edition-cyan) !important;
         }
+      }
 
+      .main-menu ul li {
         ul.dropdown-padding {
           border: 1px solid var(--edition-border);
           background: var(--edition-paper);

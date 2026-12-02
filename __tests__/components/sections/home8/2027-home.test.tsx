@@ -67,6 +67,41 @@ describe("2027 home page", () => {
     );
   });
 
+  it("keeps the video paused when the user paused it and the breakpoint swaps the source", async () => {
+    const desktop = createMediaQuery("(min-width: 992px) and (pointer: fine)");
+    const reducedMotion = createMediaQuery("(prefers-reduced-motion: reduce)");
+    jest.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+
+    await jest.mocked(window.matchMedia).withImplementation(
+      (query) => [desktop, reducedMotion].find((mediaQuery) => mediaQuery.media === query) ?? createMediaQuery(query),
+      async () => {
+        desktop.matches = true;
+        const { container } = render(<HomePage />);
+        const video = () => container.querySelector("video");
+
+        act(() => {
+          window.dispatchEvent(new Event("pointerdown"));
+        });
+        expect(video()).toHaveProperty("autoplay", true);
+        act(() => {
+          video()?.dispatchEvent(new Event("play"));
+        });
+
+        Object.defineProperty(video(), "paused", { configurable: true, value: false });
+        await act(async () => {
+          screen.getByRole("button", { name: "Pause background video" }).click();
+        });
+
+        desktop.matches = false;
+        act(() => {
+          desktop.dispatchEvent(new Event("change"));
+        });
+        expect(video()).toHaveAttribute("src", edition2027.hero.mobileVideo);
+        expect(video()).toHaveProperty("autoplay", false);
+      }
+    );
+  });
+
   it("shows the edition heading and links to the conference while submissions and sales are closed", () => {
     jest.setSystemTime(edition2027.cfp.startDay.getTime() - 1000);
     render(<HomePage />);

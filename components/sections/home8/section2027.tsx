@@ -15,6 +15,7 @@ export default function Section2027() {
   const [videoFailed, setVideoFailed] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasPlayed, setHasPlayed] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const showVideoWindow = hasPlayed && Boolean(videoSource) && !videoFailed;
   const eventDate = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 
@@ -87,12 +88,14 @@ export default function Section2027() {
     if (!video) return;
 
     if (video.paused) {
+      setUserPaused(false);
       try {
         await video.play();
       } catch {
         setIsPlaying(false);
       }
     } else {
+      setUserPaused(true);
       video.pause();
     }
   };
@@ -136,7 +139,7 @@ export default function Section2027() {
             ref={videoRef}
             key={videoSource}
             className="hero8-video"
-            autoPlay
+            autoPlay={!userPaused}
             loop
             muted
             playsInline

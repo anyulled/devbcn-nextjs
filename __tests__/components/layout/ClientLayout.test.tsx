@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor } from "@testing-library/react";
 
 const aosInit = jest.fn();
+const aosRefreshHard = jest.fn();
 const usePathname = jest.fn();
 
 jest.mock("next/navigation", () => ({
@@ -10,7 +11,7 @@ jest.mock("next/navigation", () => ({
 
 jest.mock("aos", () => ({
   __esModule: true,
-  default: { init: aosInit },
+  default: { init: aosInit, refreshHard: aosRefreshHard },
 }));
 
 jest.mock("@/components/elements/AddClassBody", () => ({
@@ -31,6 +32,7 @@ jest.mock("@/components/layout/footer/Footer8", () => ({
 describe("ClientLayout", () => {
   beforeEach(() => {
     aosInit.mockClear();
+    aosRefreshHard.mockClear();
     usePathname.mockReturnValue("/");
   });
 
@@ -60,5 +62,36 @@ describe("ClientLayout", () => {
     await waitFor(() => {
       expect(aosInit).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("initializes AOS after client navigation to a route with [data-aos] markup, then refreshes it on later routes", async () => {
+    const ClientLayout = (await import("@/components/layout/ClientLayout")).default;
+    const { rerender } = render(
+      <ClientLayout>
+        <div data-testid="plain-page" />
+      </ClientLayout>
+    );
+    expect(aosInit).not.toHaveBeenCalled();
+
+    usePathname.mockReturnValue("/2026");
+    rerender(
+      <ClientLayout>
+        <div data-aos="fade-up" />
+      </ClientLayout>
+    );
+    await waitFor(() => {
+      expect(aosInit).toHaveBeenCalledTimes(1);
+    });
+
+    usePathname.mockReturnValue("/2025");
+    rerender(
+      <ClientLayout>
+        <div data-aos="fade-left" />
+      </ClientLayout>
+    );
+    await waitFor(() => {
+      expect(aosRefreshHard).toHaveBeenCalledTimes(1);
+    });
+    expect(aosInit).toHaveBeenCalledTimes(1);
   });
 });
