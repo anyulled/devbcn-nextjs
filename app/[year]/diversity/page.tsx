@@ -1,6 +1,6 @@
 import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
-import { getAvailableEditions, getEditionConfig } from "@/config/editions";
+import { getArchivedEditions, getEditionConfig } from "@/config/editions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import PageSidebar from "@/components/layout/PageSidebar";
@@ -9,8 +9,9 @@ interface DiversityProps {
   params: Promise<{ year: string }>;
 }
 
+// The current edition has a dedicated diversity route, so only archived editions are pre-rendered here.
 export async function generateStaticParams() {
-  const years = getAvailableEditions();
+  const years = getArchivedEditions();
   return years.map((year) => ({ year }));
 }
 
