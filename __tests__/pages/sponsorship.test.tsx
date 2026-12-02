@@ -14,11 +14,11 @@ jest.mock("@/config/editions", () => ({
   __esModule: true,
   getEditionConfig: jest.fn(() => ({
     event: { startDay: new Date("2025-07-10"), endDay: new Date("2025-07-11") },
-    venue: "Test Venue",
+    venue: { name: "Test Venue", mapUrl: "" },
     tickets: { url: "http://test.com" },
   })),
   formatEventDateRange: jest.fn(() => "July 10-11, 2025"),
-  getAvailableEditions: jest.fn(() => ["2025"]),
+  getArchivedEditions: jest.fn(() => ["2025"]),
 }));
 
 describe("Sponsorship Page", () => {
@@ -40,6 +40,8 @@ describe("Sponsorship Page", () => {
     const { generateMetadata } = await import("@/app/[year]/sponsorship/page");
     const metadata = await generateMetadata({ params });
     expect(metadata.title).toBe("Sponsorship - DevBcn 2025");
+    expect(metadata.description).toContain("at Test Venue.");
+    expect(metadata.description).not.toContain("[object Object]");
   });
 
   it("generates static params", async () => {

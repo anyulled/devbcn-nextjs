@@ -1,4 +1,6 @@
+import PastEditionFigures2027 from "./PastEditionFigures2027";
 import ScrollHeading2027 from "./ScrollHeading2027";
+import TrackRoute2027 from "./TrackRoute2027";
 import LazyBrandSlider from "@/components/slider/LazyBrandSlider";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { cfpData2027 } from "@/config/cfp/cfpData2027";
@@ -6,7 +8,6 @@ import { edition2027 } from "@/config/editions/2027";
 import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
 import { ArrowDownRight, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import Section2027Tickets from "./section2027-tickets";
 import { SponsorGroup } from "./SponsorGroup";
 
@@ -27,14 +28,6 @@ const experiences = [
     photo: PARALLAX_PHOTOS.mentoring,
     alt: "Attendees work on speaking and talk proposals together",
   },
-];
-
-// Same figures the main DevBcn home page publishes for previous editions.
-const pastEditionFigures = [
-  { value: "800+", label: "Attendees" },
-  { value: "70+", label: "Speakers" },
-  { value: "80+", label: "Sessions" },
-  { value: "26+", label: "Sponsors" },
 ];
 
 function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
@@ -100,14 +93,7 @@ export default function Home2027Content() {
         <div className="home-2027__inner">
           <Eyebrow index="02">Previous editions</Eyebrow>
           <ScrollHeading2027 id="figures-title">DevBcn by the numbers</ScrollHeading2027>
-          <dl>
-            {pastEditionFigures.map(({ value, label }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <PastEditionFigures2027 />
         </div>
       </section>
 
@@ -118,17 +104,7 @@ export default function Home2027Content() {
             <ScrollHeading2027 id="tracks-title">Conference tracks</ScrollHeading2027>
             <p>{cfpData2027.length} lines, one stop: the World Trade Center.</p>
           </div>
-          <ol className="home-2027__route">
-            {cfpData2027.map(({ id, name }, index) => (
-              <li key={id} style={{ "--track-color": `var(--track-${(index % 5) + 1})` } as CSSProperties}>
-                <span className="home-2027__station" aria-hidden="true" />
-                <span className="home-2027__route-index" aria-hidden="true">
-                  L{index + 1}
-                </span>
-                {name}
-              </li>
-            ))}
-          </ol>
+          <TrackRoute2027 />
         </div>
       </section>
 
