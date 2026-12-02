@@ -2,6 +2,7 @@ import PastEditionFigures2027 from "@/components/sections/home8/PastEditionFigur
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import TrackRoute2027 from "@/components/sections/home8/TrackRoute2027";
 import LazyBrandSlider from "@/components/slider/LazyBrandSlider";
+import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
@@ -14,7 +15,6 @@ import {
   sponsorshipReasons,
 } from "@/config/sponsorship/sponsorship2027";
 import { ArrowRight, FileText, Mail } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import PackageTable2027 from "./PackageTable2027";
 import SponsorContactLink from "./SponsorContactLink";
@@ -42,7 +42,7 @@ function BrochureLink({ location }: Readonly<{ location: string }>) {
     <SponsorContactLink
       href={brochure || brochureRequestHref}
       location={`${location}_brochure`}
-      className="sponsorship-2027__button sponsorship-2027__button--primary"
+      className="button-2027 button-2027--primary"
       external={Boolean(brochure)}
     >
       <FileText aria-hidden="true" />
@@ -53,7 +53,7 @@ function BrochureLink({ location }: Readonly<{ location: string }>) {
 
 function ContactLink({ location, label = "Talk to the team" }: Readonly<{ location: string; label?: string }>) {
   return (
-    <SponsorContactLink href={contactHref} location={`${location}_contact`} className="sponsorship-2027__button">
+    <SponsorContactLink href={contactHref} location={`${location}_contact`} className="button-2027">
       <Mail aria-hidden="true" />
       {label}
     </SponsorContactLink>
@@ -144,9 +144,9 @@ export default function Sponsorship2027() {
             <p>Sponsors and attendees at a previous edition, plus the summary video of DevBcn 2026.</p>
           </div>
           <div className="sponsorship-2027__gallery">
-            {sponsorshipPhotos.map(({ src, alt }) => (
-              <div key={src} className="home-2027__photo sponsorship-2027__gallery-photo">
-                <Image src={src} alt={alt} fill sizes="(max-width: 767px) 50vw, 25vw" />
+            {sponsorshipPhotos.map(({ photo, alt }) => (
+              <div key={photo.src} className="home-2027__photo sponsorship-2027__gallery-photo">
+                <ParallaxPhoto photo={photo} alt={alt} sizes="(max-width: 767px) 50vw, 25vw" />
               </div>
             ))}
             <div className="sponsorship-2027__gallery-video">

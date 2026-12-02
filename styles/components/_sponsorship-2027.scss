@@ -77,41 +77,6 @@ $-octagon-corner: 1.25rem;
     margin-top: 2rem;
   }
 
-  &__button {
-    align-items: center;
-    border: 1px solid currentcolor;
-    border-radius: 999px;
-    color: inherit;
-    display: inline-flex;
-    font-weight: 750;
-    gap: 0.6rem;
-    min-height: 3rem;
-    padding: 0.75rem 1.4rem;
-    text-decoration: none;
-    transition:
-      background-color 200ms ease,
-      color 200ms ease,
-      transform 200ms ease;
-
-    svg {
-      flex: none;
-      width: 1.15rem;
-    }
-
-    &:hover {
-      background: var(--accent-alt);
-      border-color: var(--accent-alt);
-      color: var(--edition-navy);
-      transform: translateY(-2px);
-    }
-
-    &--primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--edition-navy);
-    }
-  }
-
   &__convergence {
     overflow: visible;
     width: 100%;
@@ -273,13 +238,13 @@ $-octagon-corner: 1.25rem;
       }
     }
 
-    .sponsorship-2027__button--primary {
+    .button-2027--primary {
       background: var(--edition-navy);
       border-color: var(--edition-navy);
       color: var(--ink-inverse);
     }
 
-    .sponsorship-2027__button:hover {
+    .button-2027:hover {
       background: var(--edition-paper);
       border-color: var(--edition-paper);
       color: var(--edition-navy);
@@ -340,7 +305,7 @@ $-octagon-corner: 1.25rem;
       position: sticky;
       z-index: 20;
 
-      .sponsorship-2027__button {
+      .button-2027 {
         background: var(--edition-navy);
         border-color: var(--edition-navy);
         box-shadow: var(--edition-shadow);

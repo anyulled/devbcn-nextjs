@@ -1,3 +1,5 @@
+import { PARALLAX_PHOTOS, type ParallaxPhotoSource } from "@/config/parallax-photos";
+
 export const SPONSORSHIP_EMAIL = "sponsors@devbcn.com";
 
 export const SPONSORSHIP_SUMMARY_VIDEO = {
@@ -6,15 +8,15 @@ export const SPONSORSHIP_SUMMARY_VIDEO = {
 };
 
 export interface SponsorshipPhoto {
-  src: string;
+  photo: ParallaxPhotoSource;
   alt: string;
 }
 
 export const sponsorshipPhotos: readonly SponsorshipPhoto[] = [
-  { src: "https://live.staticflickr.com/65535/53799782744_e5f0e2ba22_c_d.jpg", alt: "A sponsor team talks with attendees at their booth" },
-  { src: "https://live.staticflickr.com/65535/53799461711_097dea1753_c_d.jpg", alt: "Attendees gather around a sponsor booth in the exhibition area" },
-  { src: "https://live.staticflickr.com/65535/53799462836_14bebbe191_c_d.jpg", alt: "A sponsor shows a demo to developers" },
-  { src: "https://live.staticflickr.com/65535/53799696478_dce254ec4d_c_d.jpg", alt: "Developers visit the sponsor area between sessions" },
+  { photo: PARALLAX_PHOTOS.boothConversation, alt: "A sponsor team talks with attendees at their booth" },
+  { photo: PARALLAX_PHOTOS.boothCrowd, alt: "Attendees gather around a sponsor booth in the exhibition area" },
+  { photo: PARALLAX_PHOTOS.boothDemo, alt: "A sponsor shows a demo to developers" },
+  { photo: PARALLAX_PHOTOS.sponsorArea, alt: "Developers visit the sponsor area between sessions" },
 ];
 
 export const sponsorshipReasons = [
@@ -34,23 +36,55 @@ export const sponsorshipReasons = [
 
 export type PackageCell = boolean | string;
 
+export const sponsorshipTiers = ["Top", "Premium", "Regular", "Basic"] as const;
+
 export interface SponsorshipPackageRow {
   feature: string;
+  note?: string;
   values: readonly [PackageCell, PackageCell, PackageCell, PackageCell];
 }
 
-export const sponsorshipTiers = ["Top", "Premium", "Regular", "Basic"] as const;
+export interface SponsorshipPackageGroup {
+  name: string;
+  rows: readonly SponsorshipPackageRow[];
+}
 
-export const limitedTiers: ReadonlySet<(typeof sponsorshipTiers)[number]> = new Set(["Top", "Premium"]);
-
-// Indicative contents until the 2027 brochure is final; the sponsorship team must confirm them before this page goes live.
-export const sponsorshipPackageRows: readonly SponsorshipPackageRow[] = [
-  { feature: "Logo on the website and venue screens", values: [true, true, true, true] },
-  { feature: "Booth in the exhibition area", values: ["Large", "Medium", "Small", false] },
-  { feature: "Conference passes", values: ["6", "4", "2", "1"] },
-  { feature: "Sponsored session", values: [true, true, false, false] },
-  { feature: "Job offers on the DevBcn job board", values: [true, true, true, false] },
-  { feature: "Social media announcement", values: [true, true, true, true] },
+// Taken from the 2027 sponsorship brochure; prices stay in the brochure on purpose.
+export const sponsorshipPackageGroups: readonly SponsorshipPackageGroup[] = [
+  {
+    name: "Booth",
+    rows: [
+      { feature: "Booth size", note: "Approximate", values: ["6×4", "6×2", "4×2", "2×2"] },
+      { feature: "Booth chairs", values: ["4", "3", "2", "2"] },
+    ],
+  },
+  {
+    name: "Tickets",
+    rows: [
+      { feature: "Conference passes", note: "Sponsors of the last edition get 2 extra passes", values: ["15", "10", "6", "4"] },
+      { feature: "Ticket discount", note: "From the Regular ticket phase onwards", values: ["20%", "15%", "10%", "5%"] },
+    ],
+  },
+  {
+    name: "Brand visibility",
+    rows: [
+      { feature: "Logo on roll-ups and the website", values: [true, true, true, true] },
+      { feature: "Logo in videos", values: [true, true, false, false] },
+      { feature: "Logo on the T-shirt", values: [true, false, false, false] },
+      { feature: "Welcome keynote", values: [true, false, false, false] },
+    ],
+  },
+  {
+    name: "Social media",
+    rows: [{ feature: "Posts on X (Twitter)", note: "Up to 2 a day", values: [true, true, false, false] }],
+  },
+  {
+    name: "Recruiting",
+    rows: [
+      { feature: "Offers on the job board", values: ["7", "3", "1", false] },
+      { feature: "Scan attendee badges", values: [true, true, true, true] },
+    ],
+  },
 ];
 
 export interface SponsorshipQuestion {
@@ -64,8 +98,12 @@ export const sponsorshipQuestions: readonly SponsorshipQuestion[] = [
     answer: "Yes. Tell us what you want to achieve, such as hiring, product feedback, or brand awareness, and we’ll suggest a combination that fits.",
   },
   {
-    question: "When do we need to confirm?",
-    answer: "As early as you can. Booth spaces and sponsored sessions are limited, so getting in touch early gives you more choice.",
+    question: "When is a sponsorship confirmed?",
+    answer: "When the contract is signed or the payment is made. Payment is due within 30 days of the invoice date, and by 21 June 2027 at the latest.",
+  },
+  {
+    question: "Is stand customisation included?",
+    answer: "No. Graphics, extra furniture, screens and other equipment for your stand are contracted separately.",
   },
 ];
 

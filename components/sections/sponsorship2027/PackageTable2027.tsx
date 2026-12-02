@@ -1,4 +1,4 @@
-import { limitedTiers, sponsorshipPackageRows, sponsorshipTiers, type PackageCell } from "@/config/sponsorship/sponsorship2027";
+import { sponsorshipPackageGroups, sponsorshipTiers, type PackageCell } from "@/config/sponsorship/sponsorship2027";
 import { Check, Minus } from "lucide-react";
 
 function PackageValue({ value }: Readonly<{ value: PackageCell }>) {
@@ -33,23 +33,32 @@ export default function PackageTable2027() {
             {sponsorshipTiers.map((tier) => (
               <th key={tier} scope="col">
                 {tier}
-                {limitedTiers.has(tier) && <span className="package-2027__limited">Limited</span>}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
-          {sponsorshipPackageRows.map(({ feature, values }) => (
-            <tr key={feature}>
-              <th scope="row">{feature}</th>
-              {values.map((value, index) => (
-                <td key={`${feature}:${sponsorshipTiers.at(index)}`}>
-                  <PackageValue value={value} />
-                </td>
-              ))}
+        {sponsorshipPackageGroups.map(({ name, rows }) => (
+          <tbody key={name}>
+            <tr className="package-2027__group">
+              <th scope="rowgroup" colSpan={sponsorshipTiers.length + 1}>
+                {name}
+              </th>
             </tr>
-          ))}
-        </tbody>
+            {rows.map(({ feature, note, values }) => (
+              <tr key={feature}>
+                <th scope="row">
+                  {feature}
+                  {note && <span className="package-2027__note">{note}</span>}
+                </th>
+                {values.map((value, index) => (
+                  <td key={`${feature}:${sponsorshipTiers.at(index)}`}>
+                    <PackageValue value={value} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   );

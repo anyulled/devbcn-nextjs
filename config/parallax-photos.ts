@@ -16,4 +16,20 @@ export const PARALLAX_PHOTOS = {
     src: "/assets/img/all-images/venue/wtc.webp",
     depthSrc: "/assets/img/depth/wtc.depth.png",
   },
+  boothConversation: {
+    src: "/assets/img/sponsorship/booth-conversation.jpg",
+    depthSrc: "/assets/img/depth/booth-conversation.depth.png",
+  },
+  boothCrowd: {
+    src: "/assets/img/sponsorship/booth-crowd.jpg",
+    depthSrc: "/assets/img/depth/booth-crowd.depth.png",
+  },
+  boothDemo: {
+    src: "/assets/img/sponsorship/booth-demo.jpg",
+    depthSrc: "/assets/img/depth/booth-demo.depth.png",
+  },
+  sponsorArea: {
+    src: "/assets/img/sponsorship/sponsor-area.jpg",
+    depthSrc: "/assets/img/depth/sponsor-area.depth.png",
+  },
 } as const satisfies Record<string, ParallaxPhotoSource>;

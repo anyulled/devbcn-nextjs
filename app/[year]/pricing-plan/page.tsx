@@ -1,7 +1,7 @@
 import BuyTicketButton from "@/components/elements/BuyTicketButton";
 import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
-import { getAvailableEditions, getEditionConfig } from "@/config/editions";
+import { getArchivedEditions, getEditionConfig } from "@/config/editions";
 import { isValidEditionYear } from "@/config/editions/types";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -14,8 +14,9 @@ interface PageProps {
   }>;
 }
 
+// The current edition has a dedicated pricing route, so only archived editions are pre-rendered here.
 export async function generateStaticParams() {
-  const years = getAvailableEditions();
+  const years = getArchivedEditions();
   return years.map((year) => ({ year }));
 }
 

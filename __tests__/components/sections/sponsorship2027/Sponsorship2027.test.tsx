@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { sponsorshipPackageRows, sponsorshipTiers } from "@/config/sponsorship/sponsorship2027";
+import { sponsorshipPackageGroups, sponsorshipTiers } from "@/config/sponsorship/sponsorship2027";
 
 const trackSponsorshipClick = jest.fn();
 
@@ -56,9 +56,19 @@ describe("2027 sponsorship page", () => {
     sponsorshipTiers.forEach((tier) => {
       expect(headers.some((header) => header.startsWith(tier))).toBe(true);
     });
-    expect(within(table).getAllByRole("rowheader")).toHaveLength(sponsorshipPackageRows.length);
+    sponsorshipPackageGroups.forEach(({ name, rows }) => {
+      expect(within(table).getByText(name)).toBeInTheDocument();
+      rows.forEach(({ feature }) => expect(within(table).getByText(feature)).toBeInTheDocument());
+    });
     expect(within(table).getAllByText("Included").length).toBeGreaterThan(0);
     expect(within(table).getAllByText("Not included").length).toBeGreaterThan(0);
+  });
+
+  it("never shows sponsorship prices", async () => {
+    const { default: SponsorshipPage } = await loadPage();
+    const { container } = render(<SponsorshipPage />);
+
+    expect(container.textContent).not.toMatch(/€|\bEUR\b|\d+(?:[.,]\d+)?\s?K\b|price:/i);
   });
 
   it("loads the YouTube player only after the visitor asks to watch", async () => {
