@@ -97,12 +97,7 @@ $-octagon: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 
     box-shadow: 0 0 0 4px var(--surface-inverse);
     clip-path: $-octagon;
     height: 1.4rem;
-    transition: transform 200ms ease;
     width: 1.4rem;
-
-    li:hover & {
-      transform: scale(1.25);
-    }
   }
 
   &__route-index {

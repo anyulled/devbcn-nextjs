@@ -30,7 +30,7 @@ export default function Section2027Tickets() {
           <ScrollHeading2027 id="countdown-title">Countdown to DevBcn 2027</ScrollHeading2027>
           <p>{eventDates}</p>
           {edition2027.showCountdown && (
-            <div role="timer" aria-labelledby="countdown-title">
+            <div role="timer" aria-labelledby="countdown-title" aria-live="off">
               <Countdown style={1} eventDate={eventStart} />
             </div>
           )}

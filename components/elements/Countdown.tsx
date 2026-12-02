@@ -93,7 +93,7 @@ export default function Countdown({ style, eventDate }: Readonly<CountdownProps>
         <div className="timer">
           <div className="time-box">
             <span id="days" className="time-value">
-              {timeParts.days} <span>DAYS</span>
+              {timeParts.days} <span>Days</span>
             </span>
           </div>
           <div className="time-box">

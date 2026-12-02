@@ -1,38 +1,22 @@
-import PastEditionFigures2027 from "./PastEditionFigures2027";
-import PastSponsors2027 from "./PastSponsors2027";
-import ScrollHeading2027 from "./ScrollHeading2027";
-import TrackRoute2027 from "./TrackRoute2027";
-import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
-import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
-import { AGENTIC_THESIS, agenticConcepts } from "@/config/home/home2027";
+import { AGENTIC_THESIS, agenticConcepts, homeExperiences, homeFaqItems } from "@/config/home/home2027";
+import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
+import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { ArrowDownRight, ArrowRight, Handshake, Ticket } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import HomeDock2027 from "./HomeDock2027";
+import PastEditionFigures2027 from "./PastEditionFigures2027";
+import PastSponsors2027 from "./PastSponsors2027";
+import ScrollHeading2027 from "./ScrollHeading2027";
 import Section2027Tickets from "./section2027-tickets";
 import { SponsorGroup } from "./SponsorGroup";
+import TrackRoute2027 from "./TrackRoute2027";
 
 const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
-
-const experiences = [
-  {
-    title: "AMA Sessions",
-    description: "Keep the conversation going after a talk. Ask a speaker your questions in a one-hour session with up to six attendees.",
-    path: "ama",
-    photo: PARALLAX_PHOTOS.ama,
-    alt: "A small group in conversation around a table at DevBcn",
-  },
-  {
-    title: "Speaking Mentoring",
-    description: "Bring a talk idea or an abstract. Get practical feedback in a small group, whether you’re preparing your first talk or your next one.",
-    path: "mentoring",
-    photo: PARALLAX_PHOTOS.mentoring,
-    alt: "Attendees work on speaking and talk proposals together",
-  },
-];
 
 function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
   return (
@@ -44,7 +28,7 @@ function Eyebrow({ index, children }: Readonly<{ index: string; children: string
 }
 
 export default function Home2027Content() {
-  const { venue, email, socialLinks, sponsorsData } = edition2027;
+  const { venue, sponsorsData } = edition2027;
   const sponsorTiers = [
     { title: "Top", items: sponsorsData.top },
     { title: "Premium", items: sponsorsData.premium },
@@ -65,7 +49,7 @@ export default function Home2027Content() {
           <div className="home-2027__intro">
             <div>
               <Eyebrow index="01">Beyond the talks</Eyebrow>
-              <ScrollHeading2027 id="experience-title">Meet the people behind the talks.</ScrollHeading2027>
+              <ScrollHeading2027 id="experience-title">Meet the people behind the talks</ScrollHeading2027>
             </div>
             <p>
               Spend two days with developers across five tracks. Compare what works in practice, take your questions to a speaker, or get feedback on a talk of
@@ -73,7 +57,7 @@ export default function Home2027Content() {
             </p>
           </div>
           <div className="home-2027__experiences">
-            {experiences.map(({ title, description, path, photo, alt }) => (
+            {homeExperiences.map(({ title, description, path, photo, alt }) => (
               <article key={path} className={`home-2027__experience home-2027__experience--${path}`}>
                 <div className={path === "mentoring" ? "home-2027__photo home-2027__photo--mentoring" : "home-2027__photo"}>
                   <ParallaxPhoto photo={photo} alt={alt} sizes="(max-width: 767px) 95vw, (max-width: 1280px) 58vw, 780px" />
@@ -197,32 +181,16 @@ export default function Home2027Content() {
             <ScrollHeading2027 id="faq-title">Before you go</ScrollHeading2027>
           </div>
           <div>
-            <details>
-              <summary>Can I get help with my employer’s approval?</summary>
-              <p>
-                Use our <Link href={`${editionPath}/convince-your-boss`}>Convince your Boss</Link> template to explain what you’ll learn and bring back to your
-                team.
-              </p>
-            </details>
-            <details>
-              <summary>Can my company sponsor diversity tickets?</summary>
-              <p>
-                Yes. Read about our <Link href={`${editionPath}/diversity`}>diversity sponsorship programme</Link> and how sponsors help underrepresented groups
-                in tech attend DevBcn 2027.
-              </p>
-            </details>
-            <details>
-              <summary>Can I watch talks from previous editions?</summary>
-              <p>
-                Find recordings on <a href={socialLinks.youtube}>DevBcn’s YouTube channel</a>.
-              </p>
-            </details>
-            <details>
-              <summary>Who can I contact with a question?</summary>
-              <p>
-                Email the organizers at <a href={`mailto:${email}`}>{email}</a>.
-              </p>
-            </details>
+            {homeFaqItems.map(({ id, question, prefix, linkLabel, href, suffix, isExternal }) => (
+              <details key={id}>
+                <summary>{question}</summary>
+                <p>
+                  {prefix}
+                  {isExternal ? <a href={href}>{linkLabel}</a> : <Link href={href}>{linkLabel}</Link>}
+                  {suffix}
+                </p>
+              </details>
+            ))}
           </div>
         </div>
       </section>
@@ -246,6 +214,8 @@ export default function Home2027Content() {
           </Link>
         </div>
       </section>
+
+      <HomeDock2027 />
     </>
   );
 }
