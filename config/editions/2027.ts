@@ -9,7 +9,7 @@ export const edition2027: EditionConfig & { hero: HeroConfig } = {
   title: "DevBcn - Barcelona Developers Conference ",
   theme: "The Agentic Edition",
   navigation: {
-    main: mainNavLinks,
+    main: [mainNavLinks[0], { label: "Tickets", href: "/pricing-plan", requiresYear: true }, ...mainNavLinks.slice(1)],
     yearSpecific: yearSpecificNavLinks,
     news: newsDropdownLinks,
   },
