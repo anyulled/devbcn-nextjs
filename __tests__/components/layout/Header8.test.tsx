@@ -52,6 +52,13 @@ describe("Header8", () => {
     );
 
     expect(container.querySelector(".header-area")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+
+    const infoTrigger = screen.getByRole("button", { name: /\+Info/i });
+    expect(infoTrigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(infoTrigger);
+    expect(infoTrigger).toHaveAttribute("aria-expanded", "true");
+
     const buyButtons = screen.getAllByText("Buy Ticket");
     fireEvent.click(buyButtons[0]);
     fireEvent.click(buyButtons[1]);
