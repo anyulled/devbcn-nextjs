@@ -1,5 +1,6 @@
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import type { Sponsor, Sponsors } from "@/config/editions/types";
 import { AGENTIC_THESIS, agenticConcepts, homeExperiences, homeFaqItems } from "@/config/home/home2027";
 import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
@@ -7,6 +8,8 @@ import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { ArrowDownRight, ArrowRight, Handshake, Ticket } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import ClosingBand2027 from "./ClosingBand2027";
+import Eyebrow2027 from "./Eyebrow2027";
 import PastEditionFigures2027 from "./PastEditionFigures2027";
 import PastSponsors2027 from "./PastSponsors2027";
 import ScrollHeading2027 from "./ScrollHeading2027";
@@ -17,18 +20,8 @@ import TrackRoute2027 from "./TrackRoute2027";
 const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
-
-export default function Home2027Content() {
-  const { venue, sponsorsData } = edition2027;
-  const sponsorTiers = [
+function getSponsorTiers(sponsorsData: Sponsors) {
+  return [
     { title: "Top", items: sponsorsData.top },
     { title: "Premium", items: sponsorsData.premium },
     { title: "Regular", items: sponsorsData.regular },
@@ -37,7 +30,22 @@ export default function Home2027Content() {
     { title: "Media Partners", items: sponsorsData.media_partners },
     { title: "Supporters", items: sponsorsData.supporters },
   ];
-  const hasEditionSponsors = sponsorTiers.some(({ items }) => Boolean(items?.length));
+}
+
+function hasAnySponsors(sponsorsData: Sponsors): boolean {
+  return getSponsorTiers(sponsorsData).some(({ items }) => Boolean(items?.length));
+}
+
+interface Home2027ContentProps {
+  sponsorsData?: Sponsors;
+  pastSponsors?: ReadonlyArray<Sponsor>;
+}
+
+export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly<Home2027ContentProps>) {
+  const { venue } = edition2027;
+  const activeSponsors = sponsorsData && hasAnySponsors(sponsorsData) ? sponsorsData : edition2027.sponsorsData;
+  const sponsorTiers = getSponsorTiers(activeSponsors);
+  const hasEditionSponsors = hasAnySponsors(activeSponsors);
 
   return (
     <>
@@ -47,7 +55,7 @@ export default function Home2027Content() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="01">Beyond the talks</Eyebrow>
+              <Eyebrow2027 index="01">Beyond the talks</Eyebrow2027>
               <ScrollHeading2027 id="experience-title">Meet the people behind the talks</ScrollHeading2027>
             </div>
             <p>
@@ -78,7 +86,7 @@ export default function Home2027Content() {
 
       <section aria-labelledby="figures-title" className="home-2027__section home-2027__figures">
         <div className="home-2027__inner">
-          <Eyebrow index="02">Previous editions</Eyebrow>
+          <Eyebrow2027 index="02">Previous editions</Eyebrow2027>
           <ScrollHeading2027 id="figures-title">DevBcn by the numbers</ScrollHeading2027>
           <PastEditionFigures2027 />
         </div>
@@ -88,7 +96,7 @@ export default function Home2027Content() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="03">The route</Eyebrow>
+              <Eyebrow2027 index="03">The route</Eyebrow2027>
               <ScrollHeading2027 id="tracks-title">Conference tracks</ScrollHeading2027>
             </div>
             <div className="home-2027__tracks-intro">
@@ -136,7 +144,7 @@ export default function Home2027Content() {
             />
           </div>
           <div className="home-2027__venue-card">
-            <Eyebrow index="04">The venue</Eyebrow>
+            <Eyebrow2027 index="04">The venue</Eyebrow2027>
             <ScrollHeading2027 id="venue-title">{venue.name}</ScrollHeading2027>
             <p>Join us at the World Trade Center on Barcelona’s waterfront. The travel guide covers public transport, parking, and directions.</p>
             <Link href={`${editionPath}/travel`} className="home-2027__text-link">
@@ -152,7 +160,7 @@ export default function Home2027Content() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="06">Partners</Eyebrow>
+              <Eyebrow2027 index="06">Partners</Eyebrow2027>
               <ScrollHeading2027 id="sponsors-title">Sponsors</ScrollHeading2027>
             </div>
             <div>
@@ -167,7 +175,7 @@ export default function Home2027Content() {
           ) : (
             <div className="home-2027__past-sponsors">
               <h3>Past sponsors</h3>
-              <PastSponsors2027 />
+              <PastSponsors2027 sponsors={pastSponsors} />
             </div>
           )}
         </div>
@@ -176,7 +184,7 @@ export default function Home2027Content() {
       <section aria-labelledby="faq-title" className="home-2027__section">
         <div className="home-2027__inner home-2027__faq">
           <div className="home-2027__faq-heading">
-            <Eyebrow index="07">Practical</Eyebrow>
+            <Eyebrow2027 index="07">Practical</Eyebrow2027>
             <ScrollHeading2027 id="faq-title">Before you go</ScrollHeading2027>
           </div>
           <div>
@@ -194,11 +202,11 @@ export default function Home2027Content() {
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="home-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">See you at the WTC on {eventDates}.</h2>
-          <p>Two days of engineering talks, small-group sessions, and conversations on Barcelona’s waterfront.</p>
-          <div className="home-2027__closing-actions">
+      <ClosingBand2027
+        title={`See you at the WTC on ${eventDates}.`}
+        description="Two days of engineering talks, small-group sessions, and conversations on Barcelona’s waterfront."
+        actions={
+          <>
             <Link href={`${editionPath}/pricing-plan`} className="button-2027 button-2027--primary">
               <Ticket aria-hidden="true" />
               See ticket phases
@@ -207,12 +215,14 @@ export default function Home2027Content() {
               <Handshake aria-hidden="true" />
               Sponsor DevBcn 2027
             </Link>
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={`${editionPath}/convince-your-boss`} className="home-2027__text-link">
             Make the case to your manager <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </>
   );
 }

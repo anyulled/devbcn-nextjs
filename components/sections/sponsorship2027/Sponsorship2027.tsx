@@ -1,11 +1,14 @@
+import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
+import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
 import PastEditionFigures2027 from "@/components/sections/home8/PastEditionFigures2027";
+import PastSponsors2027 from "@/components/sections/home8/PastSponsors2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import TrackRoute2027 from "@/components/sections/home8/TrackRoute2027";
-import LazyBrandSlider from "@/components/slider/LazyBrandSlider";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import type { Sponsor } from "@/config/editions/types";
 import {
   pastEditionPlaylists,
   SPONSORSHIP_EMAIL,
@@ -25,15 +28,6 @@ const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 const contactHref = `mailto:${SPONSORSHIP_EMAIL}?subject=${encodeURIComponent("DevBcn 2027 sponsorship")}`;
 const brochureRequestHref = `mailto:${SPONSORSHIP_EMAIL}?subject=${encodeURIComponent("DevBcn 2027 sponsorship brochure")}`;
-
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
 
 function BrochureLink({ location }: Readonly<{ location: string }>) {
   const { brochure } = edition2027;
@@ -60,7 +54,7 @@ function ContactLink({ location, label = "Talk to the team" }: Readonly<{ locati
   );
 }
 
-export default function Sponsorship2027() {
+export default function Sponsorship2027({ pastSponsors }: Readonly<{ pastSponsors?: ReadonlyArray<Sponsor> }>) {
   return (
     <main className="home-2027 sponsorship-2027">
       <div className="home-2027__progress" aria-hidden="true" />
@@ -100,7 +94,7 @@ export default function Sponsorship2027() {
 
       <section aria-labelledby="audience-title" className="home-2027__section home-2027__figures">
         <div className="home-2027__inner">
-          <Eyebrow index="01">The audience</Eyebrow>
+          <Eyebrow2027 index="01">The audience</Eyebrow2027>
           <ScrollHeading2027 id="audience-title">Who you’ll meet</ScrollHeading2027>
           <PastEditionFigures2027 />
         </div>
@@ -109,7 +103,7 @@ export default function Sponsorship2027() {
       <section aria-labelledby="reasons-title" className="home-2027__section">
         <div className="home-2027__inner sponsorship-2027__reasons">
           <div>
-            <Eyebrow index="02">Why sponsor</Eyebrow>
+            <Eyebrow2027 index="02">Why sponsor</Eyebrow2027>
             <ScrollHeading2027 id="reasons-title">Why sponsor the Agentic Edition</ScrollHeading2027>
           </div>
           <ol>
@@ -126,7 +120,7 @@ export default function Sponsorship2027() {
       <section aria-labelledby="programme-title" className="home-2027__section home-2027__tracks">
         <div className="home-2027__inner">
           <div className="home-2027__tracks-intro">
-            <Eyebrow index="03">The programme</Eyebrow>
+            <Eyebrow2027 index="03">The programme</Eyebrow2027>
             <ScrollHeading2027 id="programme-title">Five tracks, one audience</ScrollHeading2027>
             <p>Reach people across the whole stack, from the JVM to the browser, and the leads who decide what their teams adopt.</p>
           </div>
@@ -138,7 +132,7 @@ export default function Sponsorship2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="04">On the floor</Eyebrow>
+              <Eyebrow2027 index="04">On the floor</Eyebrow2027>
               <ScrollHeading2027 id="floor-title">What a sponsor day looks like</ScrollHeading2027>
             </div>
             <p>Sponsors and attendees at a previous edition, plus the summary video of DevBcn 2026.</p>
@@ -160,7 +154,7 @@ export default function Sponsorship2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="05">Packages</Eyebrow>
+              <Eyebrow2027 index="05">Packages</Eyebrow2027>
               <ScrollHeading2027 id="packages-title">Compare packages</ScrollHeading2027>
             </div>
             <div>
@@ -174,10 +168,10 @@ export default function Sponsorship2027() {
 
       <section aria-labelledby="past-sponsors-title" className="home-2027__section home-2027__sponsors">
         <div className="home-2027__inner">
-          <Eyebrow index="06">In good company</Eyebrow>
+          <Eyebrow2027 index="06">In good company</Eyebrow2027>
           <ScrollHeading2027 id="past-sponsors-title">Companies that have sponsored DevBcn</ScrollHeading2027>
           <div className="home-2027__past-sponsors">
-            <LazyBrandSlider />
+            <PastSponsors2027 sponsors={pastSponsors} />
           </div>
         </div>
       </section>
@@ -185,7 +179,7 @@ export default function Sponsorship2027() {
       <section aria-labelledby="sponsor-faq-title" className="home-2027__section">
         <div className="home-2027__inner home-2027__faq">
           <div className="home-2027__faq-heading">
-            <Eyebrow index="07">Questions</Eyebrow>
+            <Eyebrow2027 index="07">Questions</Eyebrow2027>
             <ScrollHeading2027 id="sponsor-faq-title">Before you decide</ScrollHeading2027>
           </div>
           <div>
@@ -219,21 +213,25 @@ export default function Sponsorship2027() {
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="sponsorship-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">Let’s plan your presence at DevBcn 2027.</h2>
-          <p>
+      <ClosingBand2027
+        title="Let’s plan your presence at DevBcn 2027."
+        description={
+          <>
             Write to <a href={contactHref}>{SPONSORSHIP_EMAIL}</a> and tell us what you’d like to achieve. We’ll reply with options that fit.
-          </p>
-          <div className="sponsorship-2027__actions">
+          </>
+        }
+        actions={
+          <>
             <BrochureLink location="closing" />
             <ContactLink location="closing" />
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={editionPath} className="home-2027__text-link">
             Back to DevBcn 2027 <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </main>
   );
 }

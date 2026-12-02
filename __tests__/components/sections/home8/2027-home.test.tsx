@@ -1,8 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, render, screen } from "@testing-library/react";
-import HomePage from "@/app/2027/page";
 import { getTicketSaleWindow } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import type { Sponsor, Sponsors } from "@/config/editions/types";
+
+const emptySponsors: Sponsors = {
+  top: null,
+  premium: null,
+  regular: null,
+  communities: null,
+  basic: null,
+  media_partners: null,
+  supporters: null,
+};
+
+const defaultPastSponsors: Sponsor[] = [
+  { name: "GFT", website: "https://www.gft.com/es/es/", image: "/assets/img/all-images/sponsors/GFT.jpg" },
+  { name: "AWS", website: "https://aws.amazon.com/", image: "https://fukvfjejcwkjuxahpbxx.supabase.co/storage/v1/object/public/sponsor_logos/aws.svg" },
+];
+
+const mockGetSponsorsForEdition = jest.fn<() => Promise<Sponsors>>();
+const mockGetPastFeaturedSponsors = jest.fn<() => Promise<Sponsor[]>>();
+
+jest.mock("@/lib/supabase/public-queries", () => ({
+  __esModule: true,
+  getSponsorsForEdition: () => mockGetSponsorsForEdition(),
+  getPastFeaturedSponsors: () => mockGetPastFeaturedSponsors(),
+}));
+
+const loadHomePage = async () => (await import("@/app/2027/page")).default;
 
 const { startDate, endDate } = getTicketSaleWindow(edition2027);
 
@@ -19,13 +45,18 @@ function createMediaQuery(media: string) {
 describe("2027 home page", () => {
   beforeEach(() => {
     jest.useFakeTimers();
+    mockGetSponsorsForEdition.mockResolvedValue({ ...emptySponsors });
+    mockGetPastFeaturedSponsors.mockResolvedValue(defaultPastSponsors);
   });
 
   afterEach(() => {
     jest.useRealTimers();
+    jest.clearAllMocks();
   });
 
-  it("defers video across breakpoint changes and responds to them after interaction", () => {
+  it("defers video across breakpoint changes and responds to them after interaction", async () => {
+    const HomePage = await loadHomePage();
+    const element = await HomePage();
     const desktop = createMediaQuery("(min-width: 992px) and (pointer: fine)");
     const reducedMotion = createMediaQuery("(prefers-reduced-motion: reduce)");
     const changeMatch = (query: ReturnType<typeof createMediaQuery>, matches: boolean) => {
@@ -38,7 +69,7 @@ describe("2027 home page", () => {
     jest.mocked(window.matchMedia).withImplementation(
       (query) => [desktop, reducedMotion].find((mediaQuery) => mediaQuery.media === query) ?? createMediaQuery(query),
       () => {
-        const { container } = render(<HomePage />);
+        const { container } = render(element);
         const video = () => container.querySelector("video");
 
         changeMatch(desktop, true);
@@ -68,6 +99,8 @@ describe("2027 home page", () => {
   });
 
   it("keeps the video paused when the user paused it and the breakpoint swaps the source", async () => {
+    const HomePage = await loadHomePage();
+    const element = await HomePage();
     const desktop = createMediaQuery("(min-width: 992px) and (pointer: fine)");
     const reducedMotion = createMediaQuery("(prefers-reduced-motion: reduce)");
     jest.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
@@ -76,7 +109,7 @@ describe("2027 home page", () => {
       (query) => [desktop, reducedMotion].find((mediaQuery) => mediaQuery.media === query) ?? createMediaQuery(query),
       async () => {
         desktop.matches = true;
-        const { container } = render(<HomePage />);
+        const { container } = render(element);
         const video = () => container.querySelector("video");
 
         act(() => {
@@ -102,9 +135,10 @@ describe("2027 home page", () => {
     );
   });
 
-  it("shows the edition heading and links to the conference while submissions and sales are closed", () => {
+  it("shows the edition heading and links to the conference while submissions and sales are closed", async () => {
     jest.setSystemTime(edition2027.cfp.startDay.getTime() - 1000);
-    const { container } = render(<HomePage />);
+    const HomePage = await loadHomePage();
+    const { container } = render(await HomePage());
 
     expect(screen.getByRole("heading", { name: "DevBcn 2027", level: 1 })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Meet the people behind the talks", level: 2 })).toBeVisible();
@@ -133,6 +167,7 @@ describe("2027 home page", () => {
     const faq = screen.getByRole("region", { name: "Before you go" });
     const sponsorList = screen.getByRole("list", { name: "Past sponsors" });
     expect(sponsors).toHaveTextContent("Past sponsors");
+    expect(screen.getByAltText("AWS")).toBeInTheDocument();
     expect(sponsorList.querySelectorAll("li").length).toBeGreaterThan(0);
     expect(sponsorList.querySelectorAll("a")).toHaveLength(0);
     expect(container.querySelector(".swiper")).not.toBeInTheDocument();
@@ -146,9 +181,10 @@ describe("2027 home page", () => {
     expect(screen.queryByRole("link", { name: "Buy a ticket" })).not.toBeInTheDocument();
   });
 
-  it("keeps the event countdown running when the configured ticket link opens", () => {
+  it("keeps the event countdown running when the configured ticket link opens", async () => {
     jest.setSystemTime(startDate.getTime() - 10_000);
-    const { unmount } = render(<HomePage />);
+    const HomePage = await loadHomePage();
+    const { unmount } = render(await HomePage());
 
     const timer = screen.getByRole("timer", { name: "Countdown to DevBcn 2027" });
     expect(timer).not.toBeEmptyDOMElement();
@@ -162,15 +198,30 @@ describe("2027 home page", () => {
 
     unmount();
     jest.setSystemTime(endDate.getTime() + 1);
-    render(<HomePage />);
+    render(await HomePage());
     expect(screen.queryByRole("link", { name: "Buy a ticket" })).not.toBeInTheDocument();
     expect(screen.getByText("Online ticket sales have closed.")).toBeVisible();
     expect(screen.getByRole("timer", { name: "Countdown to DevBcn 2027" })).not.toBeEmptyDOMElement();
   });
 
-  it("counts down to the configured start of the conference", () => {
+  it("renders confirmed 2027 sponsors from Supabase when available", async () => {
+    mockGetSponsorsForEdition.mockResolvedValue({
+      ...emptySponsors,
+      top: [{ name: "AWS", website: "https://aws.amazon.com/", image: "/assets/img/aws.svg" }],
+    });
+
+    const HomePage = await loadHomePage();
+    render(await HomePage());
+
+    expect(screen.queryByRole("list", { name: "Past sponsors" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Top", level: 5 })).toBeInTheDocument();
+    expect(screen.getByAltText("AWS")).toBeInTheDocument();
+  });
+
+  it("counts down to the configured start of the conference", async () => {
     jest.setSystemTime(edition2027.event.startDay.getTime() - 10_000);
-    render(<HomePage />);
+    const HomePage = await loadHomePage();
+    render(await HomePage());
 
     const timer = screen.getByRole("timer", { name: "Countdown to DevBcn 2027" });
     expect(timer).toHaveTextContent(/10\s+Seconds/);

@@ -1,6 +1,7 @@
 import AboutDevbcn2027 from "@/components/sections/about2027/AboutDevbcn2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import { getPastFeaturedSponsors } from "@/lib/supabase/public-queries";
 import type { Metadata } from "next";
 
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
@@ -29,6 +30,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function About() {
-  return <AboutDevbcn2027 />;
+export default async function About() {
+  const pastSponsors = await getPastFeaturedSponsors();
+  return <AboutDevbcn2027 pastSponsors={pastSponsors} />;
 }

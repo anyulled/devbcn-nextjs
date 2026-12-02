@@ -1,12 +1,15 @@
+import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
+import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
 import PastEditionFigures2027 from "@/components/sections/home8/PastEditionFigures2027";
+import PastSponsors2027 from "@/components/sections/home8/PastSponsors2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import TrackRoute2027 from "@/components/sections/home8/TrackRoute2027";
-import LazyBrandSlider from "@/components/slider/LazyBrandSlider";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { ABOUT_HERO_PHOTO, aboutGalleryPhotos, aboutPillars } from "@/config/about/aboutDevbcn2027";
 import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { formatEventDateRange, getAvailableEditions } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import type { Sponsor } from "@/config/editions/types";
 import { ArrowRight, Ticket } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -15,16 +18,7 @@ const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 const editions = [...getAvailableEditions()].sort((a, b) => Number(b) - Number(a));
 
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
-
-export default function AboutDevbcn2027() {
+export default function AboutDevbcn2027({ pastSponsors }: Readonly<{ pastSponsors?: ReadonlyArray<Sponsor> }>) {
   return (
     <main className="home-2027 about-2027">
       <div className="home-2027__progress" aria-hidden="true" />
@@ -74,7 +68,7 @@ export default function AboutDevbcn2027() {
 
       <section aria-labelledby="figures-title" className="home-2027__section home-2027__figures">
         <div className="home-2027__inner">
-          <Eyebrow index="01">Previous editions</Eyebrow>
+          <Eyebrow2027 index="01">Previous editions</Eyebrow2027>
           <ScrollHeading2027 id="figures-title">DevBcn by the numbers</ScrollHeading2027>
           <PastEditionFigures2027 />
         </div>
@@ -83,7 +77,7 @@ export default function AboutDevbcn2027() {
       <section aria-labelledby="why-title" className="home-2027__section about-2027__pillars">
         <div className="home-2027__inner about-2027__pillars-grid">
           <div>
-            <Eyebrow index="02">Why DevBcn</Eyebrow>
+            <Eyebrow2027 index="02">Why DevBcn</Eyebrow2027>
             <ScrollHeading2027 id="why-title">Two days built for engineers</ScrollHeading2027>
             <p className="about-2027__pillars-intro">
               An annual conference designed to share production engineering experience, connect practitioners, and explore what comes next.
@@ -114,7 +108,7 @@ export default function AboutDevbcn2027() {
       <section aria-labelledby="tracks-title" className="home-2027__section home-2027__tracks">
         <div className="home-2027__inner">
           <div className="home-2027__tracks-intro">
-            <Eyebrow index="03">The programme</Eyebrow>
+            <Eyebrow2027 index="03">The programme</Eyebrow2027>
             <ScrollHeading2027 id="tracks-title">Five tracks across the stack</ScrollHeading2027>
             <p>Five lines that meet at the World Trade Center on Barcelona’s waterfront.</p>
           </div>
@@ -126,7 +120,7 @@ export default function AboutDevbcn2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="04">Editions</Eyebrow>
+              <Eyebrow2027 index="04">Editions</Eyebrow2027>
               <ScrollHeading2027 id="editions-title">Every edition of DevBcn</ScrollHeading2027>
             </div>
             <p>Browse talks, speakers, and schedules from past years, or jump straight to the upcoming 2027 edition.</p>
@@ -152,7 +146,7 @@ export default function AboutDevbcn2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="05">Partners</Eyebrow>
+              <Eyebrow2027 index="05">Partners</Eyebrow2027>
               <ScrollHeading2027 id="sponsors-title">Companies that have supported DevBcn</ScrollHeading2027>
             </div>
             <div>
@@ -163,16 +157,16 @@ export default function AboutDevbcn2027() {
             </div>
           </div>
           <div className="home-2027__past-sponsors">
-            <LazyBrandSlider />
+            <PastSponsors2027 sponsors={pastSponsors} />
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="about-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">Join us in Barcelona on {eventDates}.</h2>
-          <p>Check current ticket phases or meet the volunteer team behind DevBcn.</p>
-          <div className="about-2027__actions">
+      <ClosingBand2027
+        title={`Join us in Barcelona on ${eventDates}.`}
+        description="Check current ticket phases or meet the team behind DevBcn."
+        actions={
+          <>
             <Link href={`${editionPath}/pricing-plan`} className="button-2027 button-2027--primary">
               <Ticket aria-hidden="true" />
               See ticket prices
@@ -180,12 +174,14 @@ export default function AboutDevbcn2027() {
             <Link href="/about-us" className="button-2027">
               Meet the team
             </Link>
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={editionPath} className="home-2027__text-link">
             Explore DevBcn 2027 <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </main>
   );
 }

@@ -1,18 +1,29 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { render, screen, within } from "@testing-library/react";
 import { aboutPillars } from "@/config/about/aboutDevbcn2027";
 import { getAvailableEditions } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import type { Sponsor } from "@/config/editions/types";
 import { pastEditionFigures } from "@/config/past-edition-figures";
 
-jest.mock("@/components/slider/LazyBrandSlider", () => ({
+const mockPastSponsors: Sponsor[] = [
+  { name: "GFT", website: "https://www.gft.com/es/es/", image: "/assets/img/all-images/sponsors/GFT.jpg" },
+  { name: "AWS", website: "https://aws.amazon.com/", image: "https://fukvfjejcwkjuxahpbxx.supabase.co/storage/v1/object/public/sponsor_logos/aws.svg" },
+];
+const mockGetPastFeaturedSponsors = jest.fn<() => Promise<Sponsor[]>>();
+
+jest.mock("@/lib/supabase/public-queries", () => ({
   __esModule: true,
-  default: () => <div data-testid="brand-slider" />,
+  getPastFeaturedSponsors: () => mockGetPastFeaturedSponsors(),
 }));
 
 const loadPage = () => import("@/app/(global)/about-devbcn/page");
 
 describe("about-devbcn page", () => {
+  beforeEach(() => {
+    mockGetPastFeaturedSponsors.mockResolvedValue(mockPastSponsors);
+  });
+
   it("describes the conference and upcoming 2027 edition cleanly in metadata", async () => {
     const { metadata } = await loadPage();
 
@@ -25,7 +36,7 @@ describe("about-devbcn page", () => {
 
   it("renders past edition figures, valid pillar links, edition archive links, and removes /event-single links", async () => {
     const { default: AboutPage } = await loadPage();
-    const { container } = render(<AboutPage />);
+    const { container } = render(await AboutPage());
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Barcelona’s developer conference.");
     expect(container.querySelector('a[href="/event-single"]')).toBeNull();
@@ -50,5 +61,11 @@ describe("about-devbcn page", () => {
     expect(screen.getByRole("link", { name: /Explore sponsorship/i })).toHaveAttribute("href", "/2027/sponsorship");
     expect(screen.getByRole("link", { name: /Meet the team/i })).toHaveAttribute("href", "/about-us");
     expect(screen.getAllByRole("link", { name: /Explore DevBcn 2027/i })[0]).toHaveAttribute("href", "/2027");
+
+    const sponsorList = screen.getByRole("list", { name: "Past sponsors" });
+    expect(sponsorList.querySelectorAll("li").length).toBeGreaterThan(0);
+    expect(sponsorList.querySelectorAll("a")).toHaveLength(0);
+    expect(screen.getByAltText("AWS")).toBeInTheDocument();
+    expect(container.querySelector(".swiper")).not.toBeInTheDocument();
   });
 });

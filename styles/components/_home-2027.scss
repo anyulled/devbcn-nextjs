@@ -416,16 +416,6 @@ body.homepage8-body:has(.home-2027, .cfp-2027__track-title) {
 
   &__past-sponsors {
     margin-top: 2rem;
-
-    .brand-slider-area {
-      margin-top: 1rem;
-    }
-
-    .brand-box {
-      background: var(--edition-paper);
-      border-radius: 0.75rem;
-      padding: 1rem;
-    }
   }
 
   @media (width < 768px) {
