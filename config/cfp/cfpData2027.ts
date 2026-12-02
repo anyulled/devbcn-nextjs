@@ -49,7 +49,7 @@ export const cfpData2027: CfpTrack[] = [
       },
       {
         name: "Montse Ortega",
-        photo: "https://step4ward.es/wp-content/uploads/2024/04/montse_ortega.webp",
+        photo: "/assets/img/all-images/cfp/montse.jpg",
         linkedIn: "https://www.linkedin.com/in/montse-ortega-73061369/",
       },
     ],
@@ -66,7 +66,7 @@ export const cfpData2027: CfpTrack[] = [
       },
       {
         name: "Nicolas Grenié",
-        photo: "https://pbs.twimg.com/profile_images/1731025672791830528/bCs8_e1h_400x400.jpg",
+        photo: "/assets/img/all-images/cfp/nicolas-grenie.png",
         linkedIn: "https://linkedin.com/in/nicolasgrenie",
         twitter: "https://x.com/picsoung",
       },
