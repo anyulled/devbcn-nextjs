@@ -104,7 +104,7 @@ export default function Section2027() {
     <section className="hero8-slider-area hero8-slider-area--2027" aria-labelledby="hero-2027-title">
       <EixampleGrid2027 />
 
-      <div className="container hero8-video__content">
+      <div className="home-2027__inner hero8-video__content">
         <div className="hero8-header">
           {edition2027.theme && (
             <p className="hero8-header__theme">

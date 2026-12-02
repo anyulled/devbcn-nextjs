@@ -38,7 +38,7 @@ function buildActionItems(
   availability: { isInitialized: boolean; showTickets: boolean; showCfp: boolean },
   exploreHref?: string
 ): HeroActionItem[] {
-  const { isInitialized, showTickets, showCfp } = availability;
+  const { showTickets, showCfp } = availability;
   const items: HeroActionItem[] = [];
 
   if (showTickets) {
@@ -60,7 +60,7 @@ function buildActionItems(
     });
   }
 
-  if (exploreHref && isInitialized && !showTickets && !showCfp) {
+  if (exploreHref && !showTickets && !showCfp) {
     items.push({
       href: exploreHref,
       icon: variant === "2027" ? ArrowDown : undefined,
