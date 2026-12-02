@@ -7,7 +7,6 @@ import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { ArrowDownRight, ArrowRight, Handshake, Ticket } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import HomeDock2027 from "./HomeDock2027";
 import PastEditionFigures2027 from "./PastEditionFigures2027";
 import PastSponsors2027 from "./PastSponsors2027";
 import ScrollHeading2027 from "./ScrollHeading2027";
@@ -214,8 +213,6 @@ export default function Home2027Content() {
           </Link>
         </div>
       </section>
-
-      <HomeDock2027 />
     </>
   );
 }

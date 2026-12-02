@@ -175,13 +175,6 @@ export default function Travel2027() {
           </Link>
         </div>
       </section>
-
-      <div className="travel-2027__dock">
-        <a href={TRAVEL_GOOGLE_MAPS_URL} target="_blank" rel="noopener noreferrer" className="button-2027">
-          <MapPin aria-hidden="true" />
-          Open in Google Maps
-        </a>
-      </div>
     </main>
   );
 }

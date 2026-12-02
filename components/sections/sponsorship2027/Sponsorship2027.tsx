@@ -234,10 +234,6 @@ export default function Sponsorship2027() {
           </Link>
         </div>
       </section>
-
-      <div className="sponsorship-2027__dock">
-        <ContactLink location="mobile_dock" label="Contact sponsorship" />
-      </div>
     </main>
   );
 }

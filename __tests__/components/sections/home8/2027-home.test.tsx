@@ -127,7 +127,6 @@ describe("2027 home page", () => {
     const timer = screen.getByRole("timer", { name: "Countdown to DevBcn 2027" });
     expect(timer).toHaveAttribute("aria-live", "off");
     expect(screen.getByRole("link", { name: "View ticket prices" })).toHaveAttribute("href", "/2027/pricing-plan");
-    expect(screen.getByRole("link", { name: "View ticket phases" })).toHaveAttribute("href", "/2027/pricing-plan");
     expect(screen.getByRole("link", { name: "diversity sponsorship programme" })).toHaveAttribute("href", "/2027/diversity");
 
     const sponsors = screen.getByRole("region", { name: "Sponsors" });
@@ -157,10 +156,9 @@ describe("2027 home page", () => {
 
     act(() => jest.advanceTimersByTime(10_000));
     expect(timer).not.toBeEmptyDOMElement();
-    const buyTicketLinks = screen.getAllByRole("link", { name: "Buy a ticket" });
-    expect(buyTicketLinks).toHaveLength(2);
-    buyTicketLinks.forEach((link) => expect(link).toHaveAttribute("href", edition2027.tickets.url));
-    expect(buyTicketLinks[0]).toHaveClass("button-2027", "button-2027--primary");
+    const buyTicketLink = screen.getByRole("link", { name: "Buy a ticket" });
+    expect(buyTicketLink).toHaveAttribute("href", edition2027.tickets.url);
+    expect(buyTicketLink).toHaveClass("button-2027", "button-2027--primary");
 
     unmount();
     jest.setSystemTime(endDate.getTime() + 1);

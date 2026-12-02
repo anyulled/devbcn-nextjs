@@ -9,7 +9,6 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { formatCfpShortDate } from "./cfpWindow";
 import CfpCountdown2027 from "./CfpCountdown2027";
-import CfpDock2027 from "./CfpDock2027";
 import CfpStatus2027 from "./CfpStatus2027";
 import CommitteeByTrack2027 from "./CommitteeByTrack2027";
 
@@ -137,8 +136,6 @@ export default function Cfp2027() {
           </Link>
         </div>
       </section>
-
-      <CfpDock2027 />
     </main>
   );
 }

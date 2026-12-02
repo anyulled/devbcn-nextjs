@@ -6,7 +6,6 @@ import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import TicketDock2027 from "./TicketDock2027";
 import TicketLine2027 from "./TicketLine2027";
 import TicketStatus2027 from "./TicketStatus2027";
 
@@ -113,8 +112,6 @@ export default function PricingPlan2027() {
           </Link>
         </div>
       </section>
-
-      <TicketDock2027 />
     </main>
   );
 }

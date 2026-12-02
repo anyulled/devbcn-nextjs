@@ -135,7 +135,7 @@ Every redesigned 2027 page follows this skeleton:
 - Use one `h1` per page, then `ScrollHeading2027` for section `h2`s. Every section has `aria-labelledby`.
 - Reusable layout classes: `home-2027__intro` (heading on the left, copy on the right), `home-2027__faq` (sticky heading with a `details` list), `home-2027__figures`, `home-2027__tracks`, `home-2027__sponsors` (dark band), `home-2027__text-link`, `home-2027__photo`.
 - Vary layouts: use asymmetric 7/5 grids, offset cards (`home-2027__venue-card`) and staggered columns. Don't repeat the same grid in two consecutive sections.
-- Below 768px, grids collapse to one column. On long pages add a sticky bottom action (`sponsorship-2027__dock`) that leaves room for the back-to-top button.
+- Below 768px, grids collapse to one column.
 
 ### 8. Components
 

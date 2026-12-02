@@ -255,10 +255,6 @@ $-octagon-corner: 1.25rem;
     }
   }
 
-  &__dock {
-    display: none;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     &__lane:not(&__lane--out) {
       animation: sponsorship-2027-lane-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--lane-index) * 120ms) both;
@@ -295,22 +291,6 @@ $-octagon-corner: 1.25rem;
     &__gallery-photo {
       aspect-ratio: 4 / 3;
       min-height: 0;
-    }
-
-    &__dock {
-      bottom: 1rem;
-      display: flex;
-      justify-content: flex-start;
-      padding-inline: 1rem 5rem;
-      position: sticky;
-      z-index: 20;
-
-      .button-2027 {
-        background: var(--edition-navy);
-        border-color: var(--edition-navy);
-        box-shadow: var(--edition-shadow);
-        color: var(--ink-inverse);
-      }
     }
   }
 }
