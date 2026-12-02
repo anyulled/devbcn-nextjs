@@ -258,13 +258,12 @@
   }
 }
 
-button.paginacontainer {
+button.progress-wrap {
   background: transparent;
   border: 0;
   padding: 0;
 
   &:focus-visible {
-    border-radius: 50%;
     outline: 3px solid var(--focus-ring, #ff67c5);
     outline-offset: 3px;
   }

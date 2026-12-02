@@ -27,13 +27,13 @@ export default function BackToTop({ target }: Readonly<{ target: string }>) {
   return (
     <>
       {hasScrolled && (
-        <button type="button" className="paginacontainer" aria-label="Back to top" onClick={handleClick}>
-          <div className="progress-wrap">
+        <div className="paginacontainer">
+          <button type="button" className="progress-wrap" aria-label="Back to top" onClick={handleClick}>
             <svg className="progress-circle svg-content" width="100%" height="100%" viewBox="-1 -1 102 102" aria-hidden="true" focusable="false">
               <path d="M50,1 a49,49 0 0,1 0,98 a49,49 0 0,1 0,-98" />
             </svg>
-          </div>
-        </button>
+          </button>
+        </div>
       )}
     </>
   );
