@@ -1,3 +1,5 @@
+import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
+import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
 import LanyardBadge2027 from "@/components/sections/home8/LanyardBadge2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import TrackRoute2027 from "@/components/sections/home8/TrackRoute2027";
@@ -14,15 +16,6 @@ const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.
 const { categories } = edition2027.tickets;
 const firstPhase = categories.at(0);
 const lastPhase = categories.at(-1);
-
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
 
 export default function PricingPlan2027() {
   return (
@@ -73,7 +66,7 @@ export default function PricingPlan2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="01">The ticket line</Eyebrow>
+              <Eyebrow2027 index="01">The ticket line</Eyebrow2027>
               <ScrollHeading2027 id="ticket-line-title">Every stop on the way to the WTC</ScrollHeading2027>
             </div>
             <p>Each phase has a single ticket price. When a phase ends, the next stop opens at a higher price.</p>
@@ -86,7 +79,7 @@ export default function PricingPlan2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div className="home-2027__tracks-intro">
-              <Eyebrow index="02">The programme</Eyebrow>
+              <Eyebrow2027 index="02">The programme</Eyebrow2027>
               <ScrollHeading2027 id="programme-title">Two days, five tracks</ScrollHeading2027>
             </div>
             <p>
@@ -97,21 +90,23 @@ export default function PricingPlan2027() {
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="pricing-plan-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">See you at the WTC on {eventDates}.</h2>
-          <p>Need approval from your manager first? Our guide helps you make the case.</p>
-          <div className="pricing-plan-2027__actions">
+      <ClosingBand2027
+        title={`See you at the WTC on ${eventDates}.`}
+        description="Need approval from your manager first? Our guide helps you make the case."
+        actions={
+          <>
             <TicketStatus2027 location="pricing_plan_closing" />
             <Link href={`${editionPath}/convince-your-boss`} className="button-2027">
               Convince your boss
             </Link>
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={editionPath} className="home-2027__text-link">
             Back to DevBcn 2027 <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </main>
   );
 }

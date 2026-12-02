@@ -1,3 +1,5 @@
+import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
+import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import SponsorContactLink from "@/components/sections/sponsorship2027/SponsorContactLink";
 import {
@@ -17,15 +19,6 @@ import type { CSSProperties } from "react";
 
 const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
-
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
 
 export default function Diversity2027() {
   const { applicationForm, sponsors } = edition2027.diversity;
@@ -90,7 +83,7 @@ export default function Diversity2027() {
       <section aria-labelledby="story-title" className="home-2027__section diversity-2027__story">
         <div className="home-2027__inner diversity-2027__story-grid">
           <div>
-            <Eyebrow index="01">Our values</Eyebrow>
+            <Eyebrow2027 index="01">Our values</Eyebrow2027>
             <ScrollHeading2027 id="story-title">Different perspectives build better software</ScrollHeading2027>
             <p className="diversity-2027__pull-note">
               All applications are kept confidential and used exclusively for the DevBcn 2027 diversity sponsorship campaign.
@@ -108,7 +101,7 @@ export default function Diversity2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="02">How it works</Eyebrow>
+              <Eyebrow2027 index="02">How it works</Eyebrow2027>
               <ScrollHeading2027 id="eligibility-title">Who can apply and what happens next</ScrollHeading2027>
             </div>
             <p>A limited number of diversity sponsorships are awarded based on need and impact.</p>
@@ -142,7 +135,7 @@ export default function Diversity2027() {
       <section aria-labelledby="terms-title" className="home-2027__section diversity-2027__terms">
         <div className="home-2027__inner diversity-2027__terms-grid">
           <div>
-            <Eyebrow index="03">Conditions</Eyebrow>
+            <Eyebrow2027 index="03">Conditions</Eyebrow2027>
             <ScrollHeading2027 id="terms-title">Terms for awarded tickets</ScrollHeading2027>
             <p className="diversity-2027__terms-intro">All awarded attendees must:</p>
             <ul className="diversity-2027__terms-list">
@@ -196,14 +189,16 @@ export default function Diversity2027() {
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="diversity-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">Help open the doors to DevBcn 2027.</h2>
-          <p>
+      <ClosingBand2027
+        title="Help open the doors to DevBcn 2027."
+        description={
+          <>
             Want to fund diversity tickets for DevBcn 2027? Write to <a href={DIVERSITY_SPONSOR_HREF}>{DIVERSITY_SPONSOR_EMAIL}</a> or explore our sponsorship
             packages.
-          </p>
-          <div className="diversity-2027__actions">
+          </>
+        }
+        actions={
+          <>
             <SponsorContactLink href={DIVERSITY_SPONSOR_HREF} location="diversity_closing_sponsor" className="button-2027 button-2027--primary">
               <Mail aria-hidden="true" />
               Sponsor diversity tickets
@@ -211,12 +206,14 @@ export default function Diversity2027() {
             <Link href={`${editionPath}/sponsorship`} className="button-2027">
               Explore sponsorship
             </Link>
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={editionPath} className="home-2027__text-link">
             Back to DevBcn 2027 <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </main>
   );
 }

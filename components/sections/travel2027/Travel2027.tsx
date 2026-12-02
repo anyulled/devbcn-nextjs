@@ -1,3 +1,5 @@
+import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
+import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { formatEventDateRange } from "@/config/editions";
@@ -18,15 +20,6 @@ import TransportLines2027 from "./TransportLines2027";
 
 const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
-
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
 
 export default function Travel2027() {
   const { venue } = edition2027;
@@ -85,7 +78,7 @@ export default function Travel2027() {
             <ParallaxPhoto photo={TRAVEL_VENUE_PHOTO.photo} alt={TRAVEL_VENUE_PHOTO.alt} sizes="(max-width: 767px) 100vw, (max-width: 1280px) 62vw, 900px" />
           </div>
           <div className="home-2027__venue-card">
-            <Eyebrow index="01">The venue</Eyebrow>
+            <Eyebrow2027 index="01">The venue</Eyebrow2027>
             <ScrollHeading2027 id="venue-title">{venue.name}</ScrollHeading2027>
             <p>Located on the seafront, World Trade Center Barcelona is a cutting-edge business park featuring panoramic views of the Mediterranean.</p>
             <address className="travel-2027__address">{TRAVEL_VENUE_ADDRESS}</address>
@@ -100,7 +93,7 @@ export default function Travel2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="02">Getting there</Eyebrow>
+              <Eyebrow2027 index="02">Getting there</Eyebrow2027>
               <ScrollHeading2027 id="getting-there-title">Four ways to the waterfront</ScrollHeading2027>
             </div>
             <p>Metro stations and waterfront bus stops sit a short walk from the venue entrance, with on-site parking if you arrive by car.</p>
@@ -112,7 +105,7 @@ export default function Travel2027() {
       <section aria-labelledby="stay-title" className="home-2027__section travel-2027__stay">
         <div className="home-2027__inner travel-2027__stay-grid">
           <div className="travel-2027__stay-media">
-            <Eyebrow index="03">Space &amp; stay</Eyebrow>
+            <Eyebrow2027 index="03">Space &amp; stay</Eyebrow2027>
             <ScrollHeading2027 id="stay-title">Inside the venue and nearby</ScrollHeading2027>
             <div className="home-2027__photo travel-2027__auditorium">
               <ParallaxPhoto photo={TRAVEL_AUDITORIUM_PHOTO.photo} alt={TRAVEL_AUDITORIUM_PHOTO.alt} sizes="(max-width: 767px) 100vw, 58vw" />
@@ -143,7 +136,7 @@ export default function Travel2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="04">Location map</Eyebrow>
+              <Eyebrow2027 index="04">Location map</Eyebrow2027>
               <ScrollHeading2027 id="map-title">Find World Trade Center Barcelona</ScrollHeading2027>
             </div>
             <div>
@@ -157,11 +150,11 @@ export default function Travel2027() {
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="travel-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">See you on the waterfront, {eventDates}.</h2>
-          <p>Check current ticket phases or grab our guide to get approval from your manager.</p>
-          <div className="travel-2027__actions">
+      <ClosingBand2027
+        title={`See you on the waterfront, ${eventDates}.`}
+        description="Check current ticket phases or grab our guide to get approval from your manager."
+        actions={
+          <>
             <Link href={`${editionPath}/pricing-plan`} className="button-2027 button-2027--primary">
               <Ticket aria-hidden="true" />
               See ticket prices
@@ -169,12 +162,14 @@ export default function Travel2027() {
             <Link href={`${editionPath}/convince-your-boss`} className="button-2027">
               Convince your boss
             </Link>
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={editionPath} className="home-2027__text-link">
             Back to DevBcn 2027 <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </main>
   );
 }

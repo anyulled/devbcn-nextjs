@@ -1,5 +1,6 @@
 "use client";
 
+import Eyebrow2027 from "./Eyebrow2027";
 import LanyardBadge2027 from "./LanyardBadge2027";
 import ScrollHeading2027 from "./ScrollHeading2027";
 import BuyTicketButton from "@/components/elements/BuyTicketButton";
@@ -23,10 +24,7 @@ export default function Section2027Tickets() {
     <section id="tickets" aria-labelledby="countdown-title" className="home-2027__section home-2027__ticket-section">
       <div className="home-2027__inner home-2027__tickets">
         <div className="home-2027__tickets-copy">
-          <p className="home-2027__eyebrow">
-            <span aria-hidden="true">05</span>
-            Tickets
-          </p>
+          <Eyebrow2027 index="05">Tickets</Eyebrow2027>
           <ScrollHeading2027 id="countdown-title">Countdown to DevBcn 2027</ScrollHeading2027>
           <p>{eventDates}</p>
           {edition2027.showCountdown && (

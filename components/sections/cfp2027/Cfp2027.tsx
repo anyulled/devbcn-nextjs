@@ -1,3 +1,5 @@
+import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
+import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import TrackRoute2027 from "@/components/sections/home8/TrackRoute2027";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
@@ -16,15 +18,6 @@ const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 const { startDay, endDay } = edition2027.cfp;
 const totalMembers = cfpData2027.reduce((sum, track) => sum + track.members.length, 0);
-
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
 
 export default function Cfp2027() {
   return (
@@ -74,7 +67,7 @@ export default function Cfp2027() {
       <section aria-labelledby="review-title" className="home-2027__section cfp-2027__prep">
         <div className="home-2027__inner cfp-2027__prep-grid">
           <div>
-            <Eyebrow index="01">The review</Eyebrow>
+            <Eyebrow2027 index="01">The review</Eyebrow2027>
             <ScrollHeading2027 id="review-title">Reviewed by practitioners</ScrollHeading2027>
             <p className="cfp-2027__prep-copy">
               Each track is curated by experienced professionals who review and select the talks and workshops for DevBcn 2027.
@@ -100,7 +93,7 @@ export default function Cfp2027() {
       <section aria-labelledby="tracks-title" className="home-2027__section home-2027__tracks">
         <div className="home-2027__inner">
           <div className="home-2027__tracks-intro">
-            <Eyebrow index="02">Five tracks</Eyebrow>
+            <Eyebrow2027 index="02">Five tracks</Eyebrow2027>
             <ScrollHeading2027 id="tracks-title">Pick your line</ScrollHeading2027>
             <p>{cfpData2027.length} tracks spanning JVM, frontend, AI, cloud infrastructure, and engineering leadership.</p>
           </div>
@@ -112,7 +105,7 @@ export default function Cfp2027() {
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow index="03">The committee</Eyebrow>
+              <Eyebrow2027 index="03">The committee</Eyebrow2027>
               <ScrollHeading2027 id="committee-title">Committee members by track</ScrollHeading2027>
             </div>
             <p>Meet the engineers, architects, and community leads reviewing proposals for each track.</p>
@@ -121,21 +114,23 @@ export default function Cfp2027() {
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="cfp-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">Bring your story to Barcelona.</h2>
-          <p>Working on your first talk or refining an abstract? Join a Speaking Mentoring session or submit when the CFP is open.</p>
-          <div className="cfp-2027__actions">
+      <ClosingBand2027
+        title="Bring your story to Barcelona."
+        description="Working on your first talk or refining an abstract? Join a Speaking Mentoring session or submit when the CFP is open."
+        actions={
+          <>
             <CfpStatus2027 />
             <Link href={`${editionPath}/mentoring`} className="button-2027">
               Speaking mentoring
             </Link>
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={editionPath} className="home-2027__text-link">
             Back to DevBcn 2027 <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </main>
   );
 }

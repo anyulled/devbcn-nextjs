@@ -1,4 +1,6 @@
 import SessionScheduleSection from "@/components/sections/ama-mentoring/SessionScheduleSection";
+import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
+import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import type { Experience2027Content } from "@/config/ama-mentoring/experience2027";
@@ -16,15 +18,6 @@ interface Experience2027Props {
 
 const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
-
-function Eyebrow({ index, children }: Readonly<{ index: string; children: string }>) {
-  return (
-    <p className="home-2027__eyebrow">
-      <span aria-hidden="true">{index}</span>
-      {children}
-    </p>
-  );
-}
 
 export default function Experience2027({ content, schedule }: Readonly<Experience2027Props>) {
   const heroPhotoClass = content.heroPhoto.photoClassName
@@ -78,7 +71,7 @@ export default function Experience2027({ content, schedule }: Readonly<Experienc
       <section aria-labelledby="how-it-works-title" className="home-2027__section experience-2027__steps">
         <div className="home-2027__inner experience-2027__steps-grid">
           <div>
-            <Eyebrow index="01">How it works</Eyebrow>
+            <Eyebrow2027 index="01">How it works</Eyebrow2027>
             <ScrollHeading2027 id="how-it-works-title">How a session runs</ScrollHeading2027>
             <p className="experience-2027__steps-intro">{content.stepsIntro}</p>
           </div>
@@ -99,7 +92,7 @@ export default function Experience2027({ content, schedule }: Readonly<Experienc
             <ParallaxPhoto photo={content.secondaryPhoto.photo} alt={content.secondaryPhoto.alt} sizes="(max-width: 767px) 100vw, 50vw" />
           </div>
           <div>
-            <Eyebrow index="02">The format</Eyebrow>
+            <Eyebrow2027 index="02">The format</Eyebrow2027>
             <ScrollHeading2027 id="format-title">{content.formatHeading}</ScrollHeading2027>
             <ul className="experience-2027__highlights">
               {content.highlights.map(({ label, detail }, index) => (
@@ -129,7 +122,7 @@ export default function Experience2027({ content, schedule }: Readonly<Experienc
       <section aria-labelledby="faq-title" className="home-2027__section experience-2027__faq-section">
         <div className="home-2027__inner home-2027__faq">
           <div className="home-2027__faq-heading">
-            <Eyebrow index="03">Questions</Eyebrow>
+            <Eyebrow2027 index="03">Questions</Eyebrow2027>
             <ScrollHeading2027 id="faq-title">{content.faqHeading}</ScrollHeading2027>
             {schedule.length === 0 && <p className="experience-2027__schedule-note">{content.schedulePendingNote}</p>}
           </div>
@@ -152,11 +145,11 @@ export default function Experience2027({ content, schedule }: Readonly<Experienc
         </div>
       </section>
 
-      <section aria-labelledby="closing-title" className="experience-2027__closing">
-        <div className="home-2027__inner">
-          <h2 id="closing-title">{content.closingHeading}</h2>
-          <p>{content.closingCopy}</p>
-          <div className="experience-2027__actions">
+      <ClosingBand2027
+        title={content.closingHeading}
+        description={content.closingCopy}
+        actions={
+          <>
             <Link href={`${editionPath}/pricing-plan`} className="button-2027 button-2027--primary">
               <Ticket aria-hidden="true" />
               See ticket prices
@@ -164,12 +157,14 @@ export default function Experience2027({ content, schedule }: Readonly<Experienc
             <Link href={content.siblingLink.href} className="button-2027">
               {content.siblingLink.label}
             </Link>
-          </div>
+          </>
+        }
+        footerLink={
           <Link href={editionPath} className="home-2027__text-link">
             Back to DevBcn 2027 <ArrowRight aria-hidden="true" />
           </Link>
-        </div>
-      </section>
+        }
+      />
     </main>
   );
 }

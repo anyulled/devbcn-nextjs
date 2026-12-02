@@ -1,5 +1,3 @@
-$-octagon-corner: 1.25rem;
-
 @keyframes sponsorship-2027-lane-draw {
   from {
     stroke-dashoffset: 1;
@@ -207,52 +205,6 @@ $-octagon-corner: 1.25rem;
 
   &__packages {
     background: var(--surface-tint-cyan);
-  }
-
-  &__closing {
-    background: var(--accent);
-    clip-path: polygon($-octagon-corner 0, calc(100% - #{$-octagon-corner}) 0, 100% $-octagon-corner, 100% 100%, 0 100%, 0 $-octagon-corner);
-    color: var(--edition-navy);
-    padding-block: clamp(3.5rem, 8vw, 6rem);
-
-    h2 {
-      font-family: var(--edition-font-display);
-      font-size: clamp(2.25rem, 5.5vw, 4.75rem);
-      font-stretch: 85%;
-      font-weight: 800;
-      letter-spacing: -0.035em;
-      line-height: 1;
-      margin: 0;
-      max-width: 18ch;
-      text-wrap: balance;
-    }
-
-    p {
-      font-size: clamp(1rem, 1.4vw, 1.2rem);
-      margin: 1.25rem 0 0;
-      max-width: 48ch;
-
-      a {
-        color: inherit;
-        font-weight: 750;
-      }
-    }
-
-    .button-2027--primary {
-      background: var(--edition-navy);
-      border-color: var(--edition-navy);
-      color: var(--ink-inverse);
-    }
-
-    .button-2027:hover {
-      background: var(--edition-paper);
-      border-color: var(--edition-paper);
-      color: var(--edition-navy);
-    }
-
-    .home-2027__text-link {
-      text-decoration-color: currentcolor;
-    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
