@@ -1,15 +1,3 @@
-@keyframes home-2027-heading-reveal {
-  from {
-    opacity: 0.08;
-    transform: translateY(0.7em);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes cfp-2027-track-reveal {
   from {
     opacity: 0.72;
@@ -19,6 +7,29 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+.home-2027__word {
+  display: inline-block;
+  margin-bottom: -0.14em;
+  overflow: clip;
+  padding-bottom: 0.14em;
+  vertical-align: top;
+}
+
+.home-2027__word-inner {
+  display: inline-block;
+  transform-origin: 0 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-2027__scroll-heading[data-reveal="armed"] .home-2027__word-inner {
+    transform: translateY(108%) rotate(4deg);
+  }
+
+  .home-2027__scroll-heading[data-reveal="shown"] .home-2027__word-inner {
+    transition: transform 950ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--word-index) * 75ms);
   }
 }
 
@@ -47,30 +58,59 @@
         animation-range: cover 2% cover 28%;
       }
     }
-
-    .home-2027__scroll-heading {
-      view-timeline-name: --heading-entry;
-
-      > span {
-        display: inline-block;
-        animation: home-2027-heading-reveal ease-out both;
-        animation-timeline: --heading-entry;
-        animation-range: entry calc(10% + var(--word-offset)) cover calc(38% + var(--word-offset));
-      }
-    }
   }
+}
+
+@keyframes home-2027-progress {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.edition-2027 ::selection {
+  background: var(--pink-500);
+  color: var(--navy-900);
 }
 
 .home-2027 {
   --home-2027-gutter: clamp(1.25rem, 5vw, 5rem);
-  --home-2027-line: color-mix(in srgb, var(--edition-navy) 20%, transparent);
+  --home-2027-section-space: clamp(3.5rem, 8vw, 7.5rem);
 
-  background: var(--edition-paper);
+  background: var(--surface-page);
   color: var(--edition-navy);
   font-family: var(--figtree);
 
+  :is(a, button, summary):focus-visible {
+    border-radius: 0.25rem;
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+
+  &__progress {
+    background: linear-gradient(90deg, var(--track-1), var(--track-2), var(--track-3), var(--track-4), var(--track-5));
+    display: none;
+    height: 3px;
+    inset: 0 0 auto;
+    pointer-events: none;
+    position: fixed;
+    transform-origin: 0 50%;
+    z-index: 1001;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    &__progress {
+      animation: home-2027-progress linear both;
+      animation-timeline: scroll(root);
+      display: block;
+    }
+  }
+
   &__section {
-    padding-block: clamp(3rem, 6.5vw, 6rem);
+    padding-block: var(--home-2027-section-space);
     scroll-margin-top: 5rem;
 
     h2,
@@ -96,7 +136,7 @@
       line-height: 1.12;
     }
 
-    p {
+    :where(p:not([class])) {
       color: inherit;
       font-size: clamp(1rem, 1.4vw, 1.2rem);
       line-height: 1.55;
@@ -111,8 +151,38 @@
     padding-inline: var(--home-2027-gutter);
   }
 
+  &__eyebrow {
+    align-items: center;
+    color: var(--ink-muted);
+    display: flex;
+    font-family: var(--edition-font-mono);
+    gap: 0.75rem;
+    letter-spacing: 0.14em;
+    margin-bottom: 1.1rem;
+    text-transform: uppercase;
+
+    .home-2027__section & {
+      font-size: 0.78rem;
+      max-width: none;
+    }
+
+    span {
+      align-items: center;
+      color: var(--pink-700);
+      display: inline-flex;
+      font-weight: 600;
+      gap: 0.75rem;
+
+      &::after {
+        background: currentcolor;
+        content: "";
+        height: 1px;
+        width: 2rem;
+      }
+    }
+  }
+
   &__intro,
-  &__venue,
   &__faq,
   &__tickets {
     align-items: center;
@@ -121,31 +191,33 @@
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   }
 
-  &__ticket-actions {
-    align-items: flex-start;
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-
-    .home-2027__text-link {
-      margin-top: 0;
-    }
-  }
-
   &__intro {
     align-items: end;
   }
 
   &__experiences {
+    align-items: start;
     display: grid;
-    gap: clamp(1.75rem, 4vw, 4rem);
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: clamp(2rem, 4vw, 4rem);
+    gap: clamp(1.75rem, 4vw, 4.5rem);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    margin-top: clamp(2.5rem, 5vw, 5rem);
   }
 
   &__experience {
-    border-bottom: 1px solid var(--home-2027-line);
+    border-bottom: 1px solid var(--line-subtle);
     padding-bottom: 1.5rem;
+
+    &--ama .home-2027__photo {
+      aspect-ratio: 16 / 10;
+    }
+
+    &--mentoring {
+      margin-top: clamp(3rem, 10vw, 9rem);
+
+      .home-2027__photo {
+        aspect-ratio: 4 / 3;
+      }
+    }
   }
 
   &__photo {
@@ -179,57 +251,55 @@
       text-decoration: none;
 
       svg {
-        background: var(--edition-pink);
+        background: var(--accent);
         border-radius: 50%;
         flex: none;
         padding: 0.25rem;
+        transition: transform 220ms ease;
       }
 
       &:hover {
         text-decoration: underline;
+        text-decoration-color: var(--accent);
         text-underline-offset: 0.18em;
+
+        svg {
+          transform: translate(2px, 2px) rotate(-8deg);
+        }
       }
     }
   }
 
-  &__tracks {
-    background: var(--edition-navy);
-    color: var(--edition-paper);
-    padding-block: clamp(2.5rem, 5vw, 4rem);
+  &__venue-section {
+    overflow: hidden;
+  }
 
-    h2 {
-      color: var(--edition-cyan);
-      font-size: clamp(1.6rem, 3vw, 2.5rem);
-      letter-spacing: -0.045em;
-    }
-
-    ul {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-      list-style: none;
-      margin: 1.5rem 0 0;
-      padding: 0;
-    }
-
-    li {
-      border: 1px solid color-mix(in srgb, var(--edition-cyan) 48%, transparent);
-      border-radius: 99rem;
-      font-family: var(--edition-font-mono);
-      font-size: clamp(0.78rem, 1.1vw, 0.95rem);
-      font-weight: 400;
-      letter-spacing: 0.04em;
-      padding: 0.6em 1.1em;
-      text-transform: uppercase;
-    }
+  &__venue {
+    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    margin-inline: auto;
+    max-width: 1600px;
+    padding-right: var(--home-2027-gutter);
   }
 
   &__venue-photo {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 16 / 10;
+    border-radius: 0;
+    clip-path: polygon(0 0, calc(100% - 3rem) 0, 100% 3rem, 100% calc(100% - 3rem), calc(100% - 3rem) 100%, 0 100%);
   }
 
-  &__venue p {
-    margin-top: 1.25rem;
+  &__venue-card {
+    background: var(--surface-raised);
+    border-radius: 1.25rem;
+    box-shadow: var(--edition-shadow);
+    margin-left: clamp(-7rem, -6vw, -2rem);
+    padding: clamp(1.75rem, 3.5vw, 3rem);
+    position: relative;
+
+    p {
+      margin-top: 1.25rem;
+    }
   }
 
   &__text-link {
@@ -240,60 +310,23 @@
     gap: 0.5em;
     margin-top: 1.25rem;
     text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
     text-underline-offset: 0.2em;
 
     &:hover {
       color: inherit;
-      text-decoration-thickness: 2px;
+      text-decoration-thickness: 3px;
+
+      svg {
+        transform: translateX(3px);
+      }
     }
 
     svg {
       flex: none;
+      transition: transform 200ms ease;
       width: 1.125rem;
-    }
-  }
-
-  &__ticket-section {
-    background: color-mix(in srgb, var(--edition-cyan) 27%, var(--edition-paper));
-  }
-
-  &__tickets {
-    align-items: start;
-
-    h2 + p {
-      margin-top: 0.75rem;
-    }
-
-    .timer {
-      color: var(--edition-navy);
-      display: grid;
-      gap: 0.75rem;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      margin-top: 1rem;
-      max-width: 24rem;
-    }
-
-    .time-box {
-      border-left: 2px solid var(--edition-navy);
-      padding-left: 0.55rem;
-    }
-
-    .time-value {
-      display: flex;
-      flex-direction: column;
-      font-family: var(--edition-font-mono);
-      font-size: clamp(1.5rem, 4vw, 2.35rem);
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-      line-height: 1;
-
-      span {
-        font-family: var(--figtree);
-        font-size: 0.75rem;
-        font-weight: 650;
-        margin-top: 0.4rem;
-        text-transform: capitalize;
-      }
     }
   }
 
@@ -301,17 +334,40 @@
     align-items: start;
 
     details {
-      border-top: 1px solid var(--home-2027-line);
-      padding-block: 0.9rem;
+      border-top: 1px solid var(--line-subtle);
+      padding-block: 1.1rem;
 
       &:last-child {
-        border-bottom: 1px solid var(--home-2027-line);
+        border-bottom: 1px solid var(--line-subtle);
       }
     }
 
     summary {
+      align-items: center;
       cursor: pointer;
+      display: flex;
+      font-size: 1.1rem;
       font-weight: 750;
+      gap: 1rem;
+      justify-content: space-between;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::after {
+        color: var(--pink-700);
+        content: "+";
+        flex: none;
+        font-family: var(--edition-font-mono);
+        font-size: 1.4rem;
+        transition: transform 220ms ease;
+      }
+    }
+
+    details[open] summary::after {
+      transform: rotate(45deg);
     }
 
     p {
@@ -322,17 +378,30 @@
     a {
       color: inherit;
       text-decoration: underline;
+      text-decoration-color: var(--accent);
       text-underline-offset: 0.18em;
     }
   }
 
+  &__faq-heading {
+    position: sticky;
+    top: 7rem;
+  }
+
   &__sponsors {
-    background: var(--edition-navy);
-    color: var(--edition-paper);
-    padding-block: clamp(2.5rem, 5vw, 5rem);
+    background: var(--surface-deep);
+    color: var(--ink-inverse);
+
+    .home-2027__eyebrow {
+      color: var(--cyan-200);
+
+      span {
+        color: var(--pink-400);
+      }
+    }
 
     .sponsor-category-title {
-      color: var(--edition-cyan);
+      color: var(--accent-alt);
     }
   }
 
@@ -352,15 +421,31 @@
 
   @media (width < 768px) {
     &__intro,
-    &__venue,
     &__faq,
     &__tickets,
-    &__experiences {
+    &__experiences,
+    &__venue {
       grid-template-columns: minmax(0, 1fr);
     }
 
+    &__experience--mentoring {
+      margin-top: 0;
+    }
+
+    &__venue {
+      padding-right: 0;
+    }
+
     &__venue-photo {
-      aspect-ratio: 16 / 10;
+      clip-path: none;
+    }
+
+    &__venue-card {
+      margin: -3rem var(--home-2027-gutter) 0;
+    }
+
+    &__faq-heading {
+      position: static;
     }
   }
 }

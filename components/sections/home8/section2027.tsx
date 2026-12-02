@@ -103,6 +103,12 @@ export default function Section2027() {
 
       <div className="container hero8-video__content">
         <div className="hero8-header">
+          {edition2027.theme && (
+            <p className="hero8-header__theme">
+              <span className="hero8-header__theme-mark" aria-hidden="true" />
+              {edition2027.theme}
+            </p>
+          )}
           <h1 id="hero-2027-title" className="hero8-header__title">
             DevBcn <span>2027</span>
           </h1>

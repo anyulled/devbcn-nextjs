@@ -259,6 +259,25 @@ $hero-2027-chamfer: 1.75rem;
     text-align: left;
   }
 
+  .hero8-header__theme {
+    align-items: center;
+    color: var(--cyan-300);
+    display: inline-flex;
+    font-family: var(--edition-font-mono);
+    font-size: 0.82rem;
+    gap: 0.65rem;
+    letter-spacing: 0.16em;
+    margin: 0 0 1.1rem;
+    text-transform: uppercase;
+  }
+
+  .hero8-header__theme-mark {
+    background: var(--pink-500);
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+    height: 0.7rem;
+    width: 0.7rem;
+  }
+
   .hero8-header__title {
     color: var(--edition-paper, #fffaf4);
     font-family: var(--edition-font-display);
@@ -354,10 +373,10 @@ $hero-2027-chamfer: 1.75rem;
     padding: 9rem 0 5rem;
 
     .hero8-video__media {
-      aspect-ratio: 4 / 3;
-      right: 6%;
-      top: clamp(7rem, 18%, 10rem);
-      width: min(30vw, 30rem);
+      aspect-ratio: 16 / 10;
+      right: 4%;
+      top: clamp(7rem, 17%, 10rem);
+      width: min(40vw, 42rem);
     }
 
     .hero8-header {

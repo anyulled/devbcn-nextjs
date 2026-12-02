@@ -7,6 +7,7 @@ import { EditionConfig, HeroConfig } from "./types";
 export const edition2027: EditionConfig & { hero: HeroConfig } = {
   edition: "2027",
   title: "DevBcn - Barcelona Developers Conference ",
+  theme: "The Agentic Edition",
   navigation: {
     main: mainNavLinks,
     yearSpecific: yearSpecificNavLinks,

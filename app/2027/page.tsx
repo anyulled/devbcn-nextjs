@@ -5,8 +5,8 @@ import { edition2027 } from "@/config/editions/2027";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "DevBcn 2027 - Barcelona Developers Conference",
-  description: `DevBcn returns to Barcelona on ${formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay)}.`,
+  title: `DevBcn 2027: ${edition2027.theme} - Barcelona Developers Conference`,
+  description: `DevBcn 2027, ${edition2027.theme}, returns to Barcelona on ${formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay)}.`,
 };
 
 export default function Page() {

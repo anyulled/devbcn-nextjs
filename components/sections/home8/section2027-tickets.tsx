@@ -1,5 +1,6 @@
 "use client";
 
+import LanyardBadge2027 from "./LanyardBadge2027";
 import ScrollHeading2027 from "./ScrollHeading2027";
 import BuyTicketButton from "@/components/elements/BuyTicketButton";
 import Countdown from "@/components/elements/Countdown";
@@ -21,7 +22,11 @@ export default function Section2027Tickets() {
   return (
     <section id="tickets" aria-labelledby="countdown-title" className="home-2027__section home-2027__ticket-section">
       <div className="home-2027__inner home-2027__tickets">
-        <div>
+        <div className="home-2027__tickets-copy">
+          <p className="home-2027__eyebrow">
+            <span aria-hidden="true">05</span>
+            Tickets
+          </p>
           <ScrollHeading2027 id="countdown-title">Countdown to DevBcn 2027</ScrollHeading2027>
           <p>{eventDates}</p>
           {edition2027.showCountdown && (
@@ -29,21 +34,22 @@ export default function Section2027Tickets() {
               <Countdown style={1} eventDate={eventStart} />
             </div>
           )}
+          <div className="home-2027__ticket-actions">
+            <h3>Your pass</h3>
+            {showTickets && <p>Tickets are on sale.</p>}
+            {isInitialized && !isBeforeTicketSale && !showTickets && <p>Online ticket sales have closed.</p>}
+            {isBeforeTicketSale && (
+              <p>
+                Tickets go on sale <time dateTime={launchTime}>{launchDate}</time>.
+              </p>
+            )}
+            {showTickets && <BuyTicketButton href={edition2027.tickets.url} year={edition2027.edition} location="home_tickets" text="Buy a ticket" />}
+            <Link href={`/${edition2027.edition}/pricing-plan`} className="home-2027__text-link">
+              View ticket prices <ArrowRight aria-hidden="true" />
+            </Link>
+          </div>
         </div>
-        <div className="home-2027__ticket-actions">
-          <h3>Tickets</h3>
-          {showTickets && <p>Tickets are on sale.</p>}
-          {isInitialized && !isBeforeTicketSale && !showTickets && <p>Online ticket sales have closed.</p>}
-          {isBeforeTicketSale && (
-            <p>
-              Tickets go on sale <time dateTime={launchTime}>{launchDate}</time>.
-            </p>
-          )}
-          {showTickets && <BuyTicketButton href={edition2027.tickets.url} year={edition2027.edition} location="home_tickets" text="Buy a ticket" />}
-          <Link href={`/${edition2027.edition}/pricing-plan`} className="home-2027__text-link">
-            View ticket prices <ArrowRight aria-hidden="true" />
-          </Link>
-        </div>
+        <LanyardBadge2027 />
       </div>
     </section>
   );

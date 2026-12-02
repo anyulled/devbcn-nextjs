@@ -107,6 +107,7 @@ export interface EditionConfig {
 
   edition: string;
   title: string;
+  theme?: string;
   email: string;
   venue: {
     name: string;
