@@ -104,19 +104,42 @@ describe("2027 home page", () => {
 
   it("shows the edition heading and links to the conference while submissions and sales are closed", () => {
     jest.setSystemTime(edition2027.cfp.startDay.getTime() - 1000);
-    render(<HomePage />);
+    const { container } = render(<HomePage />);
 
     expect(screen.getByRole("heading", { name: "DevBcn 2027", level: 1 })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Explore the conference" })).toHaveAttribute("href", "#experience");
-    expect(screen.getByRole("link", { name: "Become a Sponsor" })).toHaveAttribute("href", "/2027/sponsorship");
+    const exploreLink = screen.getByRole("link", { name: "Explore the conference" });
+    const sponsorLink = screen.getByRole("link", { name: "Become a Sponsor" });
+    expect(exploreLink).toHaveAttribute("href", "#experience");
+    expect(exploreLink).toHaveClass("button-2027", "button-2027--primary");
+    expect(sponsorLink).toHaveAttribute("href", "/2027/sponsorship");
+    expect(sponsorLink).toHaveClass("button-2027");
     expect(screen.getByRole("link", { name: "AMA Sessions" })).toHaveAttribute("href", "/2027/ama");
     expect(screen.getByRole("link", { name: "Speaking Mentoring" })).toHaveAttribute("href", "/2027/mentoring");
+    expect(screen.getByRole("link", { name: "Meet the track committee & CFP dates" })).toHaveAttribute("href", "/2027/cfp");
+    expect(screen.getByRole("heading", { name: "Topics & concepts", level: 3 })).toBeVisible();
+    const conceptsList = screen.getByRole("list", { name: "Topics & concepts" });
+    for (const concept of ["Coding Process", "Harness", "Cloud", "Product Building", "Leadership"]) {
+      expect(conceptsList).toHaveTextContent(concept);
+    }
+    expect(screen.getByText("And many more …")).toBeVisible();
     expect(screen.getByRole("link", { name: "Plan your visit" })).toHaveAttribute("href", "/2027/travel");
     expect(screen.getByRole("link", { name: "View ticket prices" })).toHaveAttribute("href", "/2027/pricing-plan");
+    expect(screen.getByRole("link", { name: "diversity sponsorship programme" })).toHaveAttribute("href", "/2027/diversity");
+
     const sponsors = screen.getByRole("region", { name: "Sponsors" });
     const faq = screen.getByRole("region", { name: "Before you go" });
+    const sponsorList = screen.getByRole("list", { name: "Past sponsors" });
     expect(sponsors).toHaveTextContent("Past sponsors");
+    expect(sponsorList.querySelectorAll("li").length).toBeGreaterThan(0);
+    expect(sponsorList.querySelectorAll("a")).toHaveLength(0);
+    expect(container.querySelector(".swiper")).not.toBeInTheDocument();
     expect(sponsors.compareDocumentPosition(faq)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    const closingHeading = screen.getByRole("heading", { name: /See you at the WTC on/i, level: 2 });
+    expect(closingHeading).toBeVisible();
+    expect(screen.getByRole("link", { name: "See ticket phases" })).toHaveAttribute("href", "/2027/pricing-plan");
+    expect(screen.getByRole("link", { name: "Sponsor DevBcn 2027" })).toHaveAttribute("href", "/2027/sponsorship");
+    expect(screen.getByRole("link", { name: "Make the case to your manager" })).toHaveAttribute("href", "/2027/convince-your-boss");
     expect(screen.queryByRole("link", { name: "Buy a ticket" })).not.toBeInTheDocument();
   });
 
@@ -130,7 +153,9 @@ describe("2027 home page", () => {
 
     act(() => jest.advanceTimersByTime(10_000));
     expect(timer).not.toBeEmptyDOMElement();
-    expect(screen.getByRole("link", { name: "Buy a ticket" })).toHaveAttribute("href", edition2027.tickets.url);
+    const buyTicketLink = screen.getByRole("link", { name: "Buy a ticket" });
+    expect(buyTicketLink).toHaveAttribute("href", edition2027.tickets.url);
+    expect(buyTicketLink).toHaveClass("button-2027", "button-2027--primary");
 
     unmount();
     jest.setSystemTime(endDate.getTime() + 1);

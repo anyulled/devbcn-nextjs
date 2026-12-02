@@ -1,17 +1,21 @@
 import PastEditionFigures2027 from "./PastEditionFigures2027";
+import PastSponsors2027 from "./PastSponsors2027";
 import ScrollHeading2027 from "./ScrollHeading2027";
 import TrackRoute2027 from "./TrackRoute2027";
-import LazyBrandSlider from "@/components/slider/LazyBrandSlider";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { cfpData2027 } from "@/config/cfp/cfpData2027";
+import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import { AGENTIC_THESIS, agenticConcepts } from "@/config/home/home2027";
 import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
-import { ArrowDownRight, ArrowRight } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Handshake, Ticket } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import Section2027Tickets from "./section2027-tickets";
 import { SponsorGroup } from "./SponsorGroup";
 
 const editionPath = `/${edition2027.edition}`;
+const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 
 const experiences = [
   {
@@ -99,12 +103,43 @@ export default function Home2027Content() {
 
       <section aria-labelledby="tracks-title" className="home-2027__section home-2027__tracks">
         <div className="home-2027__inner">
-          <div className="home-2027__tracks-intro">
-            <Eyebrow index="03">The route</Eyebrow>
-            <ScrollHeading2027 id="tracks-title">Conference tracks</ScrollHeading2027>
-            <p>{cfpData2027.length} lines, one stop: the World Trade Center.</p>
+          <div className="home-2027__intro">
+            <div>
+              <Eyebrow index="03">The route</Eyebrow>
+              <ScrollHeading2027 id="tracks-title">Conference tracks</ScrollHeading2027>
+            </div>
+            <div className="home-2027__tracks-intro">
+              <p>
+                {edition2027.theme} — {AGENTIC_THESIS}, across {cfpData2027.length} tracks converging on the World Trade Center.
+              </p>
+              <Link href={`${editionPath}/cfp`} className="home-2027__text-link">
+                Meet the track committee &amp; CFP dates <ArrowRight aria-hidden="true" />
+              </Link>
+            </div>
           </div>
           <TrackRoute2027 />
+          <div className="home-2027__agentic">
+            <div className="home-2027__agentic-intro">
+              <h3 id="agentic-topics-title">Topics &amp; concepts</h3>
+              <p>{AGENTIC_THESIS}</p>
+            </div>
+            <div>
+              <ol className="home-2027__concepts" aria-labelledby="agentic-topics-title">
+                {agenticConcepts.map(({ id, title, detail }, index) => (
+                  <li key={id} style={{ "--track-color": `var(--track-${(index % 5) + 1})` } as CSSProperties}>
+                    <span className="home-2027__concept-index" aria-hidden="true">
+                      0{index + 1}
+                    </span>
+                    <div className="home-2027__concept-body">
+                      <span className="home-2027__concept-title">{title}</span>
+                      {detail && <span className="home-2027__concept-detail">{detail}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <p className="home-2027__concepts-more">And many more …</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -149,7 +184,7 @@ export default function Home2027Content() {
           ) : (
             <div className="home-2027__past-sponsors">
               <h3>Past sponsors</h3>
-              <LazyBrandSlider />
+              <PastSponsors2027 />
             </div>
           )}
         </div>
@@ -170,6 +205,13 @@ export default function Home2027Content() {
               </p>
             </details>
             <details>
+              <summary>Can my company sponsor diversity tickets?</summary>
+              <p>
+                Yes. Read about our <Link href={`${editionPath}/diversity`}>diversity sponsorship programme</Link> and how sponsors help underrepresented groups
+                in tech attend DevBcn 2027.
+              </p>
+            </details>
+            <details>
               <summary>Can I watch talks from previous editions?</summary>
               <p>
                 Find recordings on <a href={socialLinks.youtube}>DevBcn’s YouTube channel</a>.
@@ -182,6 +224,26 @@ export default function Home2027Content() {
               </p>
             </details>
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="closing-title" className="home-2027__closing">
+        <div className="home-2027__inner">
+          <h2 id="closing-title">See you at the WTC on {eventDates}.</h2>
+          <p>Two days of engineering talks, small-group sessions, and conversations on Barcelona’s waterfront.</p>
+          <div className="home-2027__closing-actions">
+            <Link href={`${editionPath}/pricing-plan`} className="button-2027 button-2027--primary">
+              <Ticket aria-hidden="true" />
+              See ticket phases
+            </Link>
+            <Link href={`${editionPath}/sponsorship`} className="button-2027">
+              <Handshake aria-hidden="true" />
+              Sponsor DevBcn 2027
+            </Link>
+          </div>
+          <Link href={`${editionPath}/convince-your-boss`} className="home-2027__text-link">
+            Make the case to your manager <ArrowRight aria-hidden="true" />
+          </Link>
         </div>
       </section>
     </>

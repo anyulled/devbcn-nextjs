@@ -61,8 +61,8 @@ $-octagon: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 
   }
 
   &__tracks-intro p {
-    margin-top: 1rem;
-    opacity: 0.8;
+    margin-top: 0;
+    opacity: 0.86;
   }
 
   &__route {
@@ -113,7 +113,88 @@ $-octagon: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 
     margin-top: 0.4rem;
   }
 
+  &__agentic {
+    border-top: 1px solid var(--line-inverse);
+    display: grid;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+    margin-top: clamp(2.5rem, 5vw, 4.5rem);
+    padding-top: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  &__agentic-intro p {
+    color: var(--cyan-200);
+    font-family: var(--edition-font-mono);
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+    margin-top: 0.75rem;
+    text-transform: uppercase;
+  }
+
+  &__concepts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li {
+      align-items: baseline;
+      border-bottom: 1px solid var(--line-inverse);
+      display: grid;
+      gap: 0.5rem 1.25rem;
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-block: 1rem;
+
+      &:first-child {
+        border-top: 1px solid var(--line-inverse);
+      }
+    }
+  }
+
+  &__concept-index {
+    color: var(--track-color);
+    font-family: var(--edition-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+
+  &__concept-body {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+  }
+
+  &__concept-title {
+    font-family: var(--edition-font-display);
+    font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+    font-stretch: 85%;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  &__concept-detail {
+    color: var(--cyan-200);
+    font-family: var(--edition-font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+  }
+
+  &__concepts-more {
+    color: color-mix(in oklch, var(--ink-inverse) 72%, transparent);
+    font-family: var(--edition-font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    margin: 1rem 0 0;
+    text-transform: uppercase;
+  }
+
   @media (width < 992px) {
+    &__agentic {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     &__route {
       grid-template-columns: minmax(0, 1fr);
       padding-left: 2.5rem;

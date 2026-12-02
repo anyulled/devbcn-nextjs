@@ -1,51 +1,103 @@
 "use client";
 
 import type { EditionConfig } from "@/config/editions/types";
-import { trackTicketClick } from "@/lib/shared/analytics";
-import { Handshake, Mic, Ticket } from "lucide-react";
-import Link from "next/link";
 import { useEditionActionAvailability } from "@/hooks/useEditionActionAvailability";
+import { trackTicketClick } from "@/lib/shared/analytics";
+import { ArrowDown, Handshake, type LucideIcon, Mic, Ticket } from "lucide-react";
+import Link from "next/link";
 
 interface HeroActionsProps {
   config: EditionConfig;
   year: string;
   exploreHref?: string;
+  variant?: "legacy" | "2027";
 }
 
-export default function HeroActions({ config, year, exploreHref }: Readonly<HeroActionsProps>) {
-  const { isInitialized, showTickets, showCfp } = useEditionActionAvailability(config);
+type ActionTone = "primary" | "secondary" | "tertiary";
+
+interface HeroActionItem {
+  href: string;
+  icon?: LucideIcon;
+  label: string;
+  onClick?: () => void;
+  prefetch?: boolean;
+  tone: ActionTone;
+}
+
+function getActionClassName(variant: "legacy" | "2027", tone: ActionTone): string {
+  if (variant === "2027") {
+    return tone === "primary" ? "button-2027 button-2027--primary" : "button-2027";
+  }
+  return `hero-cta hero-cta--${tone}`;
+}
+
+function buildActionItems(
+  config: EditionConfig,
+  year: string,
+  variant: "legacy" | "2027",
+  availability: { isInitialized: boolean; showTickets: boolean; showCfp: boolean },
+  exploreHref?: string
+): HeroActionItem[] {
+  const { isInitialized, showTickets, showCfp } = availability;
+  const items: HeroActionItem[] = [];
+
+  if (showTickets) {
+    items.push({
+      href: config.tickets.url,
+      icon: Ticket,
+      label: "Reserve Your Seat",
+      onClick: () => trackTicketClick("hero", year),
+      tone: "primary",
+    });
+  }
+
+  if (showCfp) {
+    items.push({
+      href: config.cfp.link,
+      icon: Mic,
+      label: "Become a Speaker",
+      tone: exploreHref && !showTickets ? "primary" : "secondary",
+    });
+  }
+
+  if (exploreHref && isInitialized && !showTickets && !showCfp) {
+    items.push({
+      href: exploreHref,
+      icon: variant === "2027" ? ArrowDown : undefined,
+      label: "Explore the conference",
+      tone: "primary",
+    });
+  }
+
+  items.push({
+    href: `/${year}/sponsorship`,
+    icon: Handshake,
+    label: "Become a Sponsor",
+    prefetch: false,
+    tone: "tertiary",
+  });
+
+  return items;
+}
+
+export default function HeroActions({ config, year, exploreHref, variant = "legacy" }: Readonly<HeroActionsProps>) {
+  const availability = useEditionActionAvailability(config);
+  const actions = buildActionItems(config, year, variant, availability, exploreHref);
+  const containerClass = variant === "2027" ? "hero8-header__primary-actions" : "btn-area1 hero8-header__primary-actions";
 
   return (
-    <div className="btn-area1 hero8-header__primary-actions">
-      {showTickets && (
-        <div>
-          <Link href={config.tickets.url} className="hero-cta hero-cta--primary" onClick={() => trackTicketClick("hero", year)}>
-            <Ticket className="hero-cta__icon" aria-hidden="true" />
-            <span className="hero-cta__text">Reserve Your Seat</span>
+    <div className={containerClass}>
+      {actions.map(({ href, icon, label, onClick, prefetch, tone }) => {
+        const Icon = icon;
+        const link = (
+          <Link key={label} href={href} prefetch={prefetch} className={getActionClassName(variant, tone)} onClick={onClick}>
+            {Icon && <Icon className={variant === "legacy" ? "hero-cta__icon" : undefined} aria-hidden="true" />}
+            <span className={variant === "legacy" ? "hero-cta__text" : undefined}>{label}</span>
           </Link>
-        </div>
-      )}
-      {showCfp && (
-        <div>
-          <Link href={config.cfp.link} className={exploreHref && !showTickets ? "hero-cta hero-cta--primary" : "hero-cta hero-cta--secondary"}>
-            <Mic className="hero-cta__icon" aria-hidden="true" />
-            <span className="hero-cta__text">Become a Speaker</span>
-          </Link>
-        </div>
-      )}
-      {exploreHref && isInitialized && !showTickets && !showCfp && (
-        <div>
-          <Link href={exploreHref} className="hero-cta hero-cta--primary">
-            <span className="hero-cta__text">Explore the conference</span>
-          </Link>
-        </div>
-      )}
-      <div>
-        <Link href={`/${year}/sponsorship`} prefetch={false} className="hero-cta hero-cta--tertiary">
-          <Handshake className="hero-cta__icon" aria-hidden="true" />
-          <span className="hero-cta__text">Become a Sponsor</span>
-        </Link>
-      </div>
+        );
+
+        return variant === "2027" ? link : <div key={label}>{link}</div>;
+      })}
     </div>
   );
 }

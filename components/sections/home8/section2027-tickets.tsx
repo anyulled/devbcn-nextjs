@@ -7,7 +7,7 @@ import Countdown from "@/components/elements/Countdown";
 import { formatEventDateRange, getTicketSaleWindow } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
 import { useEditionActionAvailability } from "@/hooks/useEditionActionAvailability";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Ticket } from "lucide-react";
 import Link from "next/link";
 
 const { startDate } = getTicketSaleWindow(edition2027);
@@ -43,7 +43,17 @@ export default function Section2027Tickets() {
                 Tickets go on sale <time dateTime={launchTime}>{launchDate}</time>.
               </p>
             )}
-            {showTickets && <BuyTicketButton href={edition2027.tickets.url} year={edition2027.edition} location="home_tickets" text="Buy a ticket" />}
+            {showTickets && (
+              <BuyTicketButton
+                className="button-2027 button-2027--primary"
+                href={edition2027.tickets.url}
+                year={edition2027.edition}
+                location="home_tickets"
+                text="Buy a ticket"
+              >
+                <Ticket aria-hidden="true" />
+              </BuyTicketButton>
+            )}
             <Link href={`/${edition2027.edition}/pricing-plan`} className="home-2027__text-link">
               View ticket prices <ArrowRight aria-hidden="true" />
             </Link>
