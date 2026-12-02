@@ -1,14 +1,26 @@
 @use "../../utils" as *;
 
-@keyframes hero-2027-mosaic-in {
+$hero-2027-chamfer: 1.75rem;
+
+@keyframes eixample-2027-packet {
   from {
-    opacity: 0.25;
-    translate: 0 0.75rem;
+    stroke-dashoffset: 0.04;
   }
 
   to {
-    opacity: 0.88;
-    translate: 0 0;
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes eixample-2027-venue-ping {
+  from {
+    opacity: 0.9;
+    scale: 0.6;
+  }
+
+  to {
+    opacity: 0;
+    scale: 2.6;
   }
 }
 
@@ -22,7 +34,7 @@
   padding: 8.5rem 0 3rem;
 
   &::before {
-    background: linear-gradient(115deg, var(--edition-navy, #002454) 0 38%, transparent 62%);
+    background: linear-gradient(115deg, rgb(0 36 84 / 0.96) 0 32%, rgb(0 36 84 / 0.55) 48%, transparent 66%);
     content: "";
     inset: 0;
     pointer-events: none;
@@ -30,11 +42,145 @@
     z-index: 2;
   }
 
-  .hero8-video__media {
+  .eixample-2027 {
+    height: 100%;
     inset: 0;
+    pointer-events: none;
+    position: absolute;
+    width: 100%;
+    z-index: 0;
+
+    &__blocks {
+      opacity: 0.9;
+    }
+
+    &__block {
+      fill: rgb(142 234 255 / 0.05);
+      stroke: rgb(142 234 255 / 0.12);
+      stroke-width: 1;
+    }
+
+    &__courtyard {
+      fill: rgb(0 10 30 / 0.35);
+    }
+
+    &__diagonal {
+      fill: none;
+      stroke: var(--edition-navy, #002454);
+      stroke-width: 18;
+    }
+
+    &__sea-stop {
+      stop-color: #000c22;
+
+      &--shore {
+        stop-color: #001838;
+      }
+    }
+
+    &__shore {
+      fill: none;
+      stroke: rgb(142 234 255 / 0.4);
+      stroke-dasharray: 2 7;
+      stroke-width: 1.5;
+    }
+
+    &__route {
+      &--pink {
+        color: var(--edition-pink, #ff67c5);
+      }
+
+      &--cyan {
+        color: var(--edition-cyan, #8eeaff);
+      }
+
+      &--paper {
+        color: var(--edition-paper, #fffaf4);
+      }
+    }
+
+    &__trace,
+    &__packet {
+      fill: none;
+      stroke: currentcolor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    &__trace {
+      opacity: 0.18;
+      stroke-width: 2;
+    }
+
+    &__packet {
+      animation: eixample-2027-packet var(--route-duration, 7s) linear var(--route-delay, 0s) infinite both;
+      stroke-dasharray: 0.04 2;
+      stroke-dashoffset: 0.04;
+      stroke-width: 4;
+
+      &--glow {
+        opacity: 0.28;
+        stroke-width: 14;
+      }
+    }
+
+    &__venue-ring {
+      animation: eixample-2027-venue-ping 2.4s ease-out infinite;
+      fill: none;
+      stroke: var(--edition-pink, #ff67c5);
+      stroke-width: 2;
+      transform-box: fill-box;
+      transform-origin: center;
+
+      &--late {
+        animation-delay: 1.2s;
+      }
+    }
+
+    &__venue-core {
+      fill: var(--edition-pink, #ff67c5);
+      stroke: var(--edition-paper, #fffaf4);
+      stroke-width: 2;
+    }
+
+    &__venue-label {
+      fill: var(--edition-paper, #fffaf4);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      opacity: 0.85;
+
+      tspan + tspan {
+        fill: var(--edition-cyan, #8eeaff);
+        font-size: 13px;
+      }
+    }
+  }
+
+  .hero8-video__media {
+    clip-path: polygon(
+      $hero-2027-chamfer 0,
+      calc(100% - #{$hero-2027-chamfer}) 0,
+      100% $hero-2027-chamfer,
+      100% calc(100% - #{$hero-2027-chamfer}),
+      calc(100% - #{$hero-2027-chamfer}) 100%,
+      $hero-2027-chamfer 100%,
+      0 calc(100% - #{$hero-2027-chamfer}),
+      0 $hero-2027-chamfer
+    );
+    opacity: 0;
     overflow: hidden;
     position: absolute;
-    z-index: 0;
+    scale: 0.96;
+    transition:
+      opacity 600ms ease,
+      scale 600ms ease;
+    z-index: 3;
+
+    &[data-visible="true"] {
+      opacity: 1;
+      scale: 1;
+    }
   }
 
   .hero8-video,
@@ -74,13 +220,13 @@
     background: rgb(0 36 84 / 0.76);
     border: 1px solid rgb(255 255 255 / 0.65);
     border-radius: 50%;
-    bottom: 1.25rem;
+    bottom: 0.85rem;
     color: var(--edition-paper, #fffaf4);
     display: flex;
     height: 3rem;
     justify-content: center;
     position: absolute;
-    right: 1.25rem;
+    right: calc(#{$hero-2027-chamfer} + 0.75rem);
     transition:
       background-color 180ms ease,
       transform 180ms ease;
@@ -200,39 +346,15 @@
     }
   }
 
-  .hero8-2027__mosaic {
-    animation: hero-2027-mosaic-in 720ms ease-out both;
-    bottom: 0;
-    display: grid;
-    grid-template-columns: repeat(3, 2.25rem);
-    opacity: 0.88;
-    position: absolute;
-    right: 8%;
-    transform: rotate(-7deg);
-    z-index: 3;
-
-    span {
-      aspect-ratio: 1;
-      background: var(--edition-cyan, #8eeaff);
-
-      &:nth-child(2) {
-        background: var(--edition-pink, #ff67c5);
-        transform: translateY(-100%);
-      }
-
-      &:nth-child(3) {
-        background: var(--edition-paper, #fffaf4);
-      }
-    }
-  }
-
   @media (width >= 992px) {
     justify-content: center;
     padding: 9rem 0 5rem;
 
     .hero8-video__media {
-      clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
-      left: 42%;
+      aspect-ratio: 4 / 3;
+      right: 6%;
+      top: clamp(7rem, 18%, 10rem);
+      width: min(30vw, 30rem);
     }
 
     .hero8-header {
@@ -240,7 +362,7 @@
     }
 
     .hero8-video__overlay {
-      background: linear-gradient(90deg, rgb(0 36 84 / 0.92), transparent 58%);
+      background: linear-gradient(200deg, transparent 55%, rgb(0 36 84 / 0.55));
     }
   }
 
@@ -253,9 +375,16 @@
       display: none;
     }
 
+    .eixample-2027 {
+      opacity: 0.6;
+
+      &__venue-label {
+        display: none;
+      }
+    }
+
     .hero8-video__media {
       height: clamp(17rem, 34svh, 20rem);
-      inset: auto;
       margin-top: clamp(2rem, 6vw, 3.5rem);
       position: relative;
       z-index: 1;
@@ -267,7 +396,7 @@
 
     .hero8-video__control {
       bottom: auto;
-      top: 1rem;
+      top: 0.85rem;
     }
 
     .hero8-header__title {
@@ -292,10 +421,6 @@
       font-size: 0.78rem;
       padding: 0.7rem 0.78rem;
     }
-
-    .hero8-2027__mosaic {
-      display: none;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -303,8 +428,18 @@
       display: none;
     }
 
-    .hero8-2027__mosaic {
+    .eixample-2027__packet {
       animation: none;
+      opacity: 0;
+    }
+
+    .eixample-2027__venue-ring {
+      animation: none;
+      opacity: 0.5;
+    }
+
+    .hero8-video__media {
+      transition: none;
     }
   }
 }

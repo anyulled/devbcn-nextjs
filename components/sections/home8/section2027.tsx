@@ -1,5 +1,6 @@
 "use client";
 
+import EixampleGrid2027 from "./EixampleGrid2027";
 import HeroActions from "./HeroActions";
 import { CalendarDays, MapPin, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +14,8 @@ export default function Section2027() {
   const [videoSource, setVideoSource] = useState<string | null>(null);
   const [videoFailed, setVideoFailed] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasPlayed, setHasPlayed] = useState(false);
+  const showVideoWindow = hasPlayed && Boolean(videoSource) && !videoFailed;
   const eventDate = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 
   useEffect(() => {
@@ -96,6 +99,8 @@ export default function Section2027() {
 
   return (
     <section className="hero8-slider-area hero8-slider-area--2027" aria-labelledby="hero-2027-title">
+      <EixampleGrid2027 />
+
       <div className="container hero8-video__content">
         <div className="hero8-header">
           <h1 id="hero-2027-title" className="hero8-header__title">
@@ -118,7 +123,7 @@ export default function Section2027() {
         </div>
       </div>
 
-      <div className="hero8-video__media">
+      <div className="hero8-video__media" data-visible={showVideoWindow}>
         <div className="hero8-video__fallback" aria-hidden="true" />
         {videoSource && !videoFailed && (
           <video
@@ -131,7 +136,10 @@ export default function Section2027() {
             playsInline
             preload="metadata"
             src={videoSource}
-            onPlay={() => setIsPlaying(true)}
+            onPlay={() => {
+              setIsPlaying(true);
+              setHasPlayed(true);
+            }}
             onPause={() => setIsPlaying(false)}
             onError={() => {
               setVideoFailed(true);
@@ -150,12 +158,6 @@ export default function Section2027() {
             {isPlaying ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
           </button>
         )}
-      </div>
-
-      <div className="hero8-2027__mosaic" aria-hidden="true">
-        <span />
-        <span />
-        <span />
       </div>
     </section>
   );

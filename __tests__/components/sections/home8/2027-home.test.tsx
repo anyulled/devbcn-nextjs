@@ -48,12 +48,19 @@ describe("2027 home page", () => {
           window.dispatchEvent(new Event("pointerdown"));
         });
         expect(video()).toHaveAttribute("src", edition2027.hero.desktopVideo);
+        const videoWindow = container.querySelector(".hero8-video__media");
+        expect(videoWindow).toHaveAttribute("data-visible", "false");
+        act(() => {
+          video()?.dispatchEvent(new Event("play"));
+        });
+        expect(videoWindow).toHaveAttribute("data-visible", "true");
 
         changeMatch(desktop, false);
         expect(video()).toHaveAttribute("src", edition2027.hero.mobileVideo);
 
         changeMatch(reducedMotion, true);
         expect(video()).not.toBeInTheDocument();
+        expect(videoWindow).toHaveAttribute("data-visible", "false");
         changeMatch(desktop, true);
         expect(video()).not.toBeInTheDocument();
       }
