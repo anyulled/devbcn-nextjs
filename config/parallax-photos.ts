@@ -8,9 +8,17 @@ export const PARALLAX_PHOTOS = {
     src: "/assets/img/features/ama-session-discussion.jpg",
     depthSrc: "/assets/img/depth/ama-session-discussion.depth.png",
   },
+  amaTable: {
+    src: "/assets/img/features/ama-session-mentoring.jpg",
+    depthSrc: "/assets/img/depth/ama-session-mentoring.depth.png",
+  },
   mentoring: {
     src: "/assets/img/features/speaking-mentoring-session.jpg",
     depthSrc: "/assets/img/depth/speaking-mentoring-session.depth.png",
+  },
+  mentoringBanner: {
+    src: "/assets/img/features/speaking-mentoring-banner.jpg",
+    depthSrc: "/assets/img/depth/speaking-mentoring-banner.depth.png",
   },
   venue: {
     src: "/assets/img/all-images/venue/wtc.webp",
