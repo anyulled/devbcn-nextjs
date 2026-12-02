@@ -4,7 +4,7 @@
 
 DevBcn 2027, **The Agentic Edition**, has its own visual language, layered on top of the shared site template. This document is the reference for anyone, human or agent, who continues the redesign: the principles, the tokens, the reusable pieces, the page anatomy, and the rules that keep new pages consistent with the home page and the sponsorship page.
 
-Status: in progress. Home (`/2027`), sponsorship (`/2027/sponsorship`) and pricing plan (`/2027/pricing-plan`) are done. The other 2027 pages still use the shared template (see [Backlog](#backlog)).
+Status: in progress. Home (`/2027`), sponsorship (`/2027/sponsorship`), pricing plan (`/2027/pricing-plan`), and travel (`/2027/travel`) are done. The other 2027 pages still use the shared template (see [Backlog](#backlog)).
 
 ## Motivation
 
@@ -32,6 +32,7 @@ The 2027 redesign spans many sessions and agents. Without a written spec, each n
 | Home sections                                           | `components/sections/home8/Home2027Content.tsx`, `styles/components/_home-2027*.scss`                                                                         |
 | Sponsorship page                                        | `app/2027/sponsorship/page.tsx`, `components/sections/sponsorship2027/`, `config/sponsorship/sponsorship2027.ts`, `styles/components/_sponsorship-2027*.scss` |
 | Pricing plan page                                       | `app/2027/pricing-plan/page.tsx`, `components/sections/pricingPlan2027/`, `styles/components/_pricing-plan-2027.scss`                                         |
+| Travel page                                             | `app/2027/travel/page.tsx`, `components/sections/travel2027/`, `config/travel/travel2027.ts`, `styles/components/_travel-2027.scss`                           |
 | Shared content                                          | `config/past-edition-figures.ts`, `config/cfp/cfpData2027.ts`, `config/parallax-photos.ts`                                                                    |
 
 #### Routing rule
@@ -145,6 +146,7 @@ Every redesigned 2027 page follows this skeleton:
 | `sponsorship2027/PackageTable2027`     | Accessible comparison table (sticky first column, "Included"/"Not included" for screen readers) |
 | `sponsorship2027/VideoFacade2027`      | YouTube thumbnail that loads `youtube-nocookie` only on click                                   |
 | `sponsorship2027/SponsorContactLink`   | Link that records `sponsorship_contact_click` with a location                                   |
+| `travel2027/MapFacade2027`             | Venue map preview that loads the Google Maps iframe only on click                               |
 
 Buttons: `.button-2027` (pill, 3rem minimum height, icon plus label) with the `--primary` variant, in the shared `styles/components/_buttons-2027.scss`. On a pink band, override the primary variant to navy as the closing sections do.
 
@@ -187,14 +189,13 @@ Put page content (copy lists, packages, FAQs, photos) in `config/<area>/<area>20
 
 Pages still on the shared template (all served by `app/[year]/…`):
 
-| Route                          | Suggested direction                                                                            |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `/2027/travel`                 | Reuse the venue card and photo, a transport "lines" list in track colours, a click-to-load map |
-| `/2027/cfp`                    | Tracks as `TrackRoute2027` with committee members per line; deadline countdown in mono         |
-| `/2027/ama`, `/2027/mentoring` | Parallax hero photo, how-it-works numbered steps, FAQ                                          |
-| `/2027/diversity`              | Story-led layout, sponsor call to action reusing `SponsorContactLink`                          |
-| `/2027/convince-your-boss`     | Uses a minimal layout; restyle tokens only                                                     |
-| `/2027/job-offers`             | Disabled in config; design when enabled                                                        |
+| Route                          | Suggested direction                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| `/2027/cfp`                    | Tracks as `TrackRoute2027` with committee members per line; deadline countdown in mono |
+| `/2027/ama`, `/2027/mentoring` | Parallax hero photo, how-it-works numbered steps, FAQ                                  |
+| `/2027/diversity`              | Story-led layout, sponsor call to action reusing `SponsorContactLink`                  |
+| `/2027/convince-your-boss`     | Uses a minimal layout; restyle tokens only                                             |
+| `/2027/job-offers`             | Disabled in config; design when enabled                                                |
 
 Open content items:
 

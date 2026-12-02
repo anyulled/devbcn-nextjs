@@ -16,6 +16,10 @@ export const PARALLAX_PHOTOS = {
     src: "/assets/img/all-images/venue/wtc.webp",
     depthSrc: "/assets/img/depth/wtc.depth.png",
   },
+  venueAuditorium: {
+    src: "/assets/img/all-images/venue/wtc-auditorio.webp",
+    depthSrc: "/assets/img/depth/wtc-auditorio.depth.png",
+  },
   boothConversation: {
     src: "/assets/img/sponsorship/booth-conversation.jpg",
     depthSrc: "/assets/img/depth/booth-conversation.depth.png",

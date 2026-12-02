@@ -33,7 +33,7 @@ jest.mock("@/config/editions", () => ({
     tickets: { url: "http://test.com" },
     showCountdown: true,
   })),
-  getAvailableEditions: jest.fn(() => ["2025", "2026"]),
+  getArchivedEditions: jest.fn(() => ["2025", "2026"]),
 }));
 
 describe("Travel Page", () => {
