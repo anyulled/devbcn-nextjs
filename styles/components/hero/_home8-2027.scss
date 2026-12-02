@@ -56,12 +56,12 @@ $hero-2027-chamfer: 1.75rem;
 
     &__block {
       fill: rgb(142 234 255 / 0.05);
-      stroke: rgb(142 234 255 / 0.12);
+      stroke: rgb(142 234 255 / 0.07);
       stroke-width: 1;
     }
 
     &__courtyard {
-      fill: rgb(0 10 30 / 0.35);
+      fill: rgb(0 10 30 / 0.18);
     }
 
     &__diagonal {
@@ -145,7 +145,7 @@ $hero-2027-chamfer: 1.75rem;
 
     &__venue-label {
       fill: var(--edition-paper, #fffaf4);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: var(--edition-font-mono);
       font-size: 15px;
       letter-spacing: 0.12em;
       opacity: 0.85;
@@ -261,18 +261,20 @@ $hero-2027-chamfer: 1.75rem;
 
   .hero8-header__title {
     color: var(--edition-paper, #fffaf4);
-    font-family: var(--grotesk);
+    font-family: var(--edition-font-display);
     font-size: clamp(4.25rem, 9vw, 8.5rem);
-    font-weight: 700;
-    letter-spacing: -0.075em;
-    line-height: 0.82;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.84;
     margin: 0;
     text-transform: none;
 
     span {
       color: var(--edition-pink, #ff67c5);
       display: block;
-      letter-spacing: -0.06em;
+      font-stretch: 75%;
+      font-weight: 700;
+      letter-spacing: -0.02em;
       margin-left: 0.62em;
       margin-top: 0.12em;
     }
@@ -293,12 +295,13 @@ $hero-2027-chamfer: 1.75rem;
   .hero8-header__event-info {
     align-items: flex-start;
     color: var(--edition-paper, #fffaf4);
-    font-family: var(--figtree);
-    font-size: 1rem;
-    font-weight: 600;
+    font-family: var(--edition-font-mono);
+    font-size: 0.9rem;
+    font-weight: 400;
     gap: 0.6rem;
+    letter-spacing: 0.04em;
     margin: 1.5rem 0 0;
-    text-transform: none;
+    text-transform: uppercase;
   }
 
   .hero8-header__event-line {
@@ -317,7 +320,7 @@ $hero-2027-chamfer: 1.75rem;
 
   .hero-cta {
     border-radius: 0.35rem;
-    font-family: var(--grotesk);
+    font-family: var(--edition-font-display);
     font-weight: 700;
     padding: 0.85rem 1.2rem;
 
@@ -408,7 +411,7 @@ $hero-2027-chamfer: 1.75rem;
     }
 
     .hero8-header__event-info {
-      font-size: 0.92rem;
+      font-size: 0.8rem;
       margin-top: 1.15rem;
     }
 

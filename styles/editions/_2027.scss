@@ -82,6 +82,8 @@
 }
 
 .edition-2027 {
+  --edition-font-display: var(--display-2027, var(--grotesk)), sans-serif;
+  --edition-font-mono: var(--mono-2027, ui-monospace), sfmono-regular, menlo, consolas, monospace;
   --ztc-text-text-2: var(--edition-ink);
   --ztc-text-text-11: var(--edition-navy);
   --ztc-text-text-16: var(--edition-pink);
@@ -106,7 +108,7 @@
   .heading2,
   .heading13 {
     color: var(--edition-navy);
-    font-family: var(--grotesk), sans-serif;
+    font-family: var(--edition-font-display);
   }
 
   .vl-btn8 span.demo,
