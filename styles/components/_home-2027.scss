@@ -1,7 +1,7 @@
 @keyframes home-2027-heading-reveal {
   from {
-    opacity: 0.72;
-    transform: translateY(0.28em);
+    opacity: 0.08;
+    transform: translateY(0.7em);
   }
 
   to {
@@ -53,9 +53,9 @@
 
       > span {
         display: inline-block;
-        animation: home-2027-heading-reveal linear both;
+        animation: home-2027-heading-reveal ease-out both;
         animation-timeline: --heading-entry;
-        animation-range: cover var(--word-offset) cover calc(22% + var(--word-offset));
+        animation-range: entry calc(10% + var(--word-offset)) cover calc(38% + var(--word-offset));
       }
     }
   }
@@ -160,7 +160,7 @@
     }
   }
 
-  &__photo--mentoring img {
+  &__photo--mentoring :is(img, img-auto-parallax) {
     filter: brightness(1.32) sepia(0.16) saturate(1.17) contrast(1.035);
   }
 

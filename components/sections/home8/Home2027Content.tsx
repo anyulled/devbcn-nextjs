@@ -3,7 +3,8 @@ import LazyBrandSlider from "@/components/slider/LazyBrandSlider";
 import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { edition2027 } from "@/config/editions/2027";
 import { ArrowDownRight, ArrowRight } from "lucide-react";
-import Image from "next/image";
+import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
+import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
 import Link from "next/link";
 import Section2027Tickets from "./section2027-tickets";
 import { SponsorGroup } from "./SponsorGroup";
@@ -15,14 +16,14 @@ const experiences = [
     title: "AMA Sessions",
     description: "Keep the conversation going after a talk. Ask a speaker your questions in a one-hour session with up to six attendees.",
     path: "ama",
-    photo: "/assets/img/features/ama-session-discussion.jpg",
+    photo: PARALLAX_PHOTOS.ama,
     alt: "A small group in conversation around a table at DevBcn",
   },
   {
     title: "Speaking Mentoring",
     description: "Bring a talk idea or an abstract. Get practical feedback in a small group, whether you’re preparing your first talk or your next one.",
     path: "mentoring",
-    photo: "/assets/img/features/speaking-mentoring-session.jpg",
+    photo: PARALLAX_PHOTOS.mentoring,
     alt: "Attendees work on speaking and talk proposals together",
   },
 ];
@@ -55,7 +56,7 @@ export default function Home2027Content() {
             {experiences.map(({ title, description, path, photo, alt }) => (
               <article key={path} className="home-2027__experience">
                 <div className={path === "mentoring" ? "home-2027__photo home-2027__photo--mentoring" : "home-2027__photo"}>
-                  <Image src={photo} alt={alt} fill sizes="(max-width: 767px) 95vw, (max-width: 1280px) 48vw, 600px" />
+                  <ParallaxPhoto photo={photo} alt={alt} sizes="(max-width: 767px) 95vw, (max-width: 1280px) 48vw, 600px" />
                 </div>
                 <div className="home-2027__experience-copy">
                   <h3>
@@ -86,10 +87,9 @@ export default function Home2027Content() {
       <section aria-labelledby="venue-title" className="home-2027__section">
         <div className="home-2027__inner home-2027__venue">
           <div className="home-2027__photo home-2027__venue-photo">
-            <Image
-              src="/assets/img/all-images/venue/wtc.webp"
+            <ParallaxPhoto
+              photo={PARALLAX_PHOTOS.venue}
               alt="Aerial view of World Trade Center Barcelona on the waterfront"
-              fill
               sizes="(max-width: 767px) 95vw, (max-width: 1280px) 53vw, 660px"
             />
           </div>
