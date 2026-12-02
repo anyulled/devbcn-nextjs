@@ -185,6 +185,10 @@
 @media print {
   nav,
   footer,
+  .header-area,
+  .mobile-header,
+  .home-2027__progress,
+  .convince-your-boss-2027__back,
   .form-container,
   .section-header,
   .actions,
@@ -195,7 +199,7 @@
 
   .container,
   .col-lg-7 {
-    width: 100&;
+    width: 100%;
     margin: 0;
     box-shadow: none;
   }
@@ -252,6 +256,213 @@
       background: #0056b3;
       color: #fff;
       transform: translateX(-5px);
+    }
+  }
+}
+
+.edition-2027 .convince-your-boss-2027 {
+  background: var(--surface-page);
+  color: var(--ink-strong);
+  font-family: var(--figtree), sans-serif;
+  padding-top: clamp(6.5rem, 11vw, 8.5rem);
+
+  &__back {
+    padding-bottom: 0.5rem;
+  }
+
+  .btn-back-home {
+    background: var(--surface-raised);
+    border: 1px solid var(--line-subtle);
+    border-radius: 999px;
+    color: var(--edition-navy);
+    display: inline-flex;
+    font-weight: 700;
+    gap: 0.5rem;
+    padding: 0.6rem 1.25rem;
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      transform 200ms ease;
+
+    &:hover {
+      background: var(--accent-alt);
+      border-color: var(--accent-alt);
+      color: var(--edition-navy);
+      transform: translateX(-3px);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+  }
+
+  .convince-your-boss-section {
+    background: var(--surface-page);
+    padding: 2rem 0 clamp(3.5rem, 7vw, 5.5rem);
+
+    .section-header {
+      margin-bottom: clamp(2rem, 4vw, 3rem);
+      text-align: left;
+
+      h2 {
+        color: var(--edition-navy);
+        font-family: var(--edition-font-display);
+        font-size: clamp(2.25rem, 5vw, 4rem);
+        font-stretch: 85%;
+        font-weight: 800;
+        letter-spacing: -0.035em;
+        line-height: 0.98;
+        margin-bottom: 0.75rem;
+      }
+
+      p {
+        color: var(--ink-muted);
+        font-size: clamp(1rem, 1.4vw, 1.2rem);
+        margin: 0;
+      }
+    }
+
+    .form-container {
+      background: var(--surface-raised);
+      border: 1px solid var(--line-subtle);
+      border-radius: 1.25rem;
+      box-shadow: var(--edition-shadow);
+
+      .disclaimer {
+        background: var(--surface-tint-cyan);
+        border-left: 4px solid var(--edition-navy);
+        color: var(--edition-navy);
+        font-family: var(--edition-font-mono);
+        font-size: 0.8rem;
+        line-height: 1.5;
+      }
+
+      .form-group {
+        label,
+        .form-label {
+          color: var(--edition-navy);
+          font-family: var(--edition-font-mono);
+          font-size: 0.75rem;
+          font-weight: 600;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+        }
+
+        input,
+        select,
+        textarea {
+          background: var(--surface-page);
+          border: 1px solid var(--line-subtle);
+          border-radius: 0.75rem;
+          color: var(--ink-strong);
+
+          &:focus-visible {
+            border-color: var(--edition-navy);
+            outline: 3px solid var(--focus-ring);
+            outline-offset: 2px;
+          }
+        }
+
+        .active-ticket-info {
+          background: var(--surface-tint-pink);
+          border-left: 4px solid var(--accent);
+          color: var(--edition-navy);
+          font-family: var(--edition-font-mono);
+          font-size: 0.9rem;
+
+          strong {
+            color: var(--pink-700);
+          }
+        }
+      }
+    }
+
+    .letter-preview-container {
+      .letter-paper {
+        background: var(--surface-raised);
+        border: 1px solid var(--line-subtle);
+        border-radius: 1.25rem;
+        box-shadow: var(--edition-shadow);
+        color: var(--ink-strong);
+        font-family: var(--figtree), sans-serif;
+        overflow: hidden;
+
+        &::before {
+          background: linear-gradient(90deg, var(--track-1), var(--track-2), var(--track-3), var(--track-4), var(--track-5));
+          height: 6px;
+        }
+
+        .letter-subject {
+          color: var(--edition-navy);
+          font-family: var(--edition-font-display);
+          font-size: 1.25rem;
+          font-weight: 700;
+        }
+
+        .letter-body {
+          .placeholder {
+            color: var(--ink-muted);
+          }
+
+          .highlight {
+            color: var(--pink-700);
+          }
+        }
+      }
+
+      .actions {
+        button {
+          border-radius: 999px;
+          min-height: 3rem;
+
+          &:focus-visible {
+            outline: 3px solid var(--focus-ring);
+            outline-offset: 3px;
+          }
+
+          &.btn-copy {
+            background: var(--accent);
+            color: var(--edition-navy);
+
+            &:hover {
+              background: var(--accent-alt);
+              opacity: 1;
+            }
+          }
+
+          &.btn-print {
+            background: var(--edition-navy);
+            color: var(--ink-inverse);
+
+            &:hover {
+              background: var(--accent-alt);
+              color: var(--edition-navy);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @media (width < 768px) {
+    .convince-your-boss-section {
+      .form-container {
+        padding: 1.5rem;
+      }
+
+      .letter-preview-container {
+        position: static;
+
+        .letter-paper {
+          min-height: auto;
+          padding: 1.75rem 1.35rem;
+        }
+
+        .actions {
+          flex-direction: column;
+        }
+      }
     }
   }
 }
