@@ -2,7 +2,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
 import LaFargaVenue from "@/components/sections/venue/LaFargaVenue";
 import WTCVenue from "@/components/sections/venue/WTCVenue";
-import { getAvailableEditions, getEditionConfig } from "@/config/editions";
+import { getArchivedEditions, getEditionConfig } from "@/config/editions";
 import type { Metadata } from "next";
 
 interface PageProps {
@@ -11,8 +11,9 @@ interface PageProps {
   }>;
 }
 
+// The current edition has a dedicated travel route, so only archived editions are pre-rendered here.
 export async function generateStaticParams() {
-  const years = getAvailableEditions();
+  const years = getArchivedEditions();
   return years.map((year) => ({ year }));
 }
 

@@ -44,12 +44,15 @@ describe("MobileMenu", () => {
     render(<MobileMenu isMobileMenu={true} handleMobileMenu={handleMobileMenu} navigation={navigation} />);
 
     expect(document.querySelector(".mobile-sidebar.mobile-sidebar1.mobile-menu-active")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Mobile navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close navigation" })).toBeInTheDocument();
     const mobileLogo = screen.getByRole("img", { name: "devBcn" });
     expect(mobileLogo).toHaveAttribute("width", "75");
     expect(mobileLogo).toHaveAttribute("height", "38");
     expect(screen.getByText("About Us")).toBeInTheDocument();
     expect(screen.getByText("Talks")).toBeInTheDocument();
     expect(screen.getByText("CFP")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "DevBcn on twitter" })).toBeInTheDocument();
 
     const submenuButtons = document.querySelectorAll(".submenu-button");
     const subMenus = document.querySelectorAll(".sub-menu");
@@ -67,5 +70,8 @@ describe("MobileMenu", () => {
 
     fireEvent.click(submenuButtons[1]);
     expect(newsSubMenu).toHaveStyle({ display: "block" });
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(handleMobileMenu).toHaveBeenCalledTimes(1);
   });
 });

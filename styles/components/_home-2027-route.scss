@@ -1,0 +1,224 @@
+$-octagon: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+
+.home-2027 {
+  &__figures {
+    background: var(--surface-tint-pink);
+
+    dl {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin: clamp(2rem, 5vw, 4rem) 0 0;
+    }
+
+    dl > div {
+      border-left: 1px solid var(--line-subtle);
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 0.5rem;
+      padding: 0.5rem clamp(0.75rem, 2vw, 1.5rem) 0;
+    }
+
+    dd {
+      color: var(--navy-700);
+      font-family: var(--edition-font-display);
+      font-size: clamp(3rem, 8vw, 7rem);
+      font-stretch: 75%;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 0.9;
+      margin: 0;
+    }
+
+    dl > div:nth-child(2n) dd {
+      color: var(--pink-700);
+    }
+
+    dt {
+      color: var(--ink-muted);
+      font-family: var(--edition-font-mono);
+      font-size: 0.8rem;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+  }
+
+  &__tracks {
+    background: var(--surface-inverse);
+    color: var(--ink-inverse);
+
+    .home-2027__eyebrow {
+      color: var(--cyan-200);
+
+      span {
+        color: var(--pink-400);
+      }
+    }
+
+    h2 {
+      color: var(--accent-alt);
+    }
+  }
+
+  &__tracks-intro p {
+    margin-top: 0;
+    opacity: 0.86;
+  }
+
+  &__route {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    list-style: none;
+    margin: clamp(2.5rem, 5vw, 4.5rem) 0 0;
+    padding: 0;
+    position: relative;
+
+    &::before {
+      background: var(--line-inverse);
+      content: "";
+      height: 2px;
+      inset: 0.7rem 0 auto;
+      position: absolute;
+    }
+
+    li {
+      display: flex;
+      flex-direction: column;
+      font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+      font-weight: 600;
+      gap: 0.6rem;
+      position: relative;
+    }
+  }
+
+  &__station {
+    background: var(--track-color);
+    box-shadow: 0 0 0 4px var(--surface-inverse);
+    clip-path: $-octagon;
+    height: 1.4rem;
+    width: 1.4rem;
+  }
+
+  &__route-index {
+    color: var(--track-color);
+    font-family: var(--edition-font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    margin-top: 0.4rem;
+  }
+
+  &__agentic {
+    border-top: 1px solid var(--line-inverse);
+    display: grid;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+    margin-top: clamp(2.5rem, 5vw, 4.5rem);
+    padding-top: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  &__agentic-intro p {
+    color: var(--cyan-200);
+    font-family: var(--edition-font-mono);
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+    margin-top: 0.75rem;
+    text-transform: uppercase;
+  }
+
+  &__concepts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li {
+      align-items: baseline;
+      border-bottom: 1px solid var(--line-inverse);
+      display: grid;
+      gap: 0.5rem 1.25rem;
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-block: 1rem;
+
+      &:first-child {
+        border-top: 1px solid var(--line-inverse);
+      }
+    }
+  }
+
+  &__concept-index {
+    color: var(--track-color);
+    font-family: var(--edition-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+
+  &__concept-body {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+  }
+
+  &__concept-title {
+    font-family: var(--edition-font-display);
+    font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+    font-stretch: 85%;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  &__concept-detail {
+    color: var(--cyan-200);
+    font-family: var(--edition-font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+  }
+
+  &__concepts-more {
+    color: color-mix(in oklch, var(--ink-inverse) 72%, transparent);
+    font-family: var(--edition-font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    margin: 1rem 0 0;
+    text-transform: uppercase;
+  }
+
+  @media (width < 992px) {
+    &__agentic {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &__route {
+      grid-template-columns: minmax(0, 1fr);
+      padding-left: 2.5rem;
+
+      &::before {
+        height: auto;
+        inset: 0.7rem auto 0.7rem 0.65rem;
+        width: 2px;
+      }
+
+      li {
+        flex-flow: row wrap;
+        gap: 0.35rem 0.75rem;
+      }
+    }
+
+    &__station {
+      left: -2.5rem;
+      position: absolute;
+      top: 0.1rem;
+    }
+
+    &__route-index {
+      margin-top: 0.2rem;
+    }
+
+    &__figures dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 2rem;
+    }
+  }
+}

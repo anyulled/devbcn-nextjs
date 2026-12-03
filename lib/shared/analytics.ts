@@ -16,3 +16,10 @@ export function trackTicketClick(location: string, year?: string) {
     year,
   });
 }
+
+export function trackSponsorshipClick(location: string, year?: string) {
+  trackEvent("sponsorship_contact_click", {
+    location,
+    year,
+  });
+}

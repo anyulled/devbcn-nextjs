@@ -1,8 +1,9 @@
 "use client";
 
-import { EditionConfig } from "@/config/editions/types";
+import type { EditionConfig, TicketCategory } from "@/config/editions/types";
 import { formatEventDateRange } from "@/config/editions";
-import { useState, useRef } from "react";
+import { ATTENDEE_COUNT_LABEL } from "@/config/past-edition-figures";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Printer, Copy, AlertCircle, Check, ArrowLeft } from "lucide-react";
 import { isTicketSaleActive, findCurrentCategory, formatDateWithOrdinal } from "@/lib/shared/convince-your-boss";
@@ -14,16 +15,36 @@ interface ConvinceYourBossFormProps {
 }
 
 export default function ConvinceYourBossForm({ config, year }: Readonly<ConvinceYourBossFormProps>) {
-  const isActive = isTicketSaleActive(config);
-  const currentCategory = findCurrentCategory(config);
+  // Read the clock after hydration so Next.js can prerender the route without blocking on current time.
+  const [saleState, setSaleState] = useState<{
+    isActive: boolean;
+    currentCategory: TicketCategory | undefined;
+  } | null>(null);
 
   const [formData, setFormData] = useState({
     managerName: "",
     userName: "",
     initiative: "",
-    ticketPrice: currentCategory?.price || "TBD",
-    ticketEndDate: currentCategory ? formatDateWithOrdinal(new Date(currentCategory.endDate)) : "",
+    ticketPrice: "TBD",
+    ticketEndDate: "",
   });
+
+  useEffect(() => {
+    const syncSaleState = () => {
+      const active = isTicketSaleActive(config);
+      const category = findCurrentCategory(config);
+      setSaleState({ isActive: active, currentCategory: category });
+      setFormData((prev) => ({
+        ...prev,
+        ticketPrice: category?.price || "TBD",
+        ticketEndDate: category ? formatDateWithOrdinal(new Date(category.endDate)) : "",
+      }));
+    };
+    syncSaleState();
+  }, [config]);
+
+  const isActive = saleState?.isActive ?? false;
+  const currentCategory = saleState?.currentCategory;
 
   const [copied, setCopied] = useState(false);
   const letterRef = useRef<HTMLDivElement>(null);
@@ -71,6 +92,7 @@ export default function ConvinceYourBossForm({ config, year }: Readonly<Convince
   );
 
   const renderForm = () => {
+    if (saleState === null) return null;
     if (!isActive) return renderUnavailableMessage();
 
     return (
@@ -129,8 +151,8 @@ export default function ConvinceYourBossForm({ config, year }: Readonly<Convince
 
             <p>
               I&apos;d like to attend <strong>DevBcn {year}</strong>, happening <strong>{eventDates}</strong> in <strong>{config.venue.name}</strong>. It&apos;s
-              the leading developer&apos;s conference, bringing together 700+ developers, IT professionals, and industry leaders for 80+ technical sessions,
-              hands-on learning, and networking with IT industry professional.
+              the leading developer&apos;s conference, bringing together {ATTENDEE_COUNT_LABEL} developers, IT professionals, and industry leaders for 80+
+              technical sessions, hands-on learning, and networking with IT industry professional.
             </p>
 
             <p>

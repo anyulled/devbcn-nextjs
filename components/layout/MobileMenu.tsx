@@ -1,11 +1,13 @@
 "use client";
+import { getEditionConfig, getEditionYearFromPathname } from "@/config/editions";
 import { EditionNavigation } from "@/config/editions/types";
 import { editionLinks, socialLinks } from "@/config/navigation";
+import type { NavItem } from "@/config/navigation/types";
 import { Menu, X } from "lucide-react";
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface MobileMenuProps {
   isMobileMenu: boolean;
@@ -13,14 +15,60 @@ interface MobileMenuProps {
   navigation: EditionNavigation;
 }
 
-export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation }: MobileMenuProps) {
+interface MobileAccordionItemProps {
+  label: string;
+  items: NavItem[];
+  isOpen: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+}
+
+function MobileAccordionItem({ label, items, isOpen, onToggle, onNavigate }: Readonly<MobileAccordionItemProps>) {
+  return (
+    <li className={isOpen ? "has-sub hash-has-sub active" : "has-sub hash-has-sub"}>
+      <button type="button" className="submenu-button" aria-label={label} aria-expanded={isOpen} onClick={onToggle}>
+        <em aria-hidden="true" />
+      </button>
+      <span className="hash-nav" aria-hidden="true">
+        {label}
+      </span>
+      <ul className="sub-menu" style={{ display: isOpen ? "block" : "none" }}>
+        {items.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} onClick={onNavigate}>
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation }: Readonly<MobileMenuProps>) {
   const [isAccordion, setIsAccordion] = useState<number | null>(null);
-  const pathname = usePathname();
-  const isUpcomingEdition = pathname?.startsWith("/2027");
+  const yearFromPath = getEditionYearFromPathname(usePathname());
+  const isUpcomingEdition = yearFromPath === "2027";
 
   const handleAccordion = (key: number) => {
     setIsAccordion((prevState) => (prevState === key ? null : key));
   };
+
+  useEffect(() => {
+    if (!isMobileMenu) {
+      return undefined;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        handleMobileMenu();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileMenu, handleMobileMenu]);
+
   return (
     <>
       <div className="mobile-header mobile-haeder1 d-block d-lg-none">
@@ -32,76 +80,67 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
                   <Image src="/assets/img/logo/devBcn.webp" alt="devBcn" width={75} height={38} />
                 </Link>
               </div>
-              <div className="mobile-nav-icon dots-menu" onClick={handleMobileMenu}>
+              <button
+                className="mobile-nav-icon dots-menu"
+                type="button"
+                aria-label="Open navigation"
+                aria-expanded={isMobileMenu}
+                aria-controls="mobile-navigation"
+                onClick={handleMobileMenu}
+              >
                 <Menu size={23} aria-hidden="true" />
-              </div>
+              </button>
             </div>
           </div>
         </div>
       </div>
-      <div className={`mobile-sidebar mobile-sidebar1 ${isMobileMenu ? "mobile-menu-active" : ""}`}>
+      <div id="mobile-navigation" className={`mobile-sidebar mobile-sidebar1 ${isMobileMenu ? "mobile-menu-active" : ""}`}>
         <div className="logosicon-area">
           <div className="logos">
             <Image src="/assets/img/logo/logo.png" alt="DevBcn" width={100} height={41} />
           </div>
-          <div className="menu-close" onClick={handleMobileMenu}>
+          <button type="button" className="menu-close" aria-label="Close navigation" onClick={handleMobileMenu}>
             <X size={25} aria-hidden="true" />
-          </div>
+          </button>
         </div>
-        <div className="mobile-nav mobile-nav1">
+        <nav className="mobile-nav mobile-nav1" aria-label="Mobile navigation">
           <ul className="mobile-nav-list nav-list1">
-            {/* Home with Past Editions submenu */}
-            <li className={isAccordion === 1 ? "has-sub hash-has-sub active" : "has-sub hash-has-sub"}>
-              <span className="submenu-button" onClick={() => handleAccordion(1)}>
-                <em />
-              </span>
-              <a className="hash-nav">Home</a>
-              <ul className="sub-menu" style={{ display: isAccordion === 1 ? "block" : "none" }}>
-                {editionLinks.map((link) => (
-                  <li key={link.href}>
-                    <Link href={link.href}>{link.label}</Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
+            <MobileAccordionItem
+              label="Home"
+              items={editionLinks}
+              isOpen={isAccordion === 1}
+              onToggle={() => handleAccordion(1)}
+              onNavigate={handleMobileMenu}
+            />
 
-            {/* Main Nav Links */}
             {navigation.main.map((link) => (
               <li key={link.href} className="hash-has-sub">
-                <Link href={link.href} className="hash-nav">
+                <Link href={link.href} className="hash-nav" onClick={handleMobileMenu}>
                   {link.label}
                 </Link>
               </li>
             ))}
 
-            {/* Year-specific Nav Links */}
             {navigation.yearSpecific.map((link) => (
               <li key={link.href} className="hash-has-sub">
-                <Link href={link.href} className="hash-nav">
+                <Link href={link.href} className="hash-nav" onClick={handleMobileMenu}>
                   {link.label}
                 </Link>
               </li>
             ))}
 
-            {/* +Info with submenu */}
-            <li className={isAccordion === 2 ? "has-sub hash-has-sub active" : "has-sub hash-has-sub"}>
-              <span className="submenu-button" onClick={() => handleAccordion(2)}>
-                <em />
-              </span>
-              <a className="hash-nav">+Info</a>
-              <ul className="sub-menu" style={{ display: isAccordion === 2 ? "block" : "none" }}>
-                {navigation.news.map((link) => (
-                  <li key={link.href}>
-                    <Link href={link.href}>{link.label}</Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
+            <MobileAccordionItem
+              label="+Info"
+              items={navigation.news}
+              isOpen={isAccordion === 2}
+              onToggle={() => handleAccordion(2)}
+              onNavigate={handleMobileMenu}
+            />
           </ul>
 
           <div className="allmobilesection">
             {!isUpcomingEdition && (
-              <Link href="https://tickets.devbcn.com/event/devbcn-2026" className="vl-btn1">
+              <Link href={getEditionConfig(yearFromPath).tickets.url} className="vl-btn1">
                 Reserve your spot
               </Link>
             )}
@@ -111,7 +150,7 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
                 <div className="contact-info-single">
                   <div className="contact-info-icon">
                     <span>
-                      <i className="fa-solid fa-envelope" />
+                      <i className="fa-solid fa-envelope" aria-hidden="true" />
                     </span>
                   </div>
                   <div className="contact-info-text">
@@ -123,7 +162,7 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
                   <div className="contact-info-single">
                     <div className="contact-info-icon">
                       <span>
-                        <i className="fa-solid fa-location-dot" />
+                        <i className="fa-solid fa-location-dot" aria-hidden="true" />
                       </span>
                     </div>
                     <div className="contact-info-text">
@@ -139,9 +178,9 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
                     <ul>
                       {socialLinks.map((social) => (
                         <li key={social.platform}>
-                          <Link href={social.url} target="_blank" rel="noopener noreferrer">
-                            <i className={social.icon} />
-                          </Link>
+                          <a href={social.url} target="_blank" rel="noopener noreferrer" aria-label={`DevBcn on ${social.platform}`}>
+                            <i className={social.icon} aria-hidden="true" />
+                          </a>
                         </li>
                       ))}
                     </ul>
@@ -150,7 +189,7 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
               </div>
             </div>
           </div>
-        </div>
+        </nav>
       </div>
     </>
   );

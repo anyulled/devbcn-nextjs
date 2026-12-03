@@ -32,7 +32,7 @@ jest.mock("@/config/editions", () => ({
     },
     showCountdown: true,
   })),
-  getAvailableEditions: jest.fn(() => ["2023", "2024", "2025", "2026"]),
+  getArchivedEditions: jest.fn(() => ["2023", "2024", "2025", "2026"]),
   isValidEditionYear: jest.fn((year: string) => ["2023", "2024", "2025", "2026"].includes(year)),
 }));
 
@@ -106,7 +106,7 @@ describe("PricingPlan Page Unit Tests", () => {
       expect(metadata.description).toContain("DevBcn 2026");
     });
 
-    it("generates static params for all available editions", async () => {
+    it("generates static params for archived editions", async () => {
       const { generateStaticParams } = await import("@/app/[year]/pricing-plan/page");
       const params = await generateStaticParams();
 

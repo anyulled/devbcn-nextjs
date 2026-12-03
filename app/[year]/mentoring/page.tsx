@@ -1,5 +1,5 @@
-import { AMA_MENTORING_YEARS, hasAmaMentoring } from "@/config/ama-mentoring";
-import { getEditionConfig } from "@/config/editions";
+import { hasAmaMentoring } from "@/config/ama-mentoring";
+import { getArchivedEditions, getEditionConfig } from "@/config/editions";
 import MentoringDetails from "@/components/sections/mentoring/MentoringDetails";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -12,8 +12,11 @@ interface PageProps {
   }>;
 }
 
+// The current edition has a dedicated mentoring route, so only archived editions are pre-rendered here.
 export async function generateStaticParams() {
-  return AMA_MENTORING_YEARS.map((year) => ({ year }));
+  return getArchivedEditions()
+    .filter((year) => hasAmaMentoring(year))
+    .map((year) => ({ year }));
 }
 
 export async function generateMetadata({ params }: Readonly<PageProps>): Promise<Metadata> {

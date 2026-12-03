@@ -1,29 +1,58 @@
 "use client";
 
-import { CURRENT_EDITION } from "@/config/editions";
-import Link from "next/link";
+import { CURRENT_EDITION, getEditionConfig } from "@/config/editions";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+interface FooterLink {
+  label: string;
+  href: string;
+}
+
+function getQuickLinks(currentYear: string, basePath: string, hideSpeakers: boolean, hideTalks: boolean): FooterLink[] {
+  if (hideSpeakers && hideTalks) {
+    return [
+      { label: "Tickets", href: `${basePath}/pricing-plan` },
+      { label: "Travel to Barcelona", href: `${basePath}/travel` },
+      { label: `Sponsorship ${currentYear}`, href: `${basePath}/sponsorship` },
+      { label: "About DevBcn", href: "/about-devbcn" },
+      { label: "Code of Conduct", href: "/code-of-conduct" },
+    ];
+  }
+
+  const links: FooterLink[] = [{ label: "Travel to Barcelona", href: `${basePath}/travel` }];
+
+  if (!hideSpeakers) {
+    links.push({ label: "Speakers", href: `${basePath}/speakers` });
+  }
+  if (!hideTalks) {
+    links.push({ label: "Talks", href: `${basePath}/talks` });
+  }
+
+  links.push({ label: `Sponsorship ${currentYear}`, href: `${basePath}/sponsorship` });
+  links.push({ label: "About Us", href: "/about-us" });
+  return links;
+}
+
 export default function Footer8() {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const [copyrightYear, setCopyrightYear] = useState<number>();
 
   useEffect(() => {
     setCopyrightYear(new Date().getFullYear());
   }, []);
 
-  const is2027Home = pathname === "/" || pathname === "/2027" || pathname === "/2027/";
+  const is2027Route = pathname === "/" || pathname.startsWith("/2027") || pathname === "/about-devbcn";
   const yearMatch = /^\/(\d{4})/.exec(pathname);
   const currentYear = yearMatch ? yearMatch[1] : CURRENT_EDITION;
   const basePath = `/${currentYear}`;
-  const rootPath = "";
+  const editionConfig = getEditionConfig(currentYear);
+  const quickLinks = getQuickLinks(currentYear, basePath, editionConfig.hideSpeakers, editionConfig.hideTalks);
 
   return (
-    <div className={`footer8-sertion-area${is2027Home ? " footer8-sertion-area--compact" : ""}`} style={{ position: "relative" }}>
-      <Image src="/assets/img/bg/header-bg21.png" alt="Footer Background" fill sizes="100vw" style={{ objectFit: "cover", zIndex: -3 }} />
-      {!is2027Home && <Image src="/assets/img/elements/layer1.png" alt="" width={1440} height={230} className="layer1" loading="lazy" />}
+    <footer className={`footer8-sertion-area${is2027Route ? " edition-2027 footer8-sertion-area--compact" : ""}`}>
       <div className="container">
         <div className="row">
           <div className="col-lg-3 col-md-12">
@@ -76,21 +105,11 @@ export default function Footer8() {
             <div className="link-content">
               <h3>Quick Links</h3>
               <ul>
-                <li>
-                  <Link href={`${basePath}/travel`}>Travel to Barcelona</Link>
-                </li>
-                <li>
-                  <Link href={`${basePath}/speakers`}>Speakers</Link>
-                </li>
-                <li>
-                  <Link href={`${basePath}/talks`}>Talks</Link>
-                </li>
-                <li>
-                  <Link href={`${basePath}/sponsorship`}>Sponsorship {currentYear}</Link>
-                </li>
-                <li>
-                  <Link href={`${rootPath}/about-us`}>About Us</Link>
-                </li>
+                {quickLinks.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
               </ul>
             </div>
           </div>
@@ -99,9 +118,9 @@ export default function Footer8() {
               <h3>Contact Us</h3>
               <ul>
                 <li>
-                  <Link href="#">
+                  <Link href={`${basePath}/travel`}>
                     <Image src="/assets/img/icons/location1.svg" alt="" width={16} height={16} />
-                    World Trade Center, Barceclona
+                    World Trade Center, Barcelona
                   </Link>
                 </li>
                 <li>
@@ -124,11 +143,11 @@ export default function Footer8() {
         <div className="row">
           <div className="col-lg-12">
             <div className="copyright">
-              <p>© Copyright {copyrightYear ?? ""} - DevBcn. All Right Reserved</p>
+              <p>© Copyright {copyrightYear ?? ""} - DevBcn. All Rights Reserved</p>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </footer>
   );
 }

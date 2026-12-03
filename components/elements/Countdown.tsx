@@ -7,7 +7,21 @@ const msInMinute = 60 * msInSecond;
 const msInHour = 60 * msInMinute;
 const msInDay = 24 * msInHour;
 
-const getPartsOfTimeDuration = (duration: number) => {
+interface TimeParts {
+  days: string | number;
+  hours: string | number;
+  minutes: string | number;
+  seconds: string | number;
+}
+
+const PLACEHOLDER_TIME_PARTS: TimeParts = {
+  days: "--",
+  hours: "--",
+  minutes: "--",
+  seconds: "--",
+};
+
+const getPartsOfTimeDuration = (duration: number): TimeParts => {
   const days = Math.floor(duration / msInDay);
   const hours = Math.floor((duration % msInDay) / msInHour);
   const minutes = Math.floor((duration % msInHour) / msInMinute);
@@ -21,9 +35,135 @@ interface CountdownProps {
   eventDate: string;
 }
 
+function DefaultCountdown({ days, hours, minutes, seconds }: Readonly<TimeParts>) {
+  return (
+    <div className="timer">
+      <div className="time-box">
+        <span id="days1" className="time-value">
+          {days}
+        </span>
+        <br />
+        Days
+      </div>
+      <div className="space14" />
+      <div className="time-box">
+        <span id="hours1" className="time-value">
+          {hours}
+        </span>
+        <br />
+        Hours
+      </div>
+      <div className="space14" />
+      <div className="time-box">
+        <span id="minutes1" className="time-value">
+          {minutes}
+        </span>
+        <br />
+        Minutes
+      </div>
+      <div className="space14" />
+      <div className="time-box" style={{ margin: "0 26px 0 0" }}>
+        <span id="seconds1" className="time-value">
+          {seconds}
+        </span>
+        <br />
+        Seconds
+      </div>
+    </div>
+  );
+}
+
+function StyleOneCountdown({ days, hours, minutes, seconds }: Readonly<TimeParts>) {
+  return (
+    <div className="timer">
+      <div className="time-box">
+        <span className="time-value">
+          {days} <span>Days</span>
+        </span>
+      </div>
+      <div className="time-box">
+        <span className="time-value">
+          {hours} <span>Hours</span>
+        </span>
+      </div>
+      <div className="time-box">
+        <span className="time-value">
+          {minutes} <span>Minutes</span>
+        </span>
+      </div>
+      <div className="time-box">
+        <span className="time-value">
+          {seconds} <span>Seconds</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function StyleTwoCountdown({ days, hours, minutes, seconds }: Readonly<TimeParts>) {
+  const units = [
+    { id: "days1", value: days, label: "DAYS", hasSpacer: true },
+    { id: "hours1", value: hours, label: "Hours", hasSpacer: true },
+    { id: "minutes1", value: minutes, label: "Minutes", hasSpacer: false },
+    { id: "seconds1", value: seconds, label: "Seconds", hasSpacer: false },
+  ];
+
+  return (
+    <div className="row">
+      {units.map(({ id, value, label, hasSpacer }) => (
+        <div key={id} className="col-lg-3 col-md-6">
+          <div className="cta-counter-box">
+            <Image src="/assets/img/elements/elements23.png" alt="" width={100} height={100} className="elements23 keyframe5" />
+            <h2>
+              <span id={id} className="time-value">
+                {value} <span>{label}</span>
+              </span>
+            </h2>
+          </div>
+          {hasSpacer && <div className="space50 d-lg-none d-block" />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StyleThreeCountdown({ days, hours, minutes, seconds }: Readonly<TimeParts>) {
+  return (
+    <div className="timer2">
+      <div className="time-box">
+        <span id="days" className="time-value">
+          {days} <span>DAYS</span>
+        </span>
+        <br />
+      </div>
+      <div className="space14" />
+      <div className="time-box">
+        <span id="hours" className="time-value">
+          {hours} <span>Hours</span>
+        </span>
+        <br />
+      </div>
+      <div className="space14" />
+      <div className="time-box">
+        <span id="minutes" className="time-value">
+          {minutes} <span>Minutes</span>
+        </span>
+        <br />
+      </div>
+      <div className="space14" />
+      <div className="time-box" style={{ margin: "0 26px 0 0" }}>
+        <span id="seconds" className="time-value">
+          {seconds} <span>Seconds</span>
+        </span>
+        <br />
+      </div>
+    </div>
+  );
+}
+
 export default function Countdown({ style, eventDate }: Readonly<CountdownProps>) {
   const eventTime = new Date(eventDate).getTime();
-  const [timeDif, setTimeDif] = useState(0);
+  const [timeDif, setTimeDif] = useState<number | null>(null);
 
   useEffect(() => {
     const updateTimeDifference = () => {
@@ -49,149 +189,20 @@ export default function Countdown({ style, eventDate }: Readonly<CountdownProps>
     return null;
   }
 
-  const timeParts = getPartsOfTimeDuration(timeDif);
+  const timeParts = timeDif === null ? PLACEHOLDER_TIME_PARTS : getPartsOfTimeDuration(timeDif);
 
-  return (
-    <>
-      {!style && (
-        <div className="timer">
-          <div className="time-box">
-            <span id="days1" className="time-value">
-              {timeParts.days}
-            </span>
-            <br />
-            Days
-          </div>
-          <div className="space14" />
-          <div className="time-box">
-            <span id="hours1" className="time-value">
-              {timeParts.hours}
-            </span>
-            <br />
-            Hours
-          </div>
-          <div className="space14" />
-          <div className="time-box">
-            <span id="minutes1" className="time-value">
-              {timeParts.minutes}
-            </span>
-            <br />
-            Minutes
-          </div>
-          <div className="space14" />
-          <div className="time-box" style={{ margin: "0 26px 0 0" }}>
-            <span id="seconds1" className="time-value">
-              {timeParts.seconds}
-            </span>
-            <br />
-            Seconds
-          </div>
-        </div>
-      )}
+  if (!style) {
+    return <DefaultCountdown {...timeParts} />;
+  }
+  if (style === 1) {
+    return <StyleOneCountdown {...timeParts} />;
+  }
+  if (style === 2) {
+    return <StyleTwoCountdown {...timeParts} />;
+  }
+  if (style === 3) {
+    return <StyleThreeCountdown {...timeParts} />;
+  }
 
-      {style === 1 && (
-        <div className="timer">
-          <div className="time-box">
-            <span id="days" className="time-value">
-              {timeParts.days} <span>DAYS</span>
-            </span>
-          </div>
-          <div className="time-box">
-            <span id="hours" className="time-value">
-              {timeParts.hours} <span>Hours</span>
-            </span>
-          </div>
-          <div className="time-box">
-            <span id="minutes" className="time-value">
-              {timeParts.minutes} <span>Minutes</span>
-            </span>
-          </div>
-          <div className="time-box">
-            <span id="seconds" className="time-value">
-              {timeParts.seconds} <span>Seconds</span>
-            </span>
-          </div>
-        </div>
-      )}
-      {style === 2 && (
-        <div className="row">
-          <div className="col-lg-3 col-md-6">
-            <div className="cta-counter-box">
-              <Image src="/assets/img/elements/elements23.png" alt="" width={100} height={100} className="elements23 keyframe5" />
-              <h2>
-                <span id="days1" className="time-value">
-                  {timeParts.days} <span>DAYS</span>
-                </span>
-              </h2>
-            </div>
-            <div className="space50 d-lg-none d-block" />
-          </div>
-          <div className="col-lg-3 col-md-6">
-            <div className="cta-counter-box">
-              <Image src="/assets/img/elements/elements23.png" alt="" width={100} height={100} className="elements23 keyframe5" />
-              <h2>
-                <span id="hours1" className="time-value">
-                  {timeParts.hours} <span>Hours</span>{" "}
-                </span>
-              </h2>
-            </div>
-            <div className="space50 d-lg-none d-block" />
-          </div>
-          <div className="col-lg-3 col-md-6">
-            <div className="cta-counter-box">
-              <Image src="/assets/img/elements/elements23.png" alt="" width={100} height={100} className="elements23 keyframe5" />
-              <h2>
-                <span id="minutes1" className="time-value">
-                  {timeParts.minutes}
-                  <span>Minutes</span>
-                </span>
-              </h2>
-            </div>
-          </div>
-          <div className="col-lg-3 col-md-6">
-            <div className="cta-counter-box">
-              <Image src="/assets/img/elements/elements23.png" alt="" width={100} height={100} className="elements23 keyframe5" />
-              <h2>
-                <span id="seconds1" className="time-value">
-                  {timeParts.seconds}
-                  <span>Seconds</span>
-                </span>
-              </h2>
-            </div>
-          </div>
-        </div>
-      )}
-      {style === 3 && (
-        <div className="timer2">
-          <div className="time-box">
-            <span id="days" className="time-value">
-              {timeParts.days} <span>DAYS</span>
-            </span>
-            <br />
-          </div>
-          <div className="space14" />
-          <div className="time-box">
-            <span id="hours" className="time-value">
-              {timeParts.hours} <span>Hours</span>
-            </span>
-            <br />
-          </div>
-          <div className="space14" />
-          <div className="time-box">
-            <span id="minutes" className="time-value">
-              {timeParts.minutes} <span>Minutes</span>
-            </span>
-            <br />
-          </div>
-          <div className="space14" />
-          <div className="time-box" style={{ margin: "0 26px 0 0" }}>
-            <span id="seconds" className="time-value">
-              {timeParts.seconds} <span>Seconds</span>
-            </span>
-            <br />
-          </div>
-        </div>
-      )}
-    </>
-  );
+  return null;
 }

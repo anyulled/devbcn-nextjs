@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from "@jest/globals";
 import { act, render } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import Countdown from "@/components/elements/Countdown";
 
 describe("Countdown", () => {
@@ -42,5 +43,14 @@ describe("Countdown", () => {
 
     expect(container.querySelector("#days1")?.textContent).toContain("1");
     expect(container.querySelector("#hours1")?.textContent).toContain("0");
+  });
+
+  it("renders fixed-height placeholder boxes during SSR instead of null", () => {
+    const html = renderToStaticMarkup(<Countdown style={1} eventDate="2027-07-06T08:00:00+01:00" />);
+
+    expect(html).toContain('class="timer"');
+    expect(html).toContain("--");
+    expect(html).toContain("Days");
+    expect(html).not.toContain('id="days"');
   });
 });

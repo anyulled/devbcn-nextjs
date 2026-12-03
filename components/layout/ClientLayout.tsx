@@ -1,8 +1,7 @@
 "use client";
 import BackToTop from "@/components/elements/BackToTop";
 import Footer8 from "@/components/layout/footer/Footer8";
-import AOS from "aos";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import AddClassBody from "../elements/AddClassBody";
 
@@ -21,7 +20,8 @@ function ClientChrome() {
         setTimeout(() => {
           const element = document.getElementById(id);
           if (element) {
-            element.scrollIntoView({ behavior: "smooth" });
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            element.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth" });
           }
         }, 300);
       }
@@ -44,11 +44,43 @@ function ClientChrome() {
   );
 }
 
+// ClientLayout stays mounted across client navigation, so the [data-aos] check must run again for every route.
+function AosLoader() {
+  const pathname = usePathname();
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    if (!document.querySelector("[data-aos]")) {
+      return undefined;
+    }
+
+    const status = { mounted: true };
+    Promise.all([import("aos"), import("@/styles/vendor/aos.css")])
+      .then(([aosModule]) => {
+        if (!status.mounted) {
+          return;
+        }
+        if (initialized.current) {
+          aosModule.default.refreshHard();
+          return;
+        }
+        aosModule.default.init();
+        initialized.current = true;
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to initialize AOS", error);
+      });
+
+    return () => {
+      status.mounted = false;
+    };
+  }, [pathname]);
+
+  return null;
+}
+
 export default function ClientLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   useEffect(() => {
-    AOS.init();
-    void import("@/styles/vendor/aos.css");
-
     // Load FontAwesome asynchronously after window load using media=print swap so it never blocks paint or shifts layout.
     const injectFontAwesome = () => {
       if (document.querySelector(`link[href="${FONTAWESOME_CSS_URL}"]`)) {
@@ -70,7 +102,9 @@ export default function ClientLayout({ children }: Readonly<{ children: React.Re
     }
 
     window.addEventListener("load", injectFontAwesome, { once: true });
-    return () => window.removeEventListener("load", injectFontAwesome);
+    return () => {
+      window.removeEventListener("load", injectFontAwesome);
+    };
   }, []);
 
   useEffect(() => {
@@ -92,6 +126,7 @@ export default function ClientLayout({ children }: Readonly<{ children: React.Re
       </Suspense>
       {children}
       <Suspense fallback={null}>
+        <AosLoader />
         <ClientChrome />
       </Suspense>
     </>

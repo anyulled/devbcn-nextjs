@@ -7,8 +7,9 @@ import { EditionConfig, HeroConfig } from "./types";
 export const edition2027: EditionConfig & { hero: HeroConfig } = {
   edition: "2027",
   title: "DevBcn - Barcelona Developers Conference ",
+  theme: "The Agentic Edition",
   navigation: {
-    main: mainNavLinks,
+    main: [mainNavLinks[0], { label: "Tickets", href: "/pricing-plan", requiresYear: true }, ...mainNavLinks.slice(1)],
     yearSpecific: yearSpecificNavLinks,
     news: newsDropdownLinks,
   },
@@ -82,8 +83,7 @@ export const edition2027: EditionConfig & { hero: HeroConfig } = {
   },
   hero: {
     mobileVideo: "/assets/video/devbcn-2027-hero-360.mp4",
-    desktopVideo: "/assets/video/devbcn-2027-hero-720.mp4",
-    fallbackImage: "/assets/img/all-images/venue/wtc-gemini-2.webp",
+    desktopVideo: "/assets/video/devbcn-2027-hero-1080.mp4",
   },
   sponsorsData: {
     top: [],

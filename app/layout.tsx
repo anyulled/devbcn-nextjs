@@ -1,13 +1,13 @@
 import "@/styles/main.scss";
 import "@/styles/vendor/bootstrap.min.css";
 import "@/styles/vendor/mobile.css";
-import "@/styles/vendor/sidebar.css";
 
 import ClientLayout from "@/components/layout/ClientLayout";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import { Figtree, Space_Grotesk } from "next/font/google";
+import { edition2027FontClasses } from "./2027/fonts";
 
 const figtree = Figtree({
   weight: ["300", "400", "500", "600", "700", "800", "900"],
@@ -106,7 +106,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#007bff" />
         <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
       </head>
-      <body className={`${figtree.variable} ${grotesk.variable} homepage8-body`}>
+      <body className={`${figtree.variable} ${grotesk.variable} ${edition2027FontClasses} homepage8-body`}>
         <ClientLayout>{children}</ClientLayout>
         {shouldEnableVercelTelemetry ? (
           <>

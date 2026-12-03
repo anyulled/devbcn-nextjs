@@ -1,4 +1,4 @@
-import { getEditionConfig, getAvailableEditions } from "@/config/editions";
+import { getArchivedEditions, getEditionConfig } from "@/config/editions";
 import ConvinceYourBossForm from "@/components/sections/convince-your-boss/ConvinceYourBossForm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -9,8 +9,9 @@ interface PageProps {
   }>;
 }
 
+// The current edition has a dedicated convince-your-boss route, so only archived editions are pre-rendered here.
 export async function generateStaticParams() {
-  const years = getAvailableEditions();
+  const years = getArchivedEditions();
   return years.map((year) => ({ year }));
 }
 

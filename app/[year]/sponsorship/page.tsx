@@ -1,4 +1,4 @@
-import { formatEventDateRange, getAvailableEditions, getEditionConfig } from "@/config/editions";
+import { formatEventDateRange, getArchivedEditions, getEditionConfig } from "@/config/editions";
 import type { Metadata } from "next";
 import SponsorshipClient from "./SponsorshipClient";
 
@@ -8,8 +8,9 @@ interface PageProps {
   }>;
 }
 
+// The current edition has a dedicated sponsorship route, so only archived editions are pre-rendered here.
 export async function generateStaticParams() {
-  const years = getAvailableEditions();
+  const years = getArchivedEditions();
   return years.map((year) => ({ year }));
 }
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: `Sponsorship - DevBcn ${year}`,
-    description: `Partner with DevBcn ${year}, Barcelona's biggest developer conference on ${eventDate} at ${config.venue}. Explore sponsorship opportunities.`,
+    description: `Partner with DevBcn ${year}, Barcelona's biggest developer conference on ${eventDate} at ${config.venue.name}. Explore sponsorship opportunities.`,
     keywords: [`DevBcn ${year} sponsorship`, "conference sponsor", "tech partnership barcelona", "developer community"],
     openGraph: {
       title: `Sponsorship • DevBcn ${year} - Barcelona Developers Conference`,
