@@ -51,52 +51,13 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
     <>
       <div className="home-2027__progress" aria-hidden="true" />
 
-      <section id="experience" aria-labelledby="experience-title" className="home-2027__section">
+      <Section2027Tickets />
+
+      <section id="tracks" aria-labelledby="tracks-title" className="home-2027__section home-2027__tracks">
         <div className="home-2027__inner">
           <div className="home-2027__intro">
             <div>
-              <Eyebrow2027 index="01">Beyond the talks</Eyebrow2027>
-              <ScrollHeading2027 id="experience-title">Meet the people behind the talks</ScrollHeading2027>
-            </div>
-            <p>
-              Spend two days with developers across five tracks. Compare what works in practice, take your questions to a speaker, or get feedback on a talk of
-              your own.
-            </p>
-          </div>
-          <div className="home-2027__experiences">
-            {homeExperiences.map(({ title, description, path, photo, alt }) => (
-              <article key={path} className={`home-2027__experience home-2027__experience--${path}`}>
-                <div className={path === "mentoring" ? "home-2027__photo home-2027__photo--mentoring" : "home-2027__photo"}>
-                  <ParallaxPhoto photo={photo} alt={alt} sizes="(max-width: 767px) 95vw, (max-width: 1280px) 58vw, 780px" />
-                </div>
-                <div className="home-2027__experience-copy">
-                  <h3>
-                    <Link href={`${editionPath}/${path}`}>
-                      {title}
-                      <ArrowDownRight aria-hidden="true" />
-                    </Link>
-                  </h3>
-                  <p>{description}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="figures-title" className="home-2027__section home-2027__figures">
-        <div className="home-2027__inner">
-          <Eyebrow2027 index="02">Previous editions</Eyebrow2027>
-          <ScrollHeading2027 id="figures-title">DevBcn by the numbers</ScrollHeading2027>
-          <PastEditionFigures2027 />
-        </div>
-      </section>
-
-      <section aria-labelledby="tracks-title" className="home-2027__section home-2027__tracks">
-        <div className="home-2027__inner">
-          <div className="home-2027__intro">
-            <div>
-              <Eyebrow2027 index="03">The route</Eyebrow2027>
+              <Eyebrow2027 index="02">The route</Eyebrow2027>
               <ScrollHeading2027 id="tracks-title">Conference tracks</ScrollHeading2027>
             </div>
             <div className="home-2027__tracks-intro">
@@ -134,6 +95,47 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
         </div>
       </section>
 
+      <section id="experience" aria-labelledby="experience-title" className="home-2027__section">
+        <div className="home-2027__inner">
+          <div className="home-2027__intro">
+            <div>
+              <Eyebrow2027 index="03">Beyond the talks</Eyebrow2027>
+              <ScrollHeading2027 id="experience-title">Meet the people behind the talks</ScrollHeading2027>
+            </div>
+            <p>
+              Spend two days with developers across five tracks. Compare what works in practice, take your questions to a speaker, or get feedback on a talk of
+              your own.
+            </p>
+          </div>
+          <div className="home-2027__experiences">
+            {homeExperiences.map(({ title, description, path, photo, alt }) => (
+              <article key={path} className={`home-2027__experience home-2027__experience--${path}`}>
+                <div className={path === "mentoring" ? "home-2027__photo home-2027__photo--mentoring" : "home-2027__photo"}>
+                  <ParallaxPhoto photo={photo} alt={alt} sizes="(max-width: 767px) 95vw, (max-width: 1280px) 58vw, 780px" />
+                </div>
+                <div className="home-2027__experience-copy">
+                  <h3>
+                    <Link href={`${editionPath}/${path}`}>
+                      {title}
+                      <ArrowDownRight aria-hidden="true" />
+                    </Link>
+                  </h3>
+                  <p>{description}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="figures-title" className="home-2027__section home-2027__figures">
+        <div className="home-2027__inner">
+          <Eyebrow2027 index="04">Previous editions</Eyebrow2027>
+          <ScrollHeading2027 id="figures-title">DevBcn by the numbers</ScrollHeading2027>
+          <PastEditionFigures2027 />
+        </div>
+      </section>
+
       <section aria-labelledby="venue-title" className="home-2027__section home-2027__venue-section">
         <div className="home-2027__venue">
           <div className="home-2027__photo home-2027__venue-photo">
@@ -144,7 +146,7 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
             />
           </div>
           <div className="home-2027__venue-card">
-            <Eyebrow2027 index="04">The venue</Eyebrow2027>
+            <Eyebrow2027 index="05">The venue</Eyebrow2027>
             <ScrollHeading2027 id="venue-title">{venue.name}</ScrollHeading2027>
             <p>Join us at the World Trade Center on Barcelona’s waterfront. The travel guide covers public transport, parking, and directions.</p>
             <Link href={`${editionPath}/travel`} className="home-2027__text-link">
@@ -153,8 +155,6 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
           </div>
         </div>
       </section>
-
-      <Section2027Tickets />
 
       <section id="sponsors" aria-labelledby="sponsors-title" className="home-2027__section home-2027__sponsors">
         <div className="home-2027__inner">

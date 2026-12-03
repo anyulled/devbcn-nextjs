@@ -144,7 +144,7 @@ describe("2027 home page", () => {
     expect(screen.getByRole("heading", { name: "Meet the people behind the talks", level: 2 })).toBeVisible();
     const exploreLink = screen.getByRole("link", { name: "Explore the conference" });
     const sponsorLink = screen.getByRole("link", { name: "Become a Sponsor" });
-    expect(exploreLink).toHaveAttribute("href", "#experience");
+    expect(exploreLink).toHaveAttribute("href", "#tickets");
     expect(exploreLink).toHaveClass("button-2027", "button-2027--primary");
     expect(sponsorLink).toHaveAttribute("href", "/2027/sponsorship");
     expect(sponsorLink).toHaveClass("button-2027");
@@ -163,9 +163,17 @@ describe("2027 home page", () => {
     expect(screen.getByRole("link", { name: "View ticket prices" })).toHaveAttribute("href", "/2027/pricing-plan");
     expect(screen.getByRole("link", { name: "diversity sponsorship programme" })).toHaveAttribute("href", "/2027/diversity");
 
+    const tickets = screen.getByRole("region", { name: "Countdown to DevBcn 2027" });
+    const tracks = screen.getByRole("region", { name: "Conference tracks" });
+    const experience = screen.getByRole("region", { name: "Meet the people behind the talks" });
+    const figures = screen.getByRole("region", { name: "DevBcn by the numbers" });
     const sponsors = screen.getByRole("region", { name: "Sponsors" });
     const faq = screen.getByRole("region", { name: "Before you go" });
     const sponsorList = screen.getByRole("list", { name: "Past sponsors" });
+    expect(tickets.compareDocumentPosition(tracks)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(tracks.compareDocumentPosition(experience)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(experience.compareDocumentPosition(figures)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(figures).toHaveTextContent("600+");
     expect(sponsors).toHaveTextContent("Past sponsors");
     expect(screen.getByAltText("AWS")).toBeInTheDocument();
     expect(sponsorList.querySelectorAll("li").length).toBeGreaterThan(0);

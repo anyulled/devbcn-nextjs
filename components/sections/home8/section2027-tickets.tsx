@@ -24,7 +24,7 @@ export default function Section2027Tickets() {
     <section id="tickets" aria-labelledby="countdown-title" className="home-2027__section home-2027__ticket-section">
       <div className="home-2027__inner home-2027__tickets">
         <div className="home-2027__tickets-copy">
-          <Eyebrow2027 index="05">Tickets</Eyebrow2027>
+          <Eyebrow2027 index="01">Tickets</Eyebrow2027>
           <ScrollHeading2027 id="countdown-title">Countdown to DevBcn 2027</ScrollHeading2027>
           <p>{eventDates}</p>
           {edition2027.showCountdown && (

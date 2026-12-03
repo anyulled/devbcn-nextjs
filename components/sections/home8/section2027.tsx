@@ -128,7 +128,7 @@ export default function Section2027() {
             </p>
           </div>
 
-          <HeroActions config={edition2027} year="2027" exploreHref="#experience" variant="2027" />
+          <HeroActions config={edition2027} year="2027" exploreHref="#tickets" variant="2027" />
         </div>
       </div>
 
