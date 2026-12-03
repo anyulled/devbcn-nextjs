@@ -9,6 +9,7 @@ import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
 import type { Sponsor } from "@/config/editions/types";
+import { ATTENDEE_COUNT_LABEL } from "@/config/past-edition-figures";
 import {
   pastEditionPlaylists,
   SPONSORSHIP_EMAIL,
@@ -64,7 +65,7 @@ export default function Sponsorship2027({ pastSponsors }: Readonly<{ pastSponsor
           <div className="sponsorship-2027__hero-copy">
             <p className="sponsorship-2027__kicker">Sponsorship · {edition2027.theme}</p>
             <h1 id="sponsorship-title">
-              Put your team in front of <em>800+ developers</em>.
+              Put your team in front of <em>{ATTENDEE_COUNT_LABEL} developers</em>.
             </h1>
             <p className="sponsorship-2027__lead">
               DevBcn 2027 brings developers, architects and tech leads together for two days and {cfpData2027.length} tracks. Meet them where they learn.

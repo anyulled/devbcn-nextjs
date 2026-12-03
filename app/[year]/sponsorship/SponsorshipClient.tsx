@@ -4,6 +4,7 @@ import "swiper/css/navigation";
 import "swiper/css/pagination";
 import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
+import { ATTENDEE_COUNT } from "@/config/past-edition-figures";
 import { format } from "date-fns";
 import Link from "next/link";
 import { Autoplay, Navigation, Pagination } from "swiper/modules";
@@ -173,7 +174,8 @@ export default function SponsorshipClient({ year, config }: SponsorshipClientPro
                 <div className="space16" />
                 <ul>
                   <li>
-                    <strong>Expand Your Reach:</strong> Engage with a diverse, tech-savvy audience. Our latest edition held more than 800 attendees.
+                    <strong>Expand Your Reach:</strong> Engage with a diverse, tech-savvy audience. Our latest edition held more than {ATTENDEE_COUNT}{" "}
+                    attendees.
                   </li>
                   <li>
                     <strong>Elevate Your Brand:</strong> Showcase your products and innovations in a dynamic environment.

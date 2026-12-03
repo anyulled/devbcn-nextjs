@@ -36,7 +36,7 @@ describe("2027 sponsorship page", () => {
     const { default: SponsorshipPage } = await loadPage();
     render(await SponsorshipPage());
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Put your team in front of 800+ developers.");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Put your team in front of 600+ developers.");
     const hero = screen.getByRole("region", { name: /put your team/i });
     expect(within(hero).getByRole("link", { name: /request the 2027 brochure/i })).toHaveAttribute(
       "href",
