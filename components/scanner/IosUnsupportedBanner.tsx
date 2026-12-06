@@ -12,26 +12,17 @@ export default function IosUnsupportedBanner() {
 
   const anyTransportSupported = hasAnySupportedTransport(availableTransports);
 
-  if (!iosDevice && anyTransportSupported) {
+  if (anyTransportSupported) {
     return null;
   }
 
-  if (!iosDevice && !anyTransportSupported) {
-    return (
-      <div className="scanner-warning-banner" role="alert" data-testid="printer-transport-unsupported-banner">
-        <strong>Printer transport unavailable:</strong> Use Chrome or Edge over HTTPS to connect via Bluetooth, WebUSB, or Web Serial to the MUNBYN ITPP130B
-        badge printer.
-      </div>
-    );
-  }
-
   return (
-    <div className="scanner-warning-banner" role="alert" data-testid="ios-unsupported-banner">
+    <div className="scanner-warning-banner" role="status" data-testid={iosDevice ? "ios-unsupported-banner" : "printer-transport-unsupported-banner"}>
       <div className="scanner-controls-row">
         <AlertTriangle size={18} aria-hidden="true" />
-        <strong>iOS is not supported for direct browser printing.</strong>
+        <strong>Direct printing is unavailable in this browser.</strong>
       </div>
-      <div>Please use an Android device or desktop with Google Chrome or Microsoft Edge for QR check-in and MUNBYN ITPP130B badge printing.</div>
+      <div>Use Print Badge to choose a printer in your device’s print dialog. For MUNBYN Print, download the badge and open it in the app.</div>
     </div>
   );
 }

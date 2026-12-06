@@ -9,7 +9,6 @@ import {
   hasAnySupportedTransport,
   isIosDevice,
   isWebBluetoothSupported,
-  isWebSerialSupported,
   isWebUsbSupported,
   readStoredLabelPreset,
   readStoredPrinterTransport,
@@ -33,7 +32,6 @@ describe("tspl-printer", () => {
     window.sessionStorage.clear();
     Object.defineProperty(navigator, "bluetooth", { value: undefined, configurable: true });
     Object.defineProperty(navigator, "usb", { value: undefined, configurable: true });
-    Object.defineProperty(navigator, "serial", { value: undefined, configurable: true });
     Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
   });
 
@@ -44,7 +42,6 @@ describe("tspl-printer", () => {
 
     expect(isWebBluetoothSupported()).toBe(false);
     expect(isWebUsbSupported()).toBe(false);
-    expect(isWebSerialSupported()).toBe(false);
     expect(hasAnySupportedTransport(getAvailablePrinterTransports())).toBe(false);
 
     Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
@@ -52,12 +49,11 @@ describe("tspl-printer", () => {
     expect(isWebUsbSupported()).toBe(true);
     expect(getDefaultAvailableTransport(getAvailablePrinterTransports())).toBe("usb");
 
-    Object.defineProperty(navigator, "serial", { value: {}, configurable: true });
     Object.defineProperty(navigator, "usb", { value: undefined, configurable: true });
-    expect(isWebSerialSupported()).toBe(true);
-    expect(getDefaultAvailableTransport(getAvailablePrinterTransports())).toBe("serial");
 
     Object.defineProperty(navigator, "bluetooth", { value: {}, configurable: true });
+    expect(isWebBluetoothSupported()).toBe(false);
+    Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: jest.fn() }, configurable: true });
     expect(isWebBluetoothSupported()).toBe(true);
     expect(getDefaultAvailableTransport(getAvailablePrinterTransports())).toBe("bluetooth");
   });
@@ -76,6 +72,11 @@ describe("tspl-printer", () => {
     window.sessionStorage.setItem(SCANNER_LABEL_PRESET_STORAGE_KEY, "invalid");
     window.sessionStorage.setItem(SCANNER_PRINTER_TRANSPORT_STORAGE_KEY, "invalid");
     expect(readStoredLabelPreset()).toBe("4x6");
+    expect(readStoredPrinterTransport()).toBeNull();
+  });
+
+  it("ignores an old COM / SPP transport preference", () => {
+    window.sessionStorage.setItem(SCANNER_PRINTER_TRANSPORT_STORAGE_KEY, "serial");
     expect(readStoredPrinterTransport()).toBeNull();
   });
 
@@ -103,7 +104,7 @@ describe("tspl-printer", () => {
     expect(queue.getPendingCount()).toBe(0);
   });
 
-  it("connects, chunks TSPL payloads, handles fallback chunks, and disconnects over Bluetooth", async () => {
+  it("sends each badge with acknowledged Bluetooth writes and stops on a partial transfer", async () => {
     mockCanvasContext();
     const listeners = new Map<string, () => void>();
     const writeWithoutResponseMock = jest.fn<(value: BufferSource) => Promise<void>>().mockResolvedValue(undefined);
@@ -130,56 +131,77 @@ describe("tspl-printer", () => {
     };
     gattServer.connect.mockResolvedValue(gattServer);
 
+    const requestDevice = jest.fn<(options: unknown) => Promise<unknown>>().mockResolvedValue({
+      name: "ITPP130B-65A5-LE",
+      gatt: gattServer,
+      addEventListener: (event: string, cb: () => void) => listeners.set(event, cb),
+      removeEventListener: (event: string) => listeners.delete(event),
+    });
     Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
     Object.defineProperty(navigator, "bluetooth", {
       configurable: true,
-      value: {
-        requestDevice: jest.fn<() => Promise<unknown>>().mockResolvedValue({
-          name: "ITPP130B-BLE",
-          gatt: gattServer,
-          addEventListener: (event: string, cb: () => void) => listeners.set(event, cb),
-          removeEventListener: (event: string) => listeners.delete(event),
-        }),
-      },
+      value: { requestDevice },
     });
 
     const adapter = createTsplPrinterAdapter("bluetooth");
     const session = await adapter.connect();
-    expect(session).toEqual({ deviceName: "ITPP130B-BLE", transport: "bluetooth" });
+    expect(session).toEqual({ deviceName: "ITPP130B-65A5-LE", transport: "bluetooth" });
+    expect(requestDevice).toHaveBeenCalledWith(expect.objectContaining({ filters: expect.arrayContaining([{ namePrefix: "ITPP130B" }]) }));
     expect(adapter.isConnected()).toBe(true);
 
     const canvas = document.createElement("canvas");
     canvas.width = 8;
     canvas.height = 2;
 
-    writeWithoutResponseMock.mockRejectedValueOnce(new Error("MTU exceeded"));
     await adapter.printCanvas(canvas);
-    expect(writeWithoutResponseMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(writeWithoutResponseMock).not.toHaveBeenCalled();
+    const transferred = Buffer.concat(writeWithResponseMock.mock.calls.map(([bytes]) => Buffer.from(bytes as Uint8Array)));
+    expect(transferred.toString().match(/PRINT 1,1/g)).toEqual(["PRINT 1,1"]);
 
     const largeCanvas = document.createElement("canvas");
-    largeCanvas.width = 1600;
-    largeCanvas.height = 2;
-    const largeRgba = new Uint8ClampedArray(1600 * 2 * 4).fill(255);
+    largeCanvas.width = 816;
+    largeCanvas.height = 32;
+    const largeRgba = new Uint8ClampedArray(816 * 32 * 4).fill(255);
+    largeRgba.set([0, 0, 0, 255], 0);
+    largeRgba.set([0, 0, 0, 255], (816 * 32 - 1) * 4);
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
       () =>
         ({
-          getImageData: () => ({ data: largeRgba, width: 1600, height: 2, colorSpace: "srgb" }),
+          getImageData: () => ({ data: largeRgba, width: 816, height: 32, colorSpace: "srgb" }),
         }) as never
     );
 
-    writeWithoutResponseMock.mockClear();
-    writeWithoutResponseMock.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Mid-stream BLE drop"));
-    await expect(adapter.printCanvas(largeCanvas)).rejects.toThrow("Mid-stream BLE drop");
-    expect(writeWithoutResponseMock).toHaveBeenCalledTimes(2);
-
     const onDisconnectSpy = jest.fn();
     adapter.onDisconnect(onDisconnectSpy);
+    writeWithResponseMock.mockClear();
+    writeWithResponseMock.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Mid-stream BLE drop"));
+    await expect(adapter.printCanvas(largeCanvas)).rejects.toThrow("Restart the printer");
+    expect(writeWithResponseMock).toHaveBeenCalledTimes(2);
+    expect(gattServer.disconnect).toHaveBeenCalledTimes(1);
+
     listeners.get("gattserverdisconnected")?.();
     expect(onDisconnectSpy).toHaveBeenCalledTimes(1);
     expect(adapter.isConnected()).toBe(false);
 
     await expect(adapter.printCanvas(canvas)).rejects.toThrow("MUNBYN ITPP130B Bluetooth printer is not connected");
     await adapter.disconnect();
+  });
+
+  it("identifies the BLE entry when Chromium rejects the classic MUNBYN device", async () => {
+    const error = new DOMException("Unsupported device.", "NetworkError");
+    const requestDevice = jest.fn<(options: unknown) => Promise<unknown>>().mockResolvedValue({
+      name: "ITPP130B-65A5",
+      gatt: { connect: jest.fn<() => Promise<never>>().mockRejectedValue(error) },
+    });
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    Object.defineProperty(navigator, "bluetooth", { value: { requestDevice }, configurable: true });
+
+    const adapter = createTsplPrinterAdapter("bluetooth");
+    await expect(adapter.connect()).rejects.toMatchObject({
+      message: expect.stringContaining("Choose ITPP130B-65A5-LE"),
+      cause: error,
+    });
+    expect(adapter.isConnected()).toBe(false);
   });
 
   it("connects, transfers TSPL over WebUSB Printer Class, and handles disconnect", async () => {
@@ -238,48 +260,6 @@ describe("tspl-printer", () => {
     adapter.onDisconnect(onDisconnectSpy);
     listeners.get("disconnect")?.({ device: usbDevice });
     expect(onDisconnectSpy).toHaveBeenCalledTimes(1);
-    expect(adapter.isConnected()).toBe(false);
-  });
-
-  it("connects, writes TSPL over Web Serial, and disconnects cleanly", async () => {
-    mockCanvasContext();
-    const listeners = new Map<string, (event: { target: unknown }) => void>();
-    const writeMock = jest.fn<(data: Uint8Array) => Promise<void>>().mockResolvedValue(undefined);
-    const releaseLockMock = jest.fn();
-    const serialPort = {
-      writable: {
-        getWriter: () => ({
-          write: writeMock,
-          releaseLock: releaseLockMock,
-        }),
-      },
-      open: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-      close: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    };
-
-    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
-    Object.defineProperty(navigator, "serial", {
-      configurable: true,
-      value: {
-        requestPort: jest.fn<() => Promise<unknown>>().mockResolvedValue(serialPort),
-        addEventListener: (event: string, cb: (event: { target: unknown }) => void) => listeners.set(event, cb),
-        removeEventListener: (event: string) => listeners.delete(event),
-      },
-    });
-
-    const adapter = createTsplPrinterAdapter("serial");
-    const session = await adapter.connect();
-    expect(session).toEqual({ deviceName: "MUNBYN ITPP130B (Serial)", transport: "serial" });
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 8;
-    canvas.height = 2;
-    await adapter.printCanvas(canvas);
-    expect(writeMock).toHaveBeenCalledTimes(1);
-    expect(releaseLockMock).toHaveBeenCalledTimes(1);
-
-    await adapter.disconnect();
-    expect(serialPort.close).toHaveBeenCalledTimes(1);
     expect(adapter.isConnected()).toBe(false);
   });
 
@@ -344,6 +324,5 @@ describe("tspl-printer", () => {
   it("rejects adapter creation when requested transport is unsupported", () => {
     expect(() => createTsplPrinterAdapter("bluetooth")).toThrow("Web Bluetooth is unavailable");
     expect(() => createTsplPrinterAdapter("usb")).toThrow("WebUSB is unavailable");
-    expect(() => createTsplPrinterAdapter("serial")).toThrow("Web Serial is unavailable");
   });
 });

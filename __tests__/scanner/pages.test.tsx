@@ -35,7 +35,7 @@ jest.mock("@/hooks/scanner/useTsplPrinter", () => ({
     deviceName: null,
     connectedTransport: null,
     selectedTransport: "bluetooth",
-    availableTransports: { bluetooth: true, usb: true, serial: true },
+    availableTransports: { bluetooth: true, usb: true },
     transportsDetected: true,
     labelPresetId: "4x6",
     labelDimensions: { id: "4x6", label: "4×6 in (102×152 mm)", widthPx: 816, heightPx: 1216, widthMm: 102, heightMm: 152, gapMm: 3, dpi: 203 },

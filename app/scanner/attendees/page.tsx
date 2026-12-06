@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Printer, RotateCcw, Search } from "lucide-react";
+import { CheckCircle2, RotateCcw, Search } from "lucide-react";
+import BadgeActionButtons from "@/components/scanner/BadgeActionButtons";
 import PrinterStatusBar from "@/components/scanner/PrinterStatusBar";
-import { useTsplPrinter } from "@/hooks/scanner/useTsplPrinter";
+import { useBadgeOutput, type BadgeAction } from "@/hooks/scanner/useBadgeOutput";
 import { createCheckInApiClient } from "@/lib/scanner/api-client";
 import { formatPartialTicketId } from "@/lib/scanner/qr-payload";
 import type { CheckInTicket } from "@/types/scanner";
@@ -11,32 +12,22 @@ import type { CheckInTicket } from "@/types/scanner";
 const MAX_VISIBLE_ATTENDEES = 50;
 const MIN_SEARCH_CHARS = 3;
 
-function addPendingTicket(previous: ReadonlySet<string>, ticketId: string): ReadonlySet<string> {
-  const next = new Set(previous);
-  next.add(ticketId);
-  return next;
-}
-
-function removePendingTicket(previous: ReadonlySet<string>, ticketId: string): ReadonlySet<string> {
-  const next = new Set(previous);
-  next.delete(ticketId);
-  return next;
-}
+type TicketAction = BadgeAction | "check-in" | "revert";
 
 export default function ScannerAttendeesPage() {
   const apiClient = useMemo(() => createCheckInApiClient(), []);
-  const { status: printerStatus, connectedTransport, printBadge } = useTsplPrinter();
+  const { outputBadge } = useBadgeOutput();
 
   const [query, setQuery] = useState<string>("");
   const [attendees, setAttendees] = useState<readonly CheckInTicket[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
-  const [pendingTicketIds, setPendingTicketIds] = useState<ReadonlySet<string>>(() => new Set());
+  const pendingActionsRef = useRef(new Map<string, TicketAction>());
+  const [pendingActions, setPendingActions] = useState<ReadonlyMap<string, TicketAction>>(() => new Map());
   const [actionError, setActionError] = useState<string | null>(null);
 
   const latestQueryRef = useRef<string>("");
   const searchRequestIdRef = useRef<number>(0);
 
-  const printerConnected = statusIsConnected(printerStatus, connectedTransport);
   const visibleAttendees = useMemo(() => attendees.slice(0, MAX_VISIBLE_ATTENDEES), [attendees]);
 
   const loadAttendees = useCallback(
@@ -87,70 +78,67 @@ export default function ScannerAttendeesPage() {
     };
   }, [loadAttendees, query]);
 
-  const handlePrint = useCallback(
-    async (ticket: CheckInTicket) => {
-      setPendingTicketIds((prev) => addPendingTicket(prev, ticket.uuid));
-      setActionError(null);
-      try {
-        const badge = await apiClient.getBadgeContent(ticket.uuid);
-        await printBadge(
-          badge ?? {
-            fullName: ticket.fullName,
-            jobTitle: ticket.jobTitle ?? "",
-            company: ticket.company ?? "",
-            categoryName: ticket.ticketCategory.name,
-            tshirtSize: ticket.tshirtSize ?? "",
-            qrPayload: ticket.uuid,
-          }
-        );
-      } catch (error) {
-        setActionError(error instanceof Error ? error.message : "Failed to print badge");
-      } finally {
-        setPendingTicketIds((prev) => removePendingTicket(prev, ticket.uuid));
-      }
-    },
-    [apiClient, printBadge]
-  );
+  const runTicketAction = useCallback(async (ticketId: string, action: TicketAction, run: () => Promise<void>, fallbackError: string) => {
+    const activeActions = pendingActionsRef.current;
+    if (activeActions.has(ticketId)) {
+      return;
+    }
+    activeActions.set(ticketId, action);
+    setPendingActions(new Map(activeActions));
+    setActionError(null);
+    try {
+      await run();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : fallbackError);
+    } finally {
+      activeActions.delete(ticketId);
+      setPendingActions(new Map(activeActions));
+    }
+  }, []);
 
-  const handleManualCheckIn = useCallback(
-    async (ticket: CheckInTicket) => {
-      setPendingTicketIds((prev) => addPendingTicket(prev, ticket.uuid));
-      setActionError(null);
-      try {
-        const checkedIn = await apiClient.manualCheckIn(ticket.uuid);
-        if (!checkedIn) {
-          setActionError(`Could not check in ${ticket.fullName}`);
-          return;
+  const handleBadge = (ticket: CheckInTicket, action: BadgeAction) =>
+    runTicketAction(
+      ticket.uuid,
+      action,
+      async () => {
+        const badge = (await apiClient.getBadgeContent(ticket.uuid)) ?? {
+          fullName: ticket.fullName,
+          jobTitle: ticket.jobTitle ?? "",
+          company: ticket.company ?? "",
+          categoryName: ticket.ticketCategory.name,
+          tshirtSize: ticket.tshirtSize ?? "",
+          qrPayload: ticket.uuid,
+        };
+        await outputBadge(badge, action);
+      },
+      "Failed to prepare badge"
+    );
+
+  const handleManualCheckIn = (ticket: CheckInTicket) =>
+    runTicketAction(
+      ticket.uuid,
+      "check-in",
+      async () => {
+        if (!(await apiClient.manualCheckIn(ticket.uuid))) {
+          throw new Error(`Could not check in ${ticket.fullName}`);
         }
         await loadAttendees(latestQueryRef.current);
-      } catch (error) {
-        setActionError(error instanceof Error ? error.message : "Failed to check in attendee");
-      } finally {
-        setPendingTicketIds((prev) => removePendingTicket(prev, ticket.uuid));
-      }
-    },
-    [apiClient, loadAttendees]
-  );
+      },
+      "Failed to check in attendee"
+    );
 
-  const handleRevert = useCallback(
-    async (ticket: CheckInTicket) => {
-      setPendingTicketIds((prev) => addPendingTicket(prev, ticket.uuid));
-      setActionError(null);
-      try {
-        const reverted = await apiClient.revertCheckIn(ticket.uuid);
-        if (!reverted) {
-          setActionError(`Could not revert check-in for ${ticket.fullName}`);
-          return;
+  const handleRevert = (ticket: CheckInTicket) =>
+    runTicketAction(
+      ticket.uuid,
+      "revert",
+      async () => {
+        if (!(await apiClient.revertCheckIn(ticket.uuid))) {
+          throw new Error(`Could not revert check-in for ${ticket.fullName}`);
         }
         await loadAttendees(latestQueryRef.current);
-      } catch (error) {
-        setActionError(error instanceof Error ? error.message : "Failed to revert check-in");
-      } finally {
-        setPendingTicketIds((prev) => removePendingTicket(prev, ticket.uuid));
-      }
-    },
-    [apiClient, loadAttendees]
-  );
+      },
+      "Failed to revert check-in"
+    );
 
   return (
     <>
@@ -202,7 +190,8 @@ export default function ScannerAttendeesPage() {
           {visibleAttendees.map((ticket) => {
             const isCheckedIn = ticket.status === "CHECKED_IN";
             const isReady = ticket.status === "ACQUIRED";
-            const isRowBusy = pendingTicketIds.has(ticket.uuid);
+            const pendingAction = pendingActions.get(ticket.uuid);
+            const isRowBusy = pendingAction !== undefined;
             const categoryLabel = ticket.ticketCategory?.name ?? "Attendee";
 
             return (
@@ -227,15 +216,12 @@ export default function ScannerAttendeesPage() {
 
                   {isCheckedIn ? (
                     <>
-                      <button
-                        type="button"
-                        className="scanner-btn scanner-btn--primary"
-                        onClick={() => void handlePrint(ticket)}
-                        disabled={isRowBusy || !printerConnected}
-                      >
-                        <Printer size={16} aria-hidden="true" />
-                        Print
-                      </button>
+                      <BadgeActionButtons
+                        disabled={isRowBusy}
+                        printing={pendingAction === "print"}
+                        onPrint={() => void handleBadge(ticket, "print")}
+                        onDownload={() => void handleBadge(ticket, "download")}
+                      />
                       <button type="button" className="scanner-btn scanner-btn--secondary" onClick={() => void handleRevert(ticket)} disabled={isRowBusy}>
                         <RotateCcw size={16} aria-hidden="true" />
                         Revert
@@ -250,8 +236,4 @@ export default function ScannerAttendeesPage() {
       </section>
     </>
   );
-}
-
-function statusIsConnected(printerStatus: string, connectedTransport: string | null): boolean {
-  return printerStatus === "connected" || printerStatus === "printing" || connectedTransport !== null;
 }

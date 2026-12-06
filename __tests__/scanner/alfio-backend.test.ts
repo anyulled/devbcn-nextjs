@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { createAlfioBackendClient, getScannerBackendClient, resetAlfioEventCache, resolveLatestAlfioEventName } from "@/lib/scanner/alfio-backend";
+
+const mockTicketEdition = jest.fn<() => Promise<string>>();
+
+jest.mock("@/flags", () => ({
+  devbcnTicketEdition: () => mockTicketEdition(),
+}));
 
 jest.mock("next/server", () => ({
   __esModule: true,
@@ -13,57 +18,68 @@ jest.mock("next/server", () => ({
 }));
 
 describe("alfio-backend & /api/scanner/* routes", () => {
-  const originalBaseUrl = process.env.ALFIO_BASE_URL;
-  const originalApiKey = process.env.ALFIO_API_KEY;
-  const originalEventName = process.env.ALFIO_EVENT_NAME;
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    resetAlfioEventCache();
+    jest.replaceProperty(process, "env", { ...process.env });
     delete process.env.ALFIO_BASE_URL;
     delete process.env.ALFIO_API_KEY;
     delete process.env.ALFIO_EVENT_NAME;
+    mockTicketEdition.mockReset().mockResolvedValue("devbcn-2025");
   });
 
   afterEach(() => {
-    process.env.ALFIO_BASE_URL = originalBaseUrl;
-    process.env.ALFIO_API_KEY = originalApiKey;
-    process.env.ALFIO_EVENT_NAME = originalEventName;
     global.fetch = originalFetch;
     jest.restoreAllMocks();
   });
 
-  it("resolves the latest Alf.io event from /admin/api/events and caches it", async () => {
+  it.each(["2025", "2027"])("uses the %s flag for both attendee search and QR check-in", async (edition) => {
+    process.env.ALFIO_BASE_URL = "https://alfio.devbcn.com";
+    process.env.ALFIO_API_KEY = "test-api-key";
+    process.env.ALFIO_EVENT_NAME = "devbcn-2026";
+    mockTicketEdition.mockResolvedValue(`devbcn-${edition}`);
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async () => new Response(JSON.stringify({ attendees: [{ uuid: "t-1", firstName: "Anyul", lastName: "Rivas" }] })))
+      .mockImplementationOnce(async () => new Response(JSON.stringify({ ticket: null, result: { status: "SUCCESS" } })));
+    global.fetch = fetchMock;
+
+    const attendeesRoute = await import("@/app/api/scanner/attendees/route");
+    const ticketRoute = await import("@/app/api/scanner/ticket/[ticketIdentifier]/route");
+    const results = await attendeesRoute.GET({ nextUrl: new URL("https://devbcn.com/api/scanner/attendees?query=anyul") } as never);
+    expect(await results.json()).toMatchObject([{ uuid: "t-1", fullName: "Anyul Rivas" }]);
+
+    const checkIn = await ticketRoute.POST(
+      new Request("https://devbcn.com/api/scanner/ticket/t-1", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code: "t-1/sig" }),
+      }) as never,
+      { params: Promise.resolve({ ticketIdentifier: "t-1" }) }
+    );
+    expect(checkIn.status).toBe(200);
+
+    const upstream = `https://alfio.devbcn.com/admin/api/check-in/event/devbcn-${edition}`;
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([`${upstream}/attendees?query=anyul&page=0`, `${upstream}/ticket/t-1`]);
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ Authorization: "ApiKey test-api-key" });
+  });
+
+  it("rejects an unsupported flag value before calling Alf.io", async () => {
+    mockTicketEdition.mockResolvedValue("devbcn-2026");
     const fetchMock = jest.fn<typeof fetch>();
     global.fetch = fetchMock;
-    process.env.ALFIO_API_KEY = "alfio-secret-key";
 
-    fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify([
-          { id: 1, shortName: "devbcn-2024" },
-          { id: 3, shortName: "devbcn-2026" },
-          { id: 2, shortName: "devbcn-2025" },
-        ]),
-        { status: 200 }
-      )
-    );
-
-    const first = await resolveLatestAlfioEventName("https://alfio.devbcn.com/", 1000);
-    const second = await resolveLatestAlfioEventName("https://alfio.devbcn.com/", 2000);
-
-    expect(first).toBe("devbcn-2026");
-    expect(second).toBe("devbcn-2026");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const callInit = fetchMock.mock.calls.at(0)?.at(1) as RequestInit | undefined;
-    expect((callInit?.headers as Record<string, string>)?.Authorization).toBe("ApiKey alfio-secret-key");
+    const { createAlfioBackendClient } = await import("@/lib/scanner/alfio-backend");
+    const client = createAlfioBackendClient("https://alfio.devbcn.com");
+    await expect(client.manualCheckIn("t-1")).rejects.toThrow("Unsupported DevBcn ticket edition");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("calls Alf.io check-in, payment, revert, search, and badge endpoints", async () => {
     const fetchMock = jest.fn<typeof fetch>();
     global.fetch = fetchMock;
-    process.env.ALFIO_EVENT_NAME = "devbcn-2026";
 
+    const { createAlfioBackendClient } = await import("@/lib/scanner/alfio-backend");
     const client = createAlfioBackendClient("https://alfio.devbcn.com");
 
     fetchMock.mockResolvedValueOnce(
@@ -182,6 +198,7 @@ describe("alfio-backend & /api/scanner/* routes", () => {
   });
 
   it("falls back to mock backend client when ALFIO_BASE_URL is unset and handles route handlers", async () => {
+    const { getScannerBackendClient } = await import("@/lib/scanner/alfio-backend");
     expect(getScannerBackendClient()).toBeDefined();
 
     const ticketRoute = await import("@/app/api/scanner/ticket/[ticketIdentifier]/route");

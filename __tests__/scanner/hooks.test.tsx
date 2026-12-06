@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { act, renderHook } from "@testing-library/react";
-import type { LabelPresetId, PrinterTransportType } from "@/types/scanner";
+import type { BadgeContent, LabelPreset, LabelPresetId, PrinterTransportType } from "@/types/scanner";
 
 const mockAdapter = {
   connect: jest.fn<() => Promise<{ deviceName: string; transport: PrinterTransportType }>>().mockResolvedValue({
@@ -25,7 +25,7 @@ const decodeVideoFrameMock = jest.fn<() => Promise<string | null>>().mockResolve
 
 jest.mock("@/lib/scanner/tspl-printer", () => ({
   __esModule: true,
-  getAvailablePrinterTransports: () => ({ bluetooth: true, usb: true, serial: true }),
+  getAvailablePrinterTransports: () => ({ bluetooth: true, usb: true }),
   getDefaultAvailableTransport: () => "bluetooth" as const,
   isIosDevice: () => false,
   readStoredLabelPreset: () => mockStoredState.preset,
@@ -58,6 +58,9 @@ jest.mock("@/lib/scanner/tspl-printer", () => ({
   createTsplPrinterAdapter: () => mockAdapter,
 }));
 
+const mockSystemPrint = jest.fn<(badge: BadgeContent, preset: LabelPreset) => Promise<void>>().mockResolvedValue(undefined);
+const mockDownloadBadge = jest.fn<(badge: BadgeContent, preset: LabelPreset) => Promise<void>>().mockResolvedValue(undefined);
+
 jest.mock("@/lib/scanner/label-renderer", () => ({
   __esModule: true,
   DEFAULT_LABEL_PRESET_ID: "4x6",
@@ -66,6 +69,8 @@ jest.mock("@/lib/scanner/label-renderer", () => ({
       ? { id: "100x50", label: "100×50 mm", widthPx: 800, heightPx: 400, widthMm: 100, heightMm: 50, gapMm: 2, dpi: 203 }
       : { id: "4x6", label: "4×6 in (102×152 mm)", widthPx: 816, heightPx: 1216, widthMm: 102, heightMm: 152, gapMm: 3, dpi: 203 },
   renderDevBcnBadgeToCanvas: () => Promise.resolve(document.createElement("canvas")),
+  printDevBcnBadge: mockSystemPrint,
+  downloadDevBcnBadge: mockDownloadBadge,
 }));
 
 jest.mock("@/lib/scanner/qr-decoder", () => ({
@@ -152,6 +157,25 @@ describe("Scanner hooks", () => {
       await result.current.disconnect();
     });
     expect(result.current.status).toBe("disconnected");
+  });
+
+  it("prints through the system when disconnected and sends an attached printer the badge directly", async () => {
+    const { TsplPrinterProvider, useTsplPrinter } = await import("@/hooks/scanner/useTsplPrinter");
+    const { useBadgeOutput } = await import("@/hooks/scanner/useBadgeOutput");
+    const wrapper = ({ children }: Readonly<{ children: React.ReactNode }>) => <TsplPrinterProvider>{children}</TsplPrinterProvider>;
+    const { result } = renderHook(() => ({ printer: useTsplPrinter(), badgeOutput: useBadgeOutput() }), { wrapper });
+    const badge = { fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "fixture" };
+
+    await act(() => result.current.badgeOutput.outputBadge(badge, "print"));
+    expect(mockSystemPrint).toHaveBeenCalledWith(badge, expect.objectContaining({ id: "4x6" }));
+
+    await act(() => result.current.printer.connect());
+    await act(() => result.current.badgeOutput.outputBadge(badge, "print"));
+    expect(mockAdapter.printCanvas).toHaveBeenCalledTimes(1);
+    expect(mockSystemPrint).toHaveBeenCalledTimes(1);
+
+    await act(() => result.current.badgeOutput.outputBadge(badge, "download"));
+    expect(mockDownloadBadge).toHaveBeenCalledWith(badge, expect.objectContaining({ id: "4x6" }));
   });
 
   it("useTsplPrinter disconnects late connection if provider unmounts during connect()", async () => {
