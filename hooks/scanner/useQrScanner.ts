@@ -202,6 +202,7 @@ export function useQrScanner({ onCodeDetected, paused = false }: UseQrScannerOpt
           cleanupCancelledStart(stream, null);
           return;
         }
+        streamRef.current = stream;
 
         await attachStreamToVideo(videoRef.current, stream);
         await refreshCameras();
@@ -212,7 +213,6 @@ export function useQrScanner({ onCodeDetected, paused = false }: UseQrScannerOpt
           return;
         }
 
-        streamRef.current = stream;
         decoderRef.current = decoder;
         wakeLockRef.current = wakeLock;
         setTorchSupported(detectTorchSupport(stream));
