@@ -345,4 +345,23 @@ describe("Scanner hooks", () => {
     expect(lateStopMock).toHaveBeenCalledTimes(1);
     expect(result.current.scanning).toBe(false);
   });
+
+  it("releases the camera when scanner initialization fails", async () => {
+    const { useQrScanner } = await import("@/hooks/scanner/useQrScanner");
+    const stop = jest.fn();
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: jest.fn<() => Promise<MediaStream>>().mockResolvedValue({ getTracks: () => [{ stop }] } as unknown as MediaStream),
+        enumerateDevices: jest.fn<() => Promise<MediaDeviceInfo[]>>().mockRejectedValue(new Error("Camera initialization failed")),
+      },
+    });
+
+    const { result } = renderHook(() => useQrScanner({ onCodeDetected: jest.fn() }));
+    await act(() => result.current.startScanning());
+
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(result.current.scanning).toBe(false);
+    expect(result.current.cameraError).toBe("Camera initialization failed");
+  });
 });
