@@ -60,10 +60,13 @@ async function createWasmDecoder(): Promise<QrVideoDecoder> {
 
   const frameCanvas = document.createElement("canvas");
   const frameContext = frameCanvas.getContext("2d", { willReadFrequently: true });
+  if (!frameContext) {
+    throw new Error("Unable to initialize the QR scanner");
+  }
 
   return {
     async decodeVideoFrame(video: HTMLVideoElement): Promise<string | null> {
-      if (!frameContext || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
         return null;
       }
       if (frameCanvas.width !== video.videoWidth || frameCanvas.height !== video.videoHeight) {
@@ -74,7 +77,7 @@ async function createWasmDecoder(): Promise<QrVideoDecoder> {
       const imageData = frameContext.getImageData(0, 0, frameCanvas.width, frameCanvas.height);
       const results = await zxingReader.readBarcodes(imageData, {
         formats: ["QRCode"],
-        tryHarder: false,
+        tryHarder: true,
         maxNumberOfSymbols: 1,
       });
       const firstText = results.at(0)?.text?.trim() ?? "";
@@ -85,8 +88,25 @@ async function createWasmDecoder(): Promise<QrVideoDecoder> {
 
 export async function createQrDecoder(): Promise<QrVideoDecoder> {
   const nativeDecoder = await createNativeDecoder();
-  if (nativeDecoder) {
-    return nativeDecoder;
+  if (!nativeDecoder) {
+    return createWasmDecoder();
   }
-  return createWasmDecoder();
+
+  const fallback: { decoder: Promise<QrVideoDecoder> | null } = { decoder: null };
+  return {
+    async decodeVideoFrame(video: HTMLVideoElement): Promise<string | null> {
+      if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+        return null;
+      }
+      const nativeResult = await nativeDecoder.decodeVideoFrame(video).catch(() => null);
+      if (nativeResult) {
+        return nativeResult;
+      }
+      fallback.decoder ??= createWasmDecoder().catch((error: unknown) => {
+        fallback.decoder = null;
+        throw error;
+      });
+      return (await fallback.decoder).decodeVideoFrame(video);
+    },
+  };
 }

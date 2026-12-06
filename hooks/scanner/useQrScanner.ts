@@ -169,11 +169,16 @@ export function useQrScanner({ onCodeDetected, paused = false }: UseQrScannerOpt
           emitCodeIfNotDebounced(detected);
         }
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        if (scanSessionRef.current === sessionId) {
+          stopScanning();
+          setCameraError(error instanceof Error ? `QR scanner error: ${error.message}` : "QR scanner error. Please restart the camera.");
+        }
+      })
       .finally(() => {
         decodingRef.current = false;
       });
-  }, [emitCodeIfNotDebounced]);
+  }, [emitCodeIfNotDebounced, stopScanning]);
 
   const startScanning = useCallback(
     async (cameraIdOverride?: string) => {
