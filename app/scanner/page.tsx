@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import PrinterStatusBar from "@/components/scanner/PrinterStatusBar";
 import QrScanner from "@/components/scanner/QrScanner";
 import TicketResultCard from "@/components/scanner/TicketResultCard";
-import { useTsplPrinter } from "@/hooks/scanner/useTsplPrinter";
+import { useBadgeOutput, type BadgeAction } from "@/hooks/scanner/useBadgeOutput";
 import { useQrScanner } from "@/hooks/scanner/useQrScanner";
 import { createCheckInApiClient } from "@/lib/scanner/api-client";
 import { SCANNER_UNLOCK_STORAGE_KEY } from "@/lib/scanner/auth";
@@ -32,31 +32,28 @@ function buildFallbackBadge(activeScan: ActiveScanState): BadgeContent {
 export default function ScannerWorkspacePage() {
   const router = useRouter();
   const apiClient = useMemo(() => createCheckInApiClient(), []);
-  const { status: printerStatus, printBadge } = useTsplPrinter();
+  const { outputBadge, printerConnected } = useBadgeOutput();
 
   const [autoPrint, setAutoPrint] = useState<boolean>(true);
   const [busy, setBusy] = useState<boolean>(false);
+  const [printingBadge, setPrintingBadge] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeScan, setActiveScan] = useState<ActiveScanState | null>(null);
 
   const busyRef = useRef<boolean>(false);
-  const printerConnected = printerStatus === "connected" || printerStatus === "printing";
 
-  const printTicketBadge = useCallback(
-    async (scanState: ActiveScanState) => {
-      if (!printerConnected) {
-        return;
-      }
+  const outputTicketBadge = useCallback(
+    async (scanState: ActiveScanState, action: BadgeAction) => {
       const badgeFromApi = await apiClient.getBadgeContent(scanState.ticketIdentifier).catch(() => null);
-      await printBadge(badgeFromApi ?? buildFallbackBadge(scanState));
+      await outputBadge(badgeFromApi ?? buildFallbackBadge(scanState), action);
     },
-    [apiClient, printBadge, printerConnected]
+    [apiClient, outputBadge]
   );
 
   const handleCodeDetected = useCallback(
-    async (rawCode: string): Promise<boolean> => {
+    async (rawCode: string): Promise<void> => {
       if (busyRef.current) {
-        return false;
+        return;
       }
       const parsed = parseQrPayload(rawCode);
       if (!parsed) {
@@ -68,7 +65,7 @@ export default function ScannerWorkspacePage() {
             result: { status: "EMPTY_TICKET_CODE", message: "QR code is empty" },
           },
         });
-        return true;
+        return;
       }
 
       busyRef.current = true;
@@ -81,10 +78,8 @@ export default function ScannerWorkspacePage() {
           rawCode: parsed.rawCode,
           evaluation,
         });
-        return true;
       } catch (error) {
         setActionError(error instanceof Error ? error.message : "Failed to evaluate ticket");
-        return false;
       } finally {
         busyRef.current = false;
         setBusy(false);
@@ -115,7 +110,7 @@ export default function ScannerWorkspacePage() {
       const isSuccess = updatedEvaluation.result.status === "SUCCESS";
       scanner.playFeedbackTone(isSuccess ? "success" : "error");
       if (isSuccess && autoPrint && printerConnected) {
-        await printTicketBadge(nextScan);
+        await outputTicketBadge(nextScan, "print");
       }
     } catch (error) {
       scanner.playFeedbackTone("error");
@@ -124,7 +119,7 @@ export default function ScannerWorkspacePage() {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [activeScan, apiClient, autoPrint, printTicketBadge, printerConnected, scanner]);
+  }, [activeScan, apiClient, autoPrint, outputTicketBadge, printerConnected, scanner]);
 
   const handleConfirmPayment = useCallback(async () => {
     if (!activeScan || busyRef.current) {
@@ -165,22 +160,27 @@ export default function ScannerWorkspacePage() {
     }
   }, [activeScan, apiClient]);
 
-  const handlePrintBadge = useCallback(async () => {
-    if (!activeScan || busyRef.current) {
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
-    setActionError(null);
-    try {
-      await printTicketBadge(activeScan);
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Failed to print badge");
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }, [activeScan, printTicketBadge]);
+  const handleBadge = useCallback(
+    async (action: BadgeAction) => {
+      if (!activeScan || busyRef.current) {
+        return;
+      }
+      busyRef.current = true;
+      setBusy(true);
+      setPrintingBadge(action === "print");
+      setActionError(null);
+      try {
+        await outputTicketBadge(activeScan, action);
+      } catch (error) {
+        setActionError(error instanceof Error ? error.message : "Failed to prepare badge");
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+        setPrintingBadge(false);
+      }
+    },
+    [activeScan, outputTicketBadge]
+  );
 
   const handleLogout = useCallback(async () => {
     scanner.stopScanning();
@@ -221,7 +221,6 @@ export default function ScannerWorkspacePage() {
       <QrScanner
         videoRef={scanner.videoRef}
         scanning={scanner.scanning}
-        busy={busy}
         cameras={scanner.cameras}
         selectedCameraId={scanner.selectedCameraId}
         torchSupported={scanner.torchSupported}
@@ -231,13 +230,6 @@ export default function ScannerWorkspacePage() {
         onStop={scanner.stopScanning}
         onSelectCamera={(id) => void scanner.selectCamera(id)}
         onToggleTorch={() => void scanner.toggleTorch()}
-        onManualCodeSubmit={(code) => {
-          if (busyRef.current) {
-            return false;
-          }
-          void handleCodeDetected(code);
-          return true;
-        }}
       />
 
       {activeScan ? (
@@ -245,10 +237,11 @@ export default function ScannerWorkspacePage() {
           evaluation={activeScan.evaluation}
           ticketIdentifier={activeScan.ticketIdentifier}
           busy={busy}
-          printerConnected={printerConnected}
+          printingBadge={printingBadge}
           onConfirmCheckIn={() => void handleConfirmCheckIn()}
           onConfirmPayment={() => void handleConfirmPayment()}
-          onPrintBadge={() => void handlePrintBadge()}
+          onPrintBadge={() => void handleBadge("print")}
+          onDownloadBadge={() => void handleBadge("download")}
           onRevertCheckIn={() => void handleRevertCheckIn()}
           onDismiss={() => setActiveScan(null)}
         />

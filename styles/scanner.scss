@@ -276,3 +276,44 @@
   color: #94a3b8;
   font-size: 0.875rem;
 }
+
+.scanner-badge-print-sheet {
+  display: none;
+}
+
+@page scanner-badge-4x6 {
+  size: 4in 6in;
+  margin: 0;
+}
+
+@page scanner-badge-100x50 {
+  size: 100mm 50mm;
+  margin: 0;
+}
+
+@media print {
+  .scanner-badge-printing {
+    margin: 0;
+    background: #fff;
+  }
+
+  .scanner-badge-printing > :not(.scanner-badge-print-sheet) {
+    display: none;
+  }
+
+  .scanner-badge-printing > .scanner-badge-print-sheet {
+    display: block;
+  }
+
+  .scanner-badge-print-sheet--4x6 {
+    page: scanner-badge-4x6;
+    width: 4in;
+    height: 6in;
+  }
+
+  .scanner-badge-print-sheet--100x50 {
+    page: scanner-badge-100x50;
+    width: 100mm;
+    height: 50mm;
+  }
+}

@@ -74,7 +74,11 @@ describe("label-renderer", () => {
 
     const drawnTexts = context.fillText.mock.calls.map((call) => call.at(0));
     expect(drawnTexts).toEqual(["Anyul Rivas", "Architect", "Ingram Micro", "STAFF", "X-LARGE"]);
-    expect(toCanvasMock).toHaveBeenCalledTimes(1);
+    expect(toCanvasMock).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      "devbcn-101-ready/valid-hmac-101",
+      expect.objectContaining({ margin: 4, errorCorrectionLevel: "Q" })
+    );
     expect(context.drawImage).toHaveBeenCalledTimes(1);
   });
 

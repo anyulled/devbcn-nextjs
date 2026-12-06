@@ -1,6 +1,6 @@
 "use client";
 
-import { Bluetooth, Cable, LogOut, Printer, Usb } from "lucide-react";
+import { Bluetooth, LogOut, Printer, Usb } from "lucide-react";
 import { useTsplPrinter } from "@/hooks/scanner/useTsplPrinter";
 import { LABEL_PRESET_LIST, isLabelPresetId } from "@/lib/scanner/label-renderer";
 import { isPrinterTransportType, type AvailablePrinterTransports } from "@/lib/scanner/tspl-printer";
@@ -21,35 +21,21 @@ const STATUS_LABEL_MAP = new Map<string, string>([
 const TRANSPORT_LABEL_MAP = new Map<PrinterTransportType, string>([
   ["bluetooth", "Bluetooth (BLE)"],
   ["usb", "USB (WebUSB)"],
-  ["serial", "Serial (COM / SPP)"],
 ]);
 
 const TRANSPORT_SHORT_LABEL_MAP = new Map<PrinterTransportType, string>([
   ["bluetooth", "Bluetooth"],
   ["usb", "USB"],
-  ["serial", "Serial"],
 ]);
 
-const TRANSPORT_OPTIONS: readonly PrinterTransportType[] = ["bluetooth", "usb", "serial"];
+const TRANSPORT_OPTIONS: readonly PrinterTransportType[] = ["bluetooth", "usb"];
 
 function isTransportAvailable(available: AvailablePrinterTransports, transport: PrinterTransportType): boolean {
-  if (transport === "bluetooth") {
-    return available.bluetooth;
-  }
-  if (transport === "usb") {
-    return available.usb;
-  }
-  return available.serial;
+  return transport === "bluetooth" ? available.bluetooth : available.usb;
 }
 
 function renderTransportIcon(transport: PrinterTransportType) {
-  if (transport === "usb") {
-    return <Usb size={16} aria-hidden="true" />;
-  }
-  if (transport === "serial") {
-    return <Cable size={16} aria-hidden="true" />;
-  }
-  return <Bluetooth size={16} aria-hidden="true" />;
+  return transport === "usb" ? <Usb size={16} aria-hidden="true" /> : <Bluetooth size={16} aria-hidden="true" />;
 }
 
 interface PrinterActionControlsProps {
@@ -125,50 +111,60 @@ function PrinterSelectorsRow({
   onLabelPresetChange,
   onTransportChange,
 }: PrinterSelectorsRowProps) {
-  return (
-    <div className="scanner-controls-row">
-      <select
-        className="scanner-input scanner-select-inline"
-        aria-label="Label size"
-        data-testid="label-preset-select"
-        value={labelPresetId}
-        disabled={printing}
-        onChange={(event) => {
-          if (isLabelPresetId(event.target.value)) {
-            onLabelPresetChange(event.target.value);
-          }
-        }}
-      >
-        {LABEL_PRESET_LIST.map((preset) => (
-          <option key={preset.id} value={preset.id}>
-            {preset.label}
-          </option>
-        ))}
-      </select>
+  const showBluetoothHint = !transportLocked && selectedTransport === "bluetooth" && availableTransports.bluetooth;
 
-      <select
-        className="scanner-input scanner-select-inline"
-        aria-label="Printer transport"
-        data-testid="printer-transport-select"
-        value={selectedTransport}
-        disabled={transportLocked}
-        onChange={(event) => {
-          if (isPrinterTransportType(event.target.value)) {
-            onTransportChange(event.target.value);
-          }
-        }}
-      >
-        {TRANSPORT_OPTIONS.map((option) => {
-          const available = isTransportAvailable(availableTransports, option);
-          const label = TRANSPORT_LABEL_MAP.get(option) ?? option;
-          return (
-            <option key={option} value={option} disabled={!available}>
-              {available ? label : `${label} (Unavailable)`}
+  return (
+    <>
+      <div className="scanner-controls-row">
+        <select
+          className="scanner-input scanner-select-inline"
+          aria-label="Label size"
+          data-testid="label-preset-select"
+          value={labelPresetId}
+          disabled={printing}
+          onChange={(event) => {
+            if (isLabelPresetId(event.target.value)) {
+              onLabelPresetChange(event.target.value);
+            }
+          }}
+        >
+          {LABEL_PRESET_LIST.map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.label}
             </option>
-          );
-        })}
-      </select>
-    </div>
+          ))}
+        </select>
+
+        <select
+          className="scanner-input scanner-select-inline"
+          aria-label="Printer transport"
+          aria-describedby={showBluetoothHint ? "scanner-bluetooth-hint" : undefined}
+          data-testid="printer-transport-select"
+          value={selectedTransport}
+          disabled={transportLocked}
+          onChange={(event) => {
+            if (isPrinterTransportType(event.target.value)) {
+              onTransportChange(event.target.value);
+            }
+          }}
+        >
+          {TRANSPORT_OPTIONS.map((option) => {
+            const available = isTransportAvailable(availableTransports, option);
+            const label = TRANSPORT_LABEL_MAP.get(option) ?? option;
+            return (
+              <option key={option} value={option} disabled={!available}>
+                {available ? label : `${label} (Unavailable)`}
+              </option>
+            );
+          })}
+        </select>
+      </div>
+      {showBluetoothHint ? (
+        <div id="scanner-bluetooth-hint" className="scanner-muted">
+          On a Mac, choose the printer entry ending in -LE.
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -206,6 +202,7 @@ export default function PrinterStatusBar({ onLogout }: PrinterStatusBarProps) {
             <span
               className={`scanner-status-pill ${isConnected ? "scanner-status-pill--success" : "scanner-status-pill--neutral"}`}
               data-testid="printer-status-pill"
+              aria-live="polite"
             >
               {statusLabel}
             </span>

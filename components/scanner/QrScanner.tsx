@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { Camera, CameraOff, Flashlight } from "lucide-react";
 
 export interface QrScannerProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   scanning: boolean;
-  busy?: boolean;
   cameras: readonly MediaDeviceInfo[];
   selectedCameraId: string;
   torchSupported: boolean;
@@ -16,13 +14,11 @@ export interface QrScannerProps {
   onStop: () => void;
   onSelectCamera: (cameraId: string) => void;
   onToggleTorch: () => void;
-  onManualCodeSubmit: (code: string) => boolean | void;
 }
 
 export default function QrScanner({
   videoRef,
   scanning,
-  busy = false,
   cameras,
   selectedCameraId,
   torchSupported,
@@ -32,21 +28,7 @@ export default function QrScanner({
   onStop,
   onSelectCamera,
   onToggleTorch,
-  onManualCodeSubmit,
 }: QrScannerProps) {
-  const [manualCode, setManualCode] = useState<string>("");
-
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = manualCode.trim();
-    if (trimmed.length === 0 || busy) {
-      return;
-    }
-    if (onManualCodeSubmit(trimmed) !== false) {
-      setManualCode("");
-    }
-  };
-
   return (
     <section className="scanner-card" aria-label="QR code scanner">
       <div className="scanner-video-frame">
@@ -96,20 +78,6 @@ export default function QrScanner({
           </select>
         ) : null}
       </div>
-
-      <form className="scanner-controls-row" onSubmit={handleSubmit}>
-        <input
-          type="text"
-          className="scanner-input"
-          placeholder="Paste or type QR payload (uuid/hmac)"
-          aria-label="Manual QR payload"
-          value={manualCode}
-          onChange={(event) => setManualCode(event.target.value)}
-        />
-        <button type="submit" className="scanner-btn scanner-btn--secondary" disabled={busy || manualCode.trim().length === 0}>
-          Lookup Code
-        </button>
-      </form>
     </section>
   );
 }

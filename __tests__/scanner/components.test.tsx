@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import type { TsplPrinterContextValue } from "@/hooks/scanner/useTsplPrinter";
 import { getLabelPreset } from "@/lib/scanner/label-renderer";
@@ -9,7 +9,7 @@ const mockPrinterContext: TsplPrinterContextValue = {
   deviceName: null,
   connectedTransport: null,
   selectedTransport: "bluetooth",
-  availableTransports: { bluetooth: true, usb: true, serial: true },
+  availableTransports: { bluetooth: true, usb: true },
   transportsDetected: true,
   labelPresetId: "4x6",
   labelDimensions: getLabelPreset("4x6"),
@@ -43,7 +43,7 @@ describe("Scanner UI components", () => {
     mockPrinterContext.deviceName = null;
     mockPrinterContext.connectedTransport = null;
     mockPrinterContext.selectedTransport = "bluetooth";
-    mockPrinterContext.availableTransports = { bluetooth: true, usb: true, serial: true };
+    mockPrinterContext.availableTransports = { bluetooth: true, usb: true };
     mockPrinterContext.transportsDetected = true;
     mockPrinterContext.labelPresetId = "4x6";
     mockPrinterContext.labelDimensions = getLabelPreset("4x6");
@@ -85,6 +85,7 @@ describe("Scanner UI components", () => {
       onConfirmCheckIn: jest.fn(),
       onConfirmPayment: jest.fn(),
       onPrintBadge: jest.fn(),
+      onDownloadBadge: jest.fn(),
       onRevertCheckIn: jest.fn(),
       onDismiss: jest.fn(),
     };
@@ -96,7 +97,6 @@ describe("Scanner UI components", () => {
           result: { status: "OK_READY_TO_BE_CHECKED_IN", message: "Ready" },
         }}
         ticketIdentifier="devbcn-101"
-        printerConnected={true}
         {...callbacks}
       />
     );
@@ -112,7 +112,6 @@ describe("Scanner UI components", () => {
           result: { status: "MUST_PAY", dueAmount: 199, currency: "EUR" },
         }}
         ticketIdentifier="devbcn-102"
-        printerConnected={true}
         {...callbacks}
       />
     );
@@ -127,11 +126,14 @@ describe("Scanner UI components", () => {
           result: { status: "ALREADY_CHECK_IN" },
         }}
         ticketIdentifier="devbcn-103"
-        printerConnected={true}
         {...callbacks}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: /Reprint Badge/i }));
+    expect(screen.getByRole("button", { name: "Reprint Badge" })).toHaveClass("scanner-btn--primary");
+    expect(screen.getByRole("button", { name: "Download Badge" })).toHaveClass("scanner-btn--secondary");
+    fireEvent.click(screen.getByRole("button", { name: "Reprint Badge" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download Badge" }));
+    expect(callbacks.onDownloadBadge).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: /Revert Check-In/i }));
     expect(callbacks.onPrintBadge).toHaveBeenCalledTimes(1);
     expect(callbacks.onRevertCheckIn).toHaveBeenCalledTimes(1);
@@ -153,6 +155,13 @@ describe("Scanner UI components", () => {
     const PrinterStatusBar = (await import("@/components/scanner/PrinterStatusBar")).default;
     const onLogout = jest.fn();
     const { rerender } = render(<PrinterStatusBar onLogout={onLogout} />);
+
+    const transportSelector = screen.getByRole("combobox", { name: "Printer transport" });
+    expect(
+      within(transportSelector)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual(["Bluetooth (BLE)", "USB (WebUSB)"]);
 
     fireEvent.change(screen.getByTestId("label-preset-select"), { target: { value: "100x50" } });
     expect(mockPrinterContext.setLabelPresetId).toHaveBeenCalledWith("100x50");
@@ -195,18 +204,18 @@ describe("Scanner UI components", () => {
     const { container, rerender } = render(<IosUnsupportedBanner />);
     expect(container.firstChild).toBeNull();
 
-    mockPrinterContext.availableTransports = { bluetooth: false, usb: true, serial: false };
+    mockPrinterContext.availableTransports = { bluetooth: false, usb: true };
     rerender(<IosUnsupportedBanner />);
     expect(container.firstChild).toBeNull();
 
     mockPrinterContext.iosDevice = true;
-    mockPrinterContext.availableTransports = { bluetooth: false, usb: false, serial: false };
+    mockPrinterContext.availableTransports = { bluetooth: false, usb: false };
     rerender(<IosUnsupportedBanner />);
     expect(screen.getByTestId("ios-unsupported-banner")).toBeInTheDocument();
 
     mockPrinterContext.iosDevice = false;
     mockPrinterContext.transportsDetected = false;
-    mockPrinterContext.availableTransports = { bluetooth: false, usb: false, serial: false };
+    mockPrinterContext.availableTransports = { bluetooth: false, usb: false };
     rerender(<IosUnsupportedBanner />);
     expect(container.firstChild).toBeNull();
 
@@ -215,13 +224,12 @@ describe("Scanner UI components", () => {
     expect(screen.getByTestId("printer-transport-unsupported-banner")).toBeInTheDocument();
   });
 
-  it("QrScanner handles camera controls, torch toggle, and manual lookup submission", async () => {
+  it("QrScanner handles camera and torch controls without a manual lookup", async () => {
     const QrScanner = (await import("@/components/scanner/QrScanner")).default;
     const onStart = jest.fn();
     const onStop = jest.fn();
     const onSelectCamera = jest.fn();
     const onToggleTorch = jest.fn();
-    const onManualCodeSubmit = jest.fn<(code: string) => boolean | void>();
     const videoRef = createRef<HTMLVideoElement>();
 
     const cameras = [
@@ -242,7 +250,6 @@ describe("Scanner UI components", () => {
         onStop={onStop}
         onSelectCamera={onSelectCamera}
         onToggleTorch={onToggleTorch}
-        onManualCodeSubmit={onManualCodeSubmit}
       />
     );
 
@@ -255,15 +262,8 @@ describe("Scanner UI components", () => {
     fireEvent.change(screen.getByLabelText("Select camera"), { target: { value: "cam-2" } });
     expect(onSelectCamera).toHaveBeenCalledWith("cam-2");
 
-    fireEvent.change(screen.getByLabelText("Manual QR payload"), { target: { value: "  devbcn-101/sig  " } });
-    fireEvent.click(screen.getByRole("button", { name: /Lookup Code/i }));
-    expect(onManualCodeSubmit).toHaveBeenCalledWith("devbcn-101/sig");
-
-    onManualCodeSubmit.mockReturnValueOnce(false);
-    const manualInput = screen.getByLabelText("Manual QR payload") as HTMLInputElement;
-    fireEvent.change(manualInput, { target: { value: "keep-me/sig" } });
-    fireEvent.click(screen.getByRole("button", { name: /Lookup Code/i }));
-    expect(manualInput.value).toBe("keep-me/sig");
+    expect(screen.queryByLabelText("Manual QR payload")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Lookup Code/i })).not.toBeInTheDocument();
 
     rerender(
       <QrScanner
@@ -278,7 +278,6 @@ describe("Scanner UI components", () => {
         onStop={onStop}
         onSelectCamera={onSelectCamera}
         onToggleTorch={onToggleTorch}
-        onManualCodeSubmit={onManualCodeSubmit}
       />
     );
     expect(screen.getByText("Permission denied")).toBeInTheDocument();

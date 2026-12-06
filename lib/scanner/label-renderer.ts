@@ -166,7 +166,8 @@ export async function renderDevBcnBadgeToCanvas(badge: BadgeContent, dimensions:
   const qrCanvas = document.createElement("canvas");
   await qrcodeModule.toCanvas(qrCanvas, badge.qrPayload || badge.fullName || "DEVBCN", {
     width: qrSize,
-    margin: 1,
+    margin: 4,
+    errorCorrectionLevel: "Q",
     color: {
       dark: "#000000",
       light: "#ffffff",
@@ -175,4 +176,53 @@ export async function renderDevBcnBadgeToCanvas(badge: BadgeContent, dimensions:
   context.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
 
   return canvas;
+}
+
+export async function printDevBcnBadge(badge: BadgeContent, preset: LabelPreset): Promise<void> {
+  const canvas = await renderDevBcnBadgeToCanvas(badge, preset);
+  if (document.body.classList.contains("scanner-badge-printing")) {
+    throw new Error("Close the current print dialog before printing another badge");
+  }
+
+  canvas.classList.add("scanner-badge-print-sheet", `scanner-badge-print-sheet--${preset.id}`);
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.append(canvas);
+  document.body.classList.add("scanner-badge-printing");
+
+  const cleanup = () => {
+    window.removeEventListener("afterprint", cleanup);
+    window.clearTimeout(cleanupTimer);
+    canvas.remove();
+    document.body.classList.remove("scanner-badge-printing");
+  };
+  // Embedded browsers can suppress printing without dispatching afterprint.
+  const cleanupTimer = window.setTimeout(cleanup, 60_000);
+  window.addEventListener("afterprint", cleanup, { once: true });
+  try {
+    window.print();
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+}
+
+export async function downloadDevBcnBadge(badge: BadgeContent, dimensions: LabelDimensions): Promise<void> {
+  const canvas = await renderDevBcnBadgeToCanvas(badge, dimensions);
+  const image = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!image) {
+    throw new Error("Could not export the badge image");
+  }
+
+  const url = URL.createObjectURL(image);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "devbcn-badge.png";
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    // Give the browser time to start reading the download before releasing the blob.
+    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
 }

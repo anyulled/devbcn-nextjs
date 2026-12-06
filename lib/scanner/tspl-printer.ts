@@ -1,7 +1,7 @@
 import { DEFAULT_LABEL_PRESET_ID, isLabelPresetId } from "@/lib/scanner/label-renderer";
+import { getNavigatorPrinterApis } from "@/lib/scanner/tspl-browser-apis";
 import {
   createBluetoothTsplPrinterAdapter,
-  createSerialTsplPrinterAdapter,
   createUsbTsplPrinterAdapter,
   type PrinterSessionDetails,
   type TsplPrinterAdapter,
@@ -18,65 +18,38 @@ export interface SerializedPrintQueue {
 export interface AvailablePrinterTransports {
   bluetooth: boolean;
   usb: boolean;
-  serial: boolean;
 }
 
 export const SCANNER_LABEL_PRESET_STORAGE_KEY = "devbcn_scanner_label_preset";
 export const SCANNER_PRINTER_TRANSPORT_STORAGE_KEY = "devbcn_scanner_printer_transport";
 
-interface NavigatorTransportChecks {
-  bluetooth?: unknown;
-  usb?: unknown;
-  serial?: unknown;
-}
-
 export function isWebBluetoothSupported(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return false;
   }
-  const apis = navigator as unknown as NavigatorTransportChecks;
-  return Boolean(apis.bluetooth) && window.isSecureContext;
+  return window.isSecureContext === true && typeof getNavigatorPrinterApis().bluetooth?.requestDevice === "function";
 }
 
 export function isWebUsbSupported(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return false;
   }
-  const apis = navigator as unknown as NavigatorTransportChecks;
-  return Boolean(apis.usb) && window.isSecureContext;
-}
-
-export function isWebSerialSupported(): boolean {
-  if (typeof window === "undefined" || typeof navigator === "undefined") {
-    return false;
-  }
-  const apis = navigator as unknown as NavigatorTransportChecks;
-  return Boolean(apis.serial) && window.isSecureContext;
+  return window.isSecureContext === true && Boolean(getNavigatorPrinterApis().usb);
 }
 
 export function getAvailablePrinterTransports(): AvailablePrinterTransports {
   return {
     bluetooth: isWebBluetoothSupported(),
     usb: isWebUsbSupported(),
-    serial: isWebSerialSupported(),
   };
 }
 
 export function hasAnySupportedTransport(available: AvailablePrinterTransports): boolean {
-  return available.bluetooth || available.usb || available.serial;
+  return available.bluetooth || available.usb;
 }
 
 export function getDefaultAvailableTransport(available: AvailablePrinterTransports): PrinterTransportType {
-  if (available.bluetooth) {
-    return "bluetooth";
-  }
-  if (available.usb) {
-    return "usb";
-  }
-  if (available.serial) {
-    return "serial";
-  }
-  return "bluetooth";
+  return !available.bluetooth && available.usb ? "usb" : "bluetooth";
 }
 
 export function isIosDevice(userAgent?: string, maxTouchPoints?: number): boolean {
@@ -89,7 +62,7 @@ export function isIosDevice(userAgent?: string, maxTouchPoints?: number): boolea
 }
 
 export function isPrinterTransportType(value: unknown): value is PrinterTransportType {
-  return value === "bluetooth" || value === "usb" || value === "serial";
+  return value === "bluetooth" || value === "usb";
 }
 
 export function readStoredLabelPreset(): LabelPresetId {
@@ -174,15 +147,8 @@ export function createTsplPrinterAdapter(transport: PrinterTransportType): TsplP
     return createBluetoothTsplPrinterAdapter();
   }
 
-  if (transport === "usb") {
-    if (!isWebUsbSupported()) {
-      throw new Error("WebUSB is unavailable in this browser or context");
-    }
-    return createUsbTsplPrinterAdapter();
+  if (!isWebUsbSupported()) {
+    throw new Error("WebUSB is unavailable in this browser or context");
   }
-
-  if (!isWebSerialSupported()) {
-    throw new Error("Web Serial is unavailable in this browser or context");
-  }
-  return createSerialTsplPrinterAdapter();
+  return createUsbTsplPrinterAdapter();
 }

@@ -1,16 +1,18 @@
 "use client";
 
-import { CheckCircle2, CreditCard, Printer, RotateCcw, XCircle } from "lucide-react";
+import { CheckCircle2, CreditCard, RotateCcw, XCircle } from "lucide-react";
+import BadgeActionButtons from "@/components/scanner/BadgeActionButtons";
 import type { CheckInStatus, TicketAndCheckInResult } from "@/types/scanner";
 
 export interface TicketResultCardProps {
   evaluation: TicketAndCheckInResult;
   ticketIdentifier: string;
   busy?: boolean;
-  printerConnected?: boolean;
+  printingBadge?: boolean;
   onConfirmCheckIn: () => void;
   onConfirmPayment: () => void;
   onPrintBadge: () => void;
+  onDownloadBadge: () => void;
   onRevertCheckIn: () => void;
   onDismiss: () => void;
 }
@@ -68,21 +70,24 @@ function TicketAttendeeDetails({
 function TicketActionButtons({
   status,
   busy,
-  printerConnected,
+  printingBadge,
   onConfirmCheckIn,
   onConfirmPayment,
   onPrintBadge,
+  onDownloadBadge,
   onRevertCheckIn,
 }: {
   status: CheckInStatus;
   busy: boolean;
-  printerConnected: boolean;
+  printingBadge: boolean;
   onConfirmCheckIn: () => void;
   onConfirmPayment: () => void;
   onPrintBadge: () => void;
+  onDownloadBadge: () => void;
   onRevertCheckIn: () => void;
 }) {
-  const canPrint = status === "SUCCESS" || status === "ALREADY_CHECK_IN" || status === "BADGE_SCAN_SUCCESS";
+  const hasBadge = status === "SUCCESS" || status === "ALREADY_CHECK_IN" || status === "BADGE_SCAN_SUCCESS";
+  const printLabel = status === "ALREADY_CHECK_IN" ? "Reprint Badge" : "Print Badge";
   const canRevert = status === "SUCCESS" || status === "ALREADY_CHECK_IN";
 
   return (
@@ -101,11 +106,8 @@ function TicketActionButtons({
         </button>
       ) : null}
 
-      {canPrint ? (
-        <button type="button" className="scanner-btn scanner-btn--primary" onClick={onPrintBadge} disabled={busy || !printerConnected}>
-          <Printer size={18} aria-hidden="true" />
-          {status === "ALREADY_CHECK_IN" ? "Reprint Badge" : "Print Badge"}
-        </button>
+      {hasBadge ? (
+        <BadgeActionButtons disabled={busy} printLabel={printLabel} printing={printingBadge} onPrint={onPrintBadge} onDownload={onDownloadBadge} />
       ) : null}
 
       {canRevert ? (
@@ -122,10 +124,11 @@ export default function TicketResultCard({
   evaluation,
   ticketIdentifier,
   busy = false,
-  printerConnected = false,
+  printingBadge = false,
   onConfirmCheckIn,
   onConfirmPayment,
   onPrintBadge,
+  onDownloadBadge,
   onRevertCheckIn,
   onDismiss,
 }: TicketResultCardProps) {
@@ -163,10 +166,11 @@ export default function TicketResultCard({
       <TicketActionButtons
         status={status}
         busy={busy}
-        printerConnected={printerConnected}
+        printingBadge={printingBadge}
         onConfirmCheckIn={onConfirmCheckIn}
         onConfirmPayment={onConfirmPayment}
         onPrintBadge={onPrintBadge}
+        onDownloadBadge={onDownloadBadge}
         onRevertCheckIn={onRevertCheckIn}
       />
     </section>
