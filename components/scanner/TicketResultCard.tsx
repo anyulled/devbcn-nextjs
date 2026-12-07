@@ -7,6 +7,7 @@ import type { CheckInStatus, TicketAndCheckInResult } from "@/types/scanner";
 export interface TicketResultCardProps {
   evaluation: TicketAndCheckInResult;
   ticketIdentifier: string;
+  badgeLookup?: boolean;
   busy?: boolean;
   printingBadge?: boolean;
   onConfirmCheckIn: () => void;
@@ -69,6 +70,7 @@ function TicketAttendeeDetails({
 
 function TicketActionButtons({
   status,
+  badgeLookup,
   busy,
   printingBadge,
   onConfirmCheckIn,
@@ -78,6 +80,7 @@ function TicketActionButtons({
   onRevertCheckIn,
 }: {
   status: CheckInStatus;
+  badgeLookup: boolean;
   busy: boolean;
   printingBadge: boolean;
   onConfirmCheckIn: () => void;
@@ -92,14 +95,14 @@ function TicketActionButtons({
 
   return (
     <div className="scanner-controls-row">
-      {status === "OK_READY_TO_BE_CHECKED_IN" ? (
+      {!badgeLookup && status === "OK_READY_TO_BE_CHECKED_IN" ? (
         <button type="button" className="scanner-btn scanner-btn--success" onClick={onConfirmCheckIn} disabled={busy}>
           <CheckCircle2 size={18} aria-hidden="true" />
           Confirm Check-In
         </button>
       ) : null}
 
-      {status === "MUST_PAY" ? (
+      {!badgeLookup && status === "MUST_PAY" ? (
         <button type="button" className="scanner-btn scanner-btn--warning" onClick={onConfirmPayment} disabled={busy}>
           <CreditCard size={18} aria-hidden="true" />
           Confirm On-Site Payment
@@ -110,7 +113,7 @@ function TicketActionButtons({
         <BadgeActionButtons disabled={busy} printLabel={printLabel} printing={printingBadge} onPrint={onPrintBadge} onDownload={onDownloadBadge} />
       ) : null}
 
-      {canRevert ? (
+      {!badgeLookup && canRevert ? (
         <button type="button" className="scanner-btn scanner-btn--secondary" onClick={onRevertCheckIn} disabled={busy}>
           <RotateCcw size={18} aria-hidden="true" />
           Revert Check-In
@@ -123,6 +126,7 @@ function TicketActionButtons({
 export default function TicketResultCard({
   evaluation,
   ticketIdentifier,
+  badgeLookup = false,
   busy = false,
   printingBadge = false,
   onConfirmCheckIn,
@@ -165,6 +169,7 @@ export default function TicketResultCard({
 
       <TicketActionButtons
         status={status}
+        badgeLookup={badgeLookup}
         busy={busy}
         printingBadge={printingBadge}
         onConfirmCheckIn={onConfirmCheckIn}

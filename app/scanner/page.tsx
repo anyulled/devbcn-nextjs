@@ -7,14 +7,15 @@ import QrScanner from "@/components/scanner/QrScanner";
 import TicketResultCard from "@/components/scanner/TicketResultCard";
 import { useBadgeOutput, type BadgeAction } from "@/hooks/scanner/useBadgeOutput";
 import { useQrScanner } from "@/hooks/scanner/useQrScanner";
-import { createCheckInApiClient } from "@/lib/scanner/api-client";
+import { createCheckInApiClient, lookupBadgeTicket } from "@/lib/scanner/api-client";
 import { SCANNER_UNLOCK_STORAGE_KEY } from "@/lib/scanner/auth";
-import { parseQrPayload } from "@/lib/scanner/qr-payload";
+import { isBareBadgeUuid, parseQrPayload } from "@/lib/scanner/qr-payload";
 import type { BadgeContent, TicketAndCheckInResult } from "@/types/scanner";
 
 interface ActiveScanState {
   ticketIdentifier: string;
   rawCode: string;
+  badgeLookup: boolean;
   evaluation: TicketAndCheckInResult;
 }
 
@@ -60,6 +61,7 @@ export default function ScannerWorkspacePage() {
         setActiveScan({
           ticketIdentifier: "",
           rawCode,
+          badgeLookup: false,
           evaluation: {
             ticket: null,
             result: { status: "EMPTY_TICKET_CODE", message: "QR code is empty" },
@@ -72,10 +74,14 @@ export default function ScannerWorkspacePage() {
       setBusy(true);
       setActionError(null);
       try {
-        const evaluation = await apiClient.evaluateTicket(parsed.ticketIdentifier, parsed.rawCode);
+        const badgeLookup = !parsed.rawCode.includes("/") && isBareBadgeUuid(parsed.rawCode);
+        const evaluation = badgeLookup
+          ? await lookupBadgeTicket(apiClient, parsed.ticketIdentifier)
+          : await apiClient.evaluateTicket(parsed.ticketIdentifier, parsed.rawCode);
         setActiveScan({
           ticketIdentifier: parsed.ticketIdentifier,
           rawCode: parsed.rawCode,
+          badgeLookup,
           evaluation,
         });
       } catch (error) {
@@ -236,6 +242,7 @@ export default function ScannerWorkspacePage() {
         <TicketResultCard
           evaluation={activeScan.evaluation}
           ticketIdentifier={activeScan.ticketIdentifier}
+          badgeLookup={activeScan.badgeLookup}
           busy={busy}
           printingBadge={printingBadge}
           onConfirmCheckIn={() => void handleConfirmCheckIn()}

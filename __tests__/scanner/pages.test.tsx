@@ -6,6 +6,7 @@ const mockRouter = {
   replace: jest.fn(),
   refresh: jest.fn(),
 };
+const mockScanner = { onCodeDetected: null as ((code: string) => void) | null };
 
 const mockApiClient = {
   evaluateTicket: jest.fn(),
@@ -25,6 +26,7 @@ jest.mock("next/navigation", () => ({
 
 jest.mock("@/lib/scanner/api-client", () => ({
   __esModule: true,
+  ...jest.requireActual<typeof import("@/lib/scanner/api-client")>("@/lib/scanner/api-client"),
   createCheckInApiClient: () => mockApiClient,
 }));
 
@@ -54,20 +56,23 @@ jest.mock("@/hooks/scanner/useTsplPrinter", () => ({
 
 jest.mock("@/hooks/scanner/useQrScanner", () => ({
   __esModule: true,
-  useQrScanner: () => ({
-    videoRef: { current: null },
-    scanning: false,
-    cameras: [],
-    selectedCameraId: "",
-    torchSupported: false,
-    torchEnabled: false,
-    cameraError: null,
-    startScanning: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    stopScanning: jest.fn(),
-    selectCamera: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    toggleTorch: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-    playFeedbackTone: jest.fn(),
-  }),
+  useQrScanner: ({ onCodeDetected }: { onCodeDetected: (code: string) => void }) => {
+    mockScanner.onCodeDetected = onCodeDetected;
+    return {
+      videoRef: { current: null },
+      scanning: false,
+      cameras: [],
+      selectedCameraId: "",
+      torchSupported: false,
+      torchEnabled: false,
+      cameraError: null,
+      startScanning: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      stopScanning: jest.fn(),
+      selectCamera: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      toggleTorch: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      playFeedbackTone: jest.fn(),
+    };
+  },
 }));
 
 function buildTicket(uuid: string, fullName: string): CheckInTicket {
@@ -109,6 +114,28 @@ describe("Scanner workspace and attendees pages", () => {
     });
     expect(window.localStorage.getItem("devbcn_scanner_unlocked")).toBe("true");
     expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it("looks up a bare badge UUID without evaluating or checking in the ticket", async () => {
+    mockApiClient.searchAttendees.mockResolvedValueOnce([{ ...buildTicket("00000000-0000-4000-8000-000000000001", "Ada Lovelace"), status: "CHECKED_IN" }]);
+
+    const ScannerWorkspacePage = (await import("@/app/scanner/page")).default;
+    render(<ScannerWorkspacePage />);
+
+    await act(async () => {
+      mockScanner.onCodeDetected?.("00000000-0000-4000-8000-000000000001");
+      await Promise.resolve();
+    });
+
+    expect(mockApiClient.searchAttendees).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000001");
+    expect(mockApiClient.evaluateTicket).not.toHaveBeenCalled();
+    expect(mockApiClient.checkIn).not.toHaveBeenCalled();
+    expect(screen.getByTestId("ticket-status-badge")).toHaveTextContent("Already checked in");
+    expect(screen.getByText("Badge QR identified. This lookup does not check in the ticket.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Confirm Check-In/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Revert Check-In/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reprint Badge" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download Badge" })).toBeInTheDocument();
   });
 
   it("ignores stale attendee search responses that resolve out of order and surfaces failed manual check-in", async () => {
