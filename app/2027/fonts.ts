@@ -5,6 +5,7 @@ export const display2027 = Bricolage_Grotesque({
   axes: ["wdth", "opsz"],
   variable: "--display-2027",
   display: "swap",
+  preload: false,
 });
 
 export const mono2027 = JetBrains_Mono({

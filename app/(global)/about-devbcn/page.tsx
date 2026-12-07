@@ -1,3 +1,4 @@
+import "@/styles/components/_about-2027.scss";
 import AboutDevbcn2027 from "@/components/sections/about2027/AboutDevbcn2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";

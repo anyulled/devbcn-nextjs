@@ -1,3 +1,4 @@
+import "@/styles/components/_cfp-2027.scss";
 import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
 import { getArchivedEditions, getEditionConfig } from "@/config/editions";

@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "predev": "npm run depth-maps",
+    "predev": "npm run depth-maps && npm run css:2027",
     "dev": "portless run next dev",
-    "prebuild": "npm run depth-maps",
+    "prebuild": "npm run depth-maps && npm run css:2027",
     "build": "next build",
+    "css:2027": "sass styles/home-2027-deferred.scss public/assets/css/home-2027-deferred.css --style=compressed --no-source-map",
     "depth-maps": "tsx scripts/generate-depth-maps.ts",
     "start": "next start",
     "lint": "eslint .",

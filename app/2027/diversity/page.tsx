@@ -1,3 +1,4 @@
+import "@/styles/components/_diversity-2027.scss";
 import Diversity2027 from "@/components/sections/diversity2027/Diversity2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";

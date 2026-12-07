@@ -8,6 +8,7 @@ import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { ArrowDownRight, ArrowRight, Handshake, Ticket } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { getStaticPastSponsors } from "@/lib/shared/past-sponsors";
 import ClosingBand2027 from "./ClosingBand2027";
 import Eyebrow2027 from "./Eyebrow2027";
 import PastEditionFigures2027 from "./PastEditionFigures2027";
@@ -175,7 +176,7 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
           ) : (
             <div className="home-2027__past-sponsors">
               <h3>Past sponsors</h3>
-              <PastSponsors2027 sponsors={pastSponsors} />
+              <PastSponsors2027 sponsors={pastSponsors ?? getStaticPastSponsors()} />
             </div>
           )}
         </div>

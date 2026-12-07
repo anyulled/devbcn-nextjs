@@ -1,3 +1,5 @@
+import "@/styles/vendor/bootstrap.min.css";
+import "@/styles/main.scss";
 import ConvinceYourBossForm from "@/components/sections/convince-your-boss/ConvinceYourBossForm";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";

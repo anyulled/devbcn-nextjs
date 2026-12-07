@@ -1,3 +1,4 @@
+import "@/styles/components/_pricing-plan-2027.scss";
 import PricingPlan2027 from "@/components/sections/pricingPlan2027/PricingPlan2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";

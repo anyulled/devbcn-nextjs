@@ -106,7 +106,7 @@ export default function Header8({ scroll, navigation }: Readonly<HeaderProps>) {
               <div className="header-elements">
                 <div className="site-logo">
                   <Link href="/">
-                    <Image src="/assets/img/logo/devBcn.webp" alt="devBcn" width={96} height={49} priority />
+                    <Image src="/assets/img/logo/devBcn.webp" alt="devBcn" width={96} height={49} />
                   </Link>
                 </div>
                 <nav ref={navRef} className="main-menu" aria-label="Primary">

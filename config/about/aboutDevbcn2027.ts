@@ -43,7 +43,7 @@ export const aboutPillars: readonly AboutPillar[] = [
   },
   {
     title: "Built for community",
-    description: "Run by volunteers and backed by a diversity sponsorship programme that supports underrepresented groups in tech.",
+    description: "Backed by a diversity sponsorship programme that supports underrepresented groups in tech and fosters an inclusive developer community.",
     href: "/2027/diversity",
     linkLabel: "Read about diversity",
   },

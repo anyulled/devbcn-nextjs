@@ -9,6 +9,8 @@ Location:
 ============================
 */
 
+@forward "utils/root";
+@forward "vendor/mobile.css";
 @forward "theme";
 @forward "components";
 @forward "layout";
@@ -19,11 +21,3 @@ Location:
 @forward "components/home-2027-blocks";
 @forward "components/chrome-2027";
 @forward "components/buttons-2027";
-@forward "components/sponsorship-2027";
-@forward "components/sponsorship-2027-blocks";
-@forward "components/pricing-plan-2027";
-@forward "components/travel-2027";
-@forward "components/cfp-2027";
-@forward "components/experience-2027";
-@forward "components/diversity-2027";
-@forward "components/about-2027";

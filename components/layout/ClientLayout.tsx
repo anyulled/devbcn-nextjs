@@ -6,6 +6,21 @@ import { usePathname } from "next/navigation";
 import AddClassBody from "../elements/AddClassBody";
 
 const FONTAWESOME_CSS_URL = "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.1.0/css/all.min.css";
+const DEFERRED_2027_CSS_URL = "/assets/css/home-2027-deferred.css";
+
+function injectDeferredStylesheet(href: string) {
+  if (document.querySelector(`link[href="${href}"]`)) {
+    return;
+  }
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.media = "print";
+  link.onload = () => {
+    link.media = "all";
+  };
+  document.head.appendChild(link);
+}
 
 function ClientChrome() {
   const pathname = usePathname();
@@ -81,19 +96,15 @@ function AosLoader() {
 
 export default function ClientLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   useEffect(() => {
+    if (document.querySelector(".edition-2027")) {
+      injectDeferredStylesheet(DEFERRED_2027_CSS_URL);
+    }
+  }, []);
+
+  useEffect(() => {
     // Load FontAwesome asynchronously after window load using media=print swap so it never blocks paint or shifts layout.
     const injectFontAwesome = () => {
-      if (document.querySelector(`link[href="${FONTAWESOME_CSS_URL}"]`)) {
-        return;
-      }
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = FONTAWESOME_CSS_URL;
-      link.media = "print";
-      link.onload = () => {
-        link.media = "all";
-      };
-      document.head.appendChild(link);
+      injectDeferredStylesheet(FONTAWESOME_CSS_URL);
     };
 
     if (document.readyState === "complete") {

@@ -59,6 +59,9 @@ const nextConfig = {
     ],
   },
   turbopack: {},
+  experimental: {
+    inlineCss: true,
+  },
   transpilePackages: ["swiper", "ssr-window", "dom7"],
 };
 

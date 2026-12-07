@@ -1,3 +1,5 @@
+import "@/styles/vendor/bootstrap.min.css";
+import "@/styles/main.scss";
 import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
 import { getEditionConfig } from "@/config/editions";

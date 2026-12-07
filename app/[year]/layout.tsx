@@ -1,3 +1,5 @@
+import "@/styles/vendor/bootstrap.min.css";
+import "@/styles/main.scss";
 import DynamicHeaderWrapper from "@/components/layout/DynamicHeaderWrapper";
 import { getEditionNavigation } from "@/lib/server/navigation";
 import { Suspense } from "react";

@@ -30,11 +30,11 @@ export interface HomeFaqItem {
 export const AGENTIC_THESIS = "AI across the entire software lifecycle";
 
 export const agenticConcepts: readonly AgenticConcept[] = [
-  { id: "coding-process", title: "Coding Process", detail: "Java · JavaScript · TypeScript · Python · …" },
-  { id: "harness", title: "Harness" },
-  { id: "cloud", title: "Cloud" },
-  { id: "product-building", title: "Product Building" },
-  { id: "leadership", title: "Leadership" },
+  { id: "coding-process", title: "Coding Process", detail: "Java · JavaScript · TypeScript · Python · Go · Rust · …" },
+  { id: "harness", title: "Harness", detail: "Workflows · Guardrails · Agentic Engineering · …" },
+  { id: "cloud", title: "Cloud", detail: "AWS · Azure · GCP · Kubernetes · DevOps · …" },
+  { id: "product-building", title: "Product Building", detail: "Cost Optimization · AI-Native Strategy · AI Discovery · AI UX/UI · …" },
+  { id: "leadership", title: "Leadership", detail: "AI Enablement · Governance · Talent & Skills · Diversity · …" },
 ];
 
 export const homeExperiences: readonly HomeExperience[] = [

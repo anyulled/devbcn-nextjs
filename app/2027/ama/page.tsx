@@ -1,3 +1,4 @@
+import "@/styles/components/_experience-2027.scss";
 import Experience2027 from "@/components/sections/amaMentoring2027/Experience2027";
 import { getAmaScheduleForYear } from "@/config/ama-mentoring";
 import { amaExperience2027 } from "@/config/ama-mentoring/experience2027";

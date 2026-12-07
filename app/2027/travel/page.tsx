@@ -1,3 +1,4 @@
+import "@/styles/components/_travel-2027.scss";
 import Travel2027 from "@/components/sections/travel2027/Travel2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";

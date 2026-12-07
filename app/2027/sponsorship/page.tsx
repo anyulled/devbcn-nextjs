@@ -1,3 +1,5 @@
+import "@/styles/components/_sponsorship-2027.scss";
+import "@/styles/components/_sponsorship-2027-blocks.scss";
 import Sponsorship2027 from "@/components/sections/sponsorship2027/Sponsorship2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";

@@ -1,3 +1,5 @@
+import "@/styles/vendor/bootstrap.min.css";
+import "@/styles/main.scss";
 import DynamicHeaderWrapper from "@/components/layout/DynamicHeaderWrapper";
 import { CURRENT_EDITION } from "@/config/editions";
 import { getStaticEditionNavigation } from "@/lib/server/navigation";

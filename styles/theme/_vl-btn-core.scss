@@ -1,0 +1,122 @@
+@use "../utils/" as *;
+
+.vl-btn1 {
+  color: var(--ztc-text-text-2);
+  font-family: var(--grotesk);
+  font-size: var(--ztc-font-size-font-s20);
+  font-style: normal;
+  font-weight: var(--ztc-weight-bold);
+  line-height: 20px;
+  text-transform: uppercase;
+  transition: all 0.4s;
+  position: relative;
+  z-index: 1;
+  background: var(--ztc-bg-bg-3);
+  padding: 16px 20px;
+  display: inline-block;
+  border-radius: 8px;
+
+  &:hover {
+    transition: all 0.4s;
+    color: var(--ztc-text-text-1);
+
+    &::before {
+      width: 100%;
+      transition: all 0.4s;
+      visibility: visible;
+      opacity: 1;
+      left: 0;
+      top: 0;
+    }
+
+    &::after {
+      background: var(--ztc-bg-bg-1);
+      opacity: 0.1;
+      transition: all 0.4s;
+    }
+  }
+
+  &::after {
+    position: absolute;
+    content: "";
+    height: 36px;
+    width: 36px;
+    transition: all 0.4s;
+    border-radius: 50%;
+    background: var(--ztc-bg-bg-2);
+    opacity: 0.1;
+    left: 8px;
+    top: 8px;
+  }
+
+  &::before {
+    position: absolute;
+    content: "";
+    height: 100%;
+    width: 1px;
+    transition: all 0.4s;
+    background: var(--ztc-bg-bg-2);
+    left: 50%;
+    top: 0;
+    border-radius: 7px;
+    visibility: hidden;
+    opacity: 0;
+    z-index: -1;
+  }
+}
+
+.vl-btn8 {
+  color: var(--ztc-text-text-1);
+  font-family: var(--grotesk);
+  font-size: var(--ztc-font-size-font-s20);
+  font-style: normal;
+  font-weight: var(--ztc-weight-bold);
+  line-height: 20px;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  border-radius: 8px;
+
+  span.demo {
+    display: inline-block;
+    background: linear-gradient(135deg, #ff2e63 0%, #f96 100%);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 70px;
+    padding: 20px 40px;
+    white-space: nowrap;
+    box-shadow: 0 4px 15px rgb(255 46 99 / 0.3);
+    border: 1px solid rgb(255 255 255 / 0.1);
+  }
+
+  span.arrow {
+    display: inline-block;
+    background: var(--ztc-bg-bg-12);
+    transition: all 0.4s;
+    height: 54px;
+    width: 54px;
+    border-radius: 50%;
+    text-align: center;
+    color: var(--ztc-text-text-1);
+    line-height: 54px;
+    font-size: var(--ztc-font-size-font-s20);
+    transform: rotate(-45deg);
+  }
+
+  &:hover {
+    transition: all 0.4s;
+    color: var(--ztc-text-text-1);
+    transform: translateY(-2px);
+
+    span.demo {
+      background: linear-gradient(135deg, #f96 0%, #ff2e63 100%);
+      box-shadow: 0 8px 25px rgb(255 46 99 / 0.5);
+    }
+
+    span.arrow {
+      margin-left: 6px;
+      transition: all 0.4s;
+      transform: rotate(0deg);
+    }
+  }
+}

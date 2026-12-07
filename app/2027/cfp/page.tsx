@@ -1,3 +1,4 @@
+import "@/styles/components/_cfp-2027.scss";
 import Cfp2027 from "@/components/sections/cfp2027/Cfp2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";

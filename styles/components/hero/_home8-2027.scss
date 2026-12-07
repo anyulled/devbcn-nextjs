@@ -27,11 +27,14 @@ $hero-2027-chamfer: 1.75rem;
 .edition-2027 .hero8-slider-area--2027 {
   background: var(--surface-deep);
   color: var(--edition-paper, #fff8ef);
+  display: flex;
+  flex-direction: column;
   isolation: isolate;
   justify-content: flex-end;
   min-height: max(100svh, 46rem);
   overflow: hidden;
   padding: 8.5rem 0 3rem;
+  position: relative;
 
   &::before {
     background: linear-gradient(115deg, rgb(0 36 84 / 0.96) 0 32%, rgb(0 36 84 / 0.55) 48%, transparent 66%);
