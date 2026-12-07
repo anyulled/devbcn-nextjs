@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { formatPartialTicketId, parseQrPayload } from "@/lib/scanner/qr-payload";
+import { formatPartialTicketId, isBareBadgeUuid, parseQrPayload } from "@/lib/scanner/qr-payload";
 
 describe("qr-payload", () => {
   it("parses ticketUuid/hmac QR strings", () => {
@@ -26,5 +26,11 @@ describe("qr-payload", () => {
     expect(formatPartialTicketId("devbcn-101-ready")).toBe("DEVBCN-1");
     expect(formatPartialTicketId("  abc  ")).toBe("ABC");
     expect(formatPartialTicketId("   ")).toBe("");
+  });
+
+  it("recognizes only bare UUID badge payloads", () => {
+    expect(isBareBadgeUuid("00000000-0000-4000-8000-000000000001")).toBe(true);
+    expect(isBareBadgeUuid("00000000-0000-4000-8000-000000000001/signature")).toBe(false);
+    expect(isBareBadgeUuid("not-a-uuid")).toBe(false);
   });
 });

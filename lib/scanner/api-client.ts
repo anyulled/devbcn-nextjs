@@ -10,6 +10,35 @@ export interface CheckInApiClient {
   getBadgeContent(ticketIdentifier: string): Promise<BadgeContent | null>;
 }
 
+export async function lookupBadgeTicket(client: Pick<CheckInApiClient, "searchAttendees">, ticketIdentifier: string): Promise<TicketAndCheckInResult> {
+  const normalizedTarget = ticketIdentifier.trim().toLowerCase();
+  const matched = (await client.searchAttendees(ticketIdentifier)).find(
+    (ticket) => ticket.uuid.toLowerCase() === normalizedTarget || ticket.publicUuid.toLowerCase() === normalizedTarget
+  );
+  if (!matched) {
+    return { ticket: null, result: { status: "TICKET_NOT_FOUND", message: "Ticket not found in DevBcn registry" } };
+  }
+  const status =
+    matched.status === "ACQUIRED"
+      ? "OK_READY_FOR_BADGE_SCAN"
+      : matched.status === "CHECKED_IN"
+        ? "ALREADY_CHECK_IN"
+        : matched.status === "TO_BE_PAID"
+          ? "MUST_PAY"
+          : "INVALID_TICKET_STATE";
+  return {
+    ticket: {
+      fullName: matched.fullName,
+      email: matched.email,
+      categoryName: matched.ticketCategory.name,
+      jobTitle: matched.jobTitle ?? null,
+      company: matched.company ?? null,
+      tshirtSize: matched.tshirtSize ?? null,
+    },
+    result: { status, message: "Badge QR identified. This lookup does not check in the ticket." },
+  };
+}
+
 interface MockAttendeeRecord {
   ticket: CheckInTicket;
   qrCode: string;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { createCheckInApiClient, createHttpCheckInClient, createMockCheckInClient } from "@/lib/scanner/api-client";
+import { createCheckInApiClient, createHttpCheckInClient, createMockCheckInClient, lookupBadgeTicket } from "@/lib/scanner/api-client";
 
 describe("CheckInApiClient", () => {
   const originalBaseUrl = process.env.NEXT_PUBLIC_SCANNER_API_BASE_URL;
@@ -77,6 +77,39 @@ describe("CheckInApiClient", () => {
       qrPayload: "devbcn-101-ready/valid-hmac-101",
     });
     expect(await client.getBadgeContent("missing")).toBeNull();
+  });
+
+  it("looks up bare badge UUIDs by exact match without changing ticket state", async () => {
+    const target = {
+      id: 2,
+      uuid: "00000000-0000-4000-8000-000000000001",
+      publicUuid: "public-2",
+      status: "CHECKED_IN" as const,
+      eventId: 1,
+      ticketsReservationId: "RES-2",
+      fullName: "Checked In Attendee",
+      email: "checked@example.com",
+      ticketCategory: { name: "ATTENDEE" },
+      ticketReservation: {},
+    };
+    const searchAttendees = jest
+      .fn<(query: string) => Promise<readonly (typeof target)[]>>()
+      .mockResolvedValue([{ ...target, uuid: "00000000-0000-4000-8000-000000000002", publicUuid: "public-other", fullName: "Other Attendee" }, target]);
+
+    const result = await lookupBadgeTicket({ searchAttendees }, target.uuid);
+    expect(searchAttendees).toHaveBeenCalledWith(target.uuid);
+    expect(result).toMatchObject({
+      ticket: { fullName: "Checked In Attendee" },
+      result: { status: "ALREADY_CHECK_IN" },
+    });
+    await expect(lookupBadgeTicket({ searchAttendees }, target.publicUuid)).resolves.toMatchObject({
+      ticket: { fullName: "Checked In Attendee" },
+      result: { status: "ALREADY_CHECK_IN" },
+    });
+    expect(await lookupBadgeTicket({ searchAttendees }, "missing-uuid")).toMatchObject({
+      ticket: null,
+      result: { status: "TICKET_NOT_FOUND" },
+    });
   });
 
   it("calls HTTP endpoints and surfaces non-OK responses", async () => {
