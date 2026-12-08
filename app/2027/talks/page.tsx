@@ -1,3 +1,5 @@
+import "@/styles/vendor/bootstrap.min.css";
+import "@/styles/main.scss";
 import ArchivePage, { generateMetadata as generateArchiveMetadata } from "@/app/[year]/talks/page";
 
 export function generateMetadata() {

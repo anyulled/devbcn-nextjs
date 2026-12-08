@@ -107,6 +107,7 @@ export interface EditionConfig {
 
   edition: string;
   title: string;
+  theme?: string;
   email: string;
   venue: {
     name: string;
@@ -144,7 +145,7 @@ export interface EditionConfig {
 export interface HeroConfig {
   mobileVideo: string;
   desktopVideo: string;
-  fallbackImage: string;
+  fallbackImage?: string;
 }
 
 /**

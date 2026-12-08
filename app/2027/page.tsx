@@ -1,23 +1,19 @@
+import Home2027Content from "@/components/sections/home8/Home2027Content";
 import Section2027 from "@/components/sections/home8/section2027";
-import Section2027Teaser from "@/components/sections/home8/section2027-teaser";
-import Section3 from "@/components/sections/home8/section3";
-import Section4 from "@/components/sections/home8/section4";
-import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
+import { buildHome2027Metadata } from "@/config/home/home2027";
+import { getPastFeaturedSponsors, getSponsorsForEdition } from "@/lib/supabase/public-queries";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "DevBcn 2027 - Barcelona Developers Conference",
-  description: `DevBcn returns to Barcelona on ${formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay)}.`,
-};
+export const metadata: Metadata = buildHome2027Metadata("https://www.devbcn.com/2027");
 
-export default function Page() {
+export default async function Page() {
+  const [sponsorsData, pastSponsors] = await Promise.all([getSponsorsForEdition(edition2027.edition), getPastFeaturedSponsors()]);
+
   return (
-    <>
+    <main className="home-2027">
       <Section2027 />
-      <Section2027Teaser />
-      <Section3 year="2027" />
-      <Section4 sponsors={edition2027.sponsorsData} eventVenue={edition2027.venue} />
-    </>
+      <Home2027Content sponsorsData={sponsorsData} pastSponsors={pastSponsors} />
+    </main>
   );
 }

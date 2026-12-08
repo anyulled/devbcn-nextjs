@@ -9,6 +9,7 @@ This document provides system instructions for AI coding assistants working on t
 - **Error Handling Policy**: Avoid unhandled promise rejections. Do not use generic catch-all statements without logging or handling the error properly.
 - **Comments**: Code must be self-documenting. DO NOT add inline comments explaining _what_ code does. Only explain _why_ non-obvious decisions were made.
 - **Styling**: SCSS must be used. No Tailwind or CSS Modules.
+- **2027 edition design**: Before changing any 2027 page, read `docs/rfcs/0002-2027-edition-design-system.md` and follow its tokens, page anatomy and checklist.
 
 ## AI Usage Norms
 

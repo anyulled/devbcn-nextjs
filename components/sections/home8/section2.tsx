@@ -1,4 +1,5 @@
 "use client";
+import { ATTENDEE_COUNT } from "@/config/past-edition-figures";
 import CountUp from "react-countup";
 import Countdown from "@/components/elements/Countdown";
 import Image from "next/image";
@@ -47,7 +48,7 @@ export default function Section2({ eventDate, showCountdown }: Readonly<Section2
 
             <div className="conference-stats__card" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="300">
               <h3>
-                <CountUp end={800} duration={2.5} enableScrollSpy />
+                <CountUp end={ATTENDEE_COUNT} duration={2.5} enableScrollSpy />
                 <span>+</span>
               </h3>
               <p>Attendees</p>

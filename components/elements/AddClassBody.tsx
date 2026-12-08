@@ -24,15 +24,26 @@ export default function AddClassBody() {
 
       const className = "homepage8-body";
       bodyElement.classList.add(className);
+
+      const is2027Edition = pathname === "/" || pathname === "/2027" || Boolean(pathname?.startsWith("/2027/"));
+      bodyElement.classList.toggle("edition-2027", is2027Edition);
+      bodyElement.classList.toggle("about-devbcn", pathname === "/about-devbcn");
     }
 
-    setTimeout(() => {
+    if (window.location.hash) {
+      return undefined;
+    }
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timeoutId = setTimeout(() => {
       window.scrollTo({
         top: 0,
         left: 0,
-        behavior: "smooth",
+        behavior: reduceMotion ? "instant" : "smooth",
       });
     }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [pathname]);
 
   return null;

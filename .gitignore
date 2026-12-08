@@ -150,3 +150,6 @@ docs/api/
 .env*.local
 .vscode/settings.json
 .env*
+
+# Depth maps generated at build time by scripts/generate-depth-maps.ts
+public/assets/img/depth/

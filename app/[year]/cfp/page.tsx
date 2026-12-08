@@ -1,6 +1,7 @@
+import "@/styles/components/_cfp-2027.scss";
 import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
-import { getAvailableEditions, getEditionConfig } from "@/config/editions";
+import { getArchivedEditions, getEditionConfig } from "@/config/editions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cfpData } from "@/config/cfp";
@@ -9,8 +10,9 @@ interface CFPProps {
   params: Promise<{ year: string }>;
 }
 
+// The current edition has a dedicated CFP route, so only archived editions are pre-rendered here.
 export async function generateStaticParams() {
-  const years = getAvailableEditions();
+  const years = getArchivedEditions();
   return years.map((year) => ({ year }));
 }
 
@@ -73,7 +75,13 @@ export default async function CFP({ params }: CFPProps) {
                         CFP Committee
                       </h5>
                       <div className="space20" />
-                      <h2 style={{ color: "#1a1a1a" }}>{track.name}</h2>
+                      {year === "2027" ? (
+                        <h2 className="cfp-2027__track-title">
+                          <span>{track.name}</span>
+                        </h2>
+                      ) : (
+                        <h2 style={{ color: "#1a1a1a" }}>{track.name}</h2>
+                      )}
                     </div>
                   </div>
                 </div>

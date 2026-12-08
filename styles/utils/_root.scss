@@ -16,18 +16,6 @@
     }
   }
 
-  @each $weight, $shades in $fonts-size {
-    @each $shade, $value in $shades {
-      --ztc-#{$weight}-#{$shade}: #{$value};
-    }
-  }
-
-  @each $specing, $shades in $height {
-    @each $shade, $value in $shades {
-      --ztc-#{$specing}-#{$shade}: #{$value};
-    }
-  }
-
   @each $weight, $shades in $fontsweight {
     @each $shade, $value in $shades {
       --ztc-#{$weight}-#{$shade}: #{$value};

@@ -1,8 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import { cacheTag } from "next/cache";
+import { getArchivedEditions } from "@/config/editions";
 import { Sponsors, Sponsor } from "@/config/editions/types";
 import { Company, JobOffer } from "@/config/job-offers/types";
 import { applyEditionCacheLife, DEFAULT_EDITION_CACHE_LIFE, getEditionYearForCache, getSponsorsTag } from "@/lib/revalidate";
+import { mergePastFeaturedSponsors } from "@/lib/shared/past-sponsors";
 import { unstable_rethrow } from "next/navigation";
 
 const PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_STORAGE_SUPABASE_URL;
@@ -136,6 +138,13 @@ export async function getSponsorsForEdition(edition: string): Promise<Sponsors> 
     console.error("Falling back to empty sponsors for edition", normalizedEdition, error);
     return { ...EMPTY_SPONSORS };
   }
+}
+
+export async function getPastFeaturedSponsors(): Promise<Sponsor[]> {
+  const archivedEditions = [...getArchivedEditions()].sort((a, b) => Number(a) - Number(b));
+  const editionSponsorLists = await Promise.all(archivedEditions.map((year) => getSponsorsForEdition(year)));
+
+  return mergePastFeaturedSponsors(editionSponsorLists);
 }
 
 async function getJobOffersForEditionCached(normalizedEdition: string): Promise<Company[]> {

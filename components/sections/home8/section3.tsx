@@ -2,9 +2,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import BuyTicketButton from "../../elements/BuyTicketButton";
+import { getEditionConfig } from "@/config/editions";
 
 export default function Section3({ year = "2026" }: Readonly<{ year?: string }>) {
   const showAmaAndMentoring = year === "2026" || year === "2027";
+  const ticketUrl = getEditionConfig(year).tickets.url;
 
   return (
     <div className="event8-section-area sp1">
@@ -41,7 +43,7 @@ export default function Section3({ year = "2026" }: Readonly<{ year?: string }>)
                               </p>
                               <div className="space24" />
                               <div className="btn-area1">
-                                <BuyTicketButton />
+                                <BuyTicketButton href={ticketUrl} year={year} />
                               </div>
                             </div>
                           </div>
@@ -122,7 +124,7 @@ export default function Section3({ year = "2026" }: Readonly<{ year?: string }>)
                                     </a>
                                   </p>
                                   <div className="btn-area1">
-                                    <BuyTicketButton />
+                                    <BuyTicketButton href={ticketUrl} year={year} />
                                   </div>
                                 </div>
                               </div>
@@ -156,7 +158,7 @@ export default function Section3({ year = "2026" }: Readonly<{ year?: string }>)
                                   </p>
                                   <div className="space24" />
                                   <div className="btn-area1">
-                                    <BuyTicketButton />
+                                    <BuyTicketButton href={ticketUrl} year={year} />
                                   </div>
                                 </div>
                               </div>

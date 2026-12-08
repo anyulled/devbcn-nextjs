@@ -46,9 +46,22 @@ const nextConfig = {
         hostname: "fukvfjejcwkjuxahpbxx.supabase.co",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "live.staticflickr.com",
+        pathname: "/65535/**",
+      },
+      {
+        protocol: "https",
+        hostname: "i.ytimg.com",
+        pathname: "/vi/**",
+      },
     ],
   },
   turbopack: {},
+  experimental: {
+    inlineCss: true,
+  },
   transpilePackages: ["swiper", "ssr-window", "dom7"],
 };
 
