@@ -73,7 +73,7 @@ export interface BadgeContent {
 
 export type LabelPresetId = "4x6" | "100x50";
 
-export type PrinterTransportType = "bluetooth" | "usb" | "serial";
+export type PrinterTransportType = "bluetooth" | "usb";
 
 export interface LabelDimensions {
   widthPx: number;

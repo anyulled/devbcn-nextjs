@@ -65,6 +65,22 @@ describe("tspl-encoder", () => {
     expect(command4x6).toContain("BITMAP 0,0,102,1216,0,");
   });
 
+  it("sends only inked bitmap bands, preserving position and emitting one print command", () => {
+    const dimensions = { widthPx: 32, heightPx: 6, widthMm: 4, heightMm: 1, dpi: 203 };
+    const rgba = new Uint8Array([255, 0, 255, 255, 255, 255, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 255, 255, 255, 255]);
+    const result = Buffer.from(buildTsplBitmapCommand(rgba, dimensions, undefined, 2));
+    const bits = result.subarray(result.indexOf("BITMAP"));
+    expect(bits).toEqual(
+      Buffer.concat([
+        Buffer.from("BITMAP 8,0,2,2,0,"),
+        Buffer.from([0, 255, 255, 0]),
+        Buffer.from("\r\nBITMAP 24,4,1,1,0,"),
+        Buffer.from([0]),
+        Buffer.from("\r\nPRINT 1,1\r\n"),
+      ])
+    );
+  });
+
   it("encodes an HTMLCanvasElement to TSPL and throws if 2D context is unavailable", () => {
     const canvas = document.createElement("canvas");
     canvas.width = 8;

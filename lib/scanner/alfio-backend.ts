@@ -1,13 +1,6 @@
+import { devbcnTicketEdition } from "@/flags";
 import { createMockCheckInClient, type CheckInApiClient } from "@/lib/scanner/api-client";
 import type { BadgeContent, CheckInTicket, TicketAndCheckInResult, TicketStatus } from "@/types/scanner";
-
-interface AlfioEventSummary {
-  id?: number;
-  key?: string;
-  shortName?: string;
-  begin?: string;
-  formattedBegin?: string;
-}
 
 interface AlfioAttendeeSearchItem {
   id?: number;
@@ -43,14 +36,7 @@ interface AlfioTicketWithAdditionalInfo extends TicketAndCheckInResult {
 }
 
 const ALFIO_TIMEOUT_MS = 30000;
-const EVENT_CACHE_TTL_MS = 60000;
 const MAX_SEARCH_PAGES = 25;
-
-const cachedEventState: { id: number | null; shortName: string | null; expiresAt: number } = {
-  id: null,
-  shortName: null,
-  expiresAt: 0,
-};
 
 const fallbackMockClient = createMockCheckInClient();
 
@@ -93,72 +79,6 @@ async function fetchAlfioJson<T>(url: string, init: RequestInit): Promise<{ stat
 
   const payload = (await response.json()) as T;
   return { status: response.status, payload };
-}
-
-function getEventSlug(event: AlfioEventSummary): string {
-  return (event.key ?? event.shortName ?? "").trim();
-}
-
-function selectEvent(events: readonly AlfioEventSummary[], configuredName: string): AlfioEventSummary {
-  if (events.length === 0) {
-    throw new Error("No DevBcn events found in Alf.io");
-  }
-  if (configuredName.length > 0) {
-    const normalizedTarget = configuredName.toLowerCase();
-    const matched = events.find((event) => getEventSlug(event).toLowerCase() === normalizedTarget);
-    if (!matched) {
-      const available = events.map(getEventSlug).filter(Boolean).join(", ");
-      throw new Error(`Event "${configuredName}" not found in Alf.io. Available: ${available}`);
-    }
-    return matched;
-  }
-  const sorted = [...events].sort((left, right) => {
-    const rightTime = right.begin ? Date.parse(right.begin) : (right.id ?? 0);
-    const leftTime = left.begin ? Date.parse(left.begin) : (left.id ?? 0);
-    return rightTime - leftTime;
-  });
-  const latest = sorted.at(0);
-  if (!latest || getEventSlug(latest).length === 0) {
-    throw new Error("Latest Alf.io event is missing key/shortName");
-  }
-  return latest;
-}
-
-export async function resolveLatestAlfioEvent(baseUrl: string, nowMs = Date.now()): Promise<{ id: number | null; shortName: string }> {
-  const configuredEvent = process.env.ALFIO_EVENT_NAME?.trim() ?? "";
-  if (configuredEvent.length > 0) {
-    return { id: null, shortName: configuredEvent };
-  }
-
-  if (cachedEventState.shortName && cachedEventState.expiresAt > nowMs) {
-    return { id: cachedEventState.id, shortName: cachedEventState.shortName };
-  }
-
-  const normalizedBase = baseUrl.replace(/\/+$/, "");
-  const { payload } = await fetchAlfioJson<AlfioEventSummary[]>(`${normalizedBase}/admin/api/events`, {
-    method: "GET",
-  });
-  const selected = selectEvent(payload ?? [], configuredEvent);
-  const slug = getEventSlug(selected);
-  cachedEventState.id = selected.id ?? null;
-  cachedEventState.shortName = slug;
-  cachedEventState.expiresAt = nowMs + EVENT_CACHE_TTL_MS;
-  return { id: cachedEventState.id, shortName: slug };
-}
-
-export async function resolveLatestAlfioEventName(baseUrl: string, nowMs = Date.now()): Promise<string> {
-  const configuredEvent = process.env.ALFIO_EVENT_NAME?.trim() ?? "";
-  if (configuredEvent.length > 0) {
-    return configuredEvent;
-  }
-  const resolved = await resolveLatestAlfioEvent(baseUrl, nowMs);
-  return resolved.shortName;
-}
-
-export function resetAlfioEventCache(): void {
-  cachedEventState.id = null;
-  cachedEventState.shortName = null;
-  cachedEventState.expiresAt = 0;
 }
 
 function extractStringValue(raw: unknown): string {
@@ -281,8 +201,11 @@ export function createAlfioBackendClient(baseUrl: string): CheckInApiClient {
   const normalizedBase = baseUrl.replace(/\/+$/, "");
 
   const getEventBase = async (): Promise<string> => {
-    const eventName = await resolveLatestAlfioEventName(normalizedBase);
-    return `${normalizedBase}/admin/api/check-in/event/${encodeURIComponent(eventName)}`;
+    const eventName = await devbcnTicketEdition();
+    if (eventName !== "devbcn-2025" && eventName !== "devbcn-2027") {
+      throw new Error("Unsupported DevBcn ticket edition in Vercel Flags");
+    }
+    return `${normalizedBase}/admin/api/check-in/event/${eventName}`;
   };
 
   return {

@@ -1,8 +1,8 @@
 import {
+  connectBluetoothPrinter,
   getNavigatorPrinterApis,
   type BluetoothDeviceHandle,
   type BluetoothGattCharacteristic,
-  type SerialPortHandle,
   type UsbConfigurationHandle,
   type UsbDeviceHandle,
 } from "@/lib/scanner/tspl-browser-apis";
@@ -55,20 +55,11 @@ function subscribeTargetDisconnect<TEvent>(
 
 const DEFAULT_PRINTER_NAME = "MUNBYN ITPP130B";
 const USB_PRINTER_CLASS = 7;
-const SERIAL_BAUD_RATE = 115200;
-const BLE_PRIMARY_CHUNK_SIZE = 180;
-const BLE_FALLBACK_CHUNK_SIZE = 20;
-const BLE_CHUNK_DELAY_MS = 5;
-
-const KNOWN_BLE_SERVICE_UUIDS = [
-  "000018f0-0000-1000-8000-00805f9b34fb",
-  "49535343-fe7d-4ae5-8fa9-9fafd205e455",
-  "0000ff00-0000-1000-8000-00805f9b34fb",
-  "0000ffe0-0000-1000-8000-00805f9b34fb",
-  "0000ae30-0000-1000-8000-00805f9b34fb",
-  "0000fee7-0000-1000-8000-00805f9b34fb",
-  "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
-] as const;
+const BLE_CHUNK_SIZE = 120;
+const BLE_MINIMUM_CHUNK_SIZE = 20;
+const BLE_ACKNOWLEDGED_DELAY_MS = 12;
+const BLE_UNACKNOWLEDGED_DELAY_MS = 15;
+const BLE_BITMAP_BAND_HEIGHT = 32;
 
 const KNOWN_BLE_WRITE_CHAR_UUIDS = [
   "00002af1-0000-1000-8000-00805f9b34fb",
@@ -85,14 +76,6 @@ function delay(ms: number): Promise<void> {
   });
 }
 
-function buildOptionalBleServices(): string[] {
-  const customService = process.env.NEXT_PUBLIC_PRINTER_BLE_SERVICE_UUID?.trim().toLowerCase();
-  if (customService) {
-    return [customService, ...KNOWN_BLE_SERVICE_UUIDS.filter((uuid) => uuid !== customService)];
-  }
-  return [...KNOWN_BLE_SERVICE_UUIDS];
-}
-
 function findPreferredBleCharacteristic(characteristics: readonly BluetoothGattCharacteristic[]): BluetoothGattCharacteristic | null {
   const writable = characteristics.filter((char) => char.properties.writeWithoutResponse || char.properties.write);
   if (writable.length === 0) {
@@ -106,41 +89,44 @@ function findPreferredBleCharacteristic(characteristics: readonly BluetoothGattC
   return matched ?? writable.at(0) ?? null;
 }
 
-async function writeBleChunk(characteristic: BluetoothGattCharacteristic, chunk: Uint8Array<ArrayBuffer>): Promise<void> {
-  if (characteristic.properties.writeWithoutResponse && characteristic.writeValueWithoutResponse) {
-    await characteristic.writeValueWithoutResponse(chunk);
-    return;
-  }
-  if (characteristic.writeValueWithResponse) {
-    await characteristic.writeValueWithResponse(chunk);
-    return;
-  }
-  if (characteristic.writeValue) {
-    await characteristic.writeValue(chunk);
-    return;
-  }
-  throw new Error("Bluetooth characteristic does not support write operations");
+interface BleWriter {
+  write: (data: BufferSource) => Promise<void>;
+  delayMs: number;
 }
 
-async function writeBleInChunks(
-  characteristic: BluetoothGattCharacteristic,
-  payload: Uint8Array<ArrayBuffer>,
-  chunkSize: number,
-  progress?: { writtenChunks: number }
-): Promise<void> {
-  const chunkCount = Math.ceil(payload.byteLength / chunkSize);
-  await Array.from({ length: chunkCount }).reduce<Promise<void>>(async (chain, _, chunkIndex) => {
-    await chain;
-    const start = chunkIndex * chunkSize;
-    const end = Math.min(start + chunkSize, payload.byteLength);
-    await writeBleChunk(characteristic, payload.slice(start, end));
-    if (progress) {
-      progress.writtenChunks += 1;
+function getBleWriter(characteristic: BluetoothGattCharacteristic): BleWriter {
+  if (characteristic.properties.write && characteristic.writeValueWithResponse) {
+    // A GATT response does not report when the printer has processed the bytes.
+    return { write: characteristic.writeValueWithResponse.bind(characteristic), delayMs: BLE_ACKNOWLEDGED_DELAY_MS };
+  }
+  const withoutResponse = characteristic.properties.writeWithoutResponse ? characteristic.writeValueWithoutResponse : undefined;
+  const write = withoutResponse ?? characteristic.writeValue;
+  if (!write) {
+    throw new Error("The printer Bluetooth characteristic cannot accept writes");
+  }
+  return { write: write.bind(characteristic), delayMs: BLE_UNACKNOWLEDGED_DELAY_MS };
+}
+
+async function writeFirstBleChunk(writer: BleWriter, payload: Uint8Array<ArrayBuffer>): Promise<number> {
+  try {
+    await writer.write(payload.subarray(0, BLE_CHUNK_SIZE));
+    return BLE_CHUNK_SIZE;
+  } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== "InvalidModificationError") {
+      throw error;
     }
-    if (chunkIndex < chunkCount - 1) {
-      await delay(BLE_CHUNK_DELAY_MS);
-    }
-  }, Promise.resolve());
+    await writer.write(payload.subarray(0, BLE_MINIMUM_CHUNK_SIZE));
+    return BLE_MINIMUM_CHUNK_SIZE;
+  }
+}
+
+async function writeBleStream(writer: BleWriter, payload: Uint8Array<ArrayBuffer>): Promise<void> {
+  const chunkSize = await writeFirstBleChunk(writer, payload);
+  const remainingChunks = Math.ceil(payload.byteLength / chunkSize) - 1;
+  for (const offset of Array.from({ length: remainingChunks }, (_, index) => (index + 1) * chunkSize)) {
+    await delay(writer.delayMs);
+    await writer.write(payload.subarray(offset, offset + chunkSize));
+  }
 }
 
 export function createBluetoothTsplPrinterAdapter(): TsplPrinterAdapter {
@@ -157,15 +143,7 @@ export function createBluetoothTsplPrinterAdapter(): TsplPrinterAdapter {
 
   return {
     async connect(): Promise<PrinterSessionDetails> {
-      const bluetooth = getNavigatorPrinterApis().bluetooth;
-      if (!bluetooth) {
-        throw new Error("Web Bluetooth is unavailable in this browser or context");
-      }
-      const device = await bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: buildOptionalBleServices() });
-      if (!device.gatt) {
-        throw new Error("Selected Bluetooth device does not expose a GATT server");
-      }
-      const server = await device.gatt.connect();
+      const { device, server } = await connectBluetoothPrinter();
       try {
         const services = await server.getPrimaryServices();
         const nestedCharacteristics = await Promise.all(services.map((service) => service.getCharacteristics().catch(() => [])));
@@ -198,19 +176,19 @@ export function createBluetoothTsplPrinterAdapter(): TsplPrinterAdapter {
     },
 
     async printCanvas(canvas: HTMLCanvasElement, options?: PrintJobOptions): Promise<void> {
-      if (!state.device?.gatt?.connected || !state.characteristic) {
+      const gatt = state.device?.gatt;
+      if (!gatt?.connected || !state.characteristic) {
         throw new Error("MUNBYN ITPP130B Bluetooth printer is not connected");
       }
-      const tsplBytes = encodeCanvasToTspl(canvas, options);
-      const characteristic = state.characteristic;
-      const progress = { writtenChunks: 0 };
+      const payload = encodeCanvasToTspl(canvas, options, BLE_BITMAP_BAND_HEIGHT);
+      const writer = getBleWriter(state.characteristic);
       try {
-        await writeBleInChunks(characteristic, tsplBytes, BLE_PRIMARY_CHUNK_SIZE, progress);
+        await writeBleStream(writer, payload);
       } catch (error) {
-        if (progress.writtenChunks > 0 || !state.device?.gatt?.connected) {
-          throw error;
-        }
-        await writeBleInChunks(characteristic, tsplBytes, BLE_FALLBACK_CHUNK_SIZE);
+        // A partial bitmap can leave the printer waiting for more binary data.
+        gatt.disconnect();
+        clearState();
+        throw new Error("Bluetooth badge transfer did not finish. Restart the printer, then reconnect before printing again.", { cause: error });
       }
     },
 
@@ -330,77 +308,6 @@ export function createUsbTsplPrinterAdapter(): TsplPrinterAdapter {
         clearState,
         usb && activeDevice ? (handler) => usb.addEventListener("disconnect", handler) : undefined,
         usb ? (handler) => usb.removeEventListener("disconnect", handler) : undefined
-      );
-    },
-  };
-}
-
-export function createSerialTsplPrinterAdapter(): TsplPrinterAdapter {
-  const state: {
-    port: SerialPortHandle | null;
-    connected: boolean;
-    disconnectHandlers: Map<() => void, (event: { target: SerialPortHandle | null }) => void>;
-  } = { port: null, connected: false, disconnectHandlers: new Map() };
-
-  const clearState = () => {
-    state.port = null;
-    state.connected = false;
-  };
-
-  return {
-    async connect(): Promise<PrinterSessionDetails> {
-      const serial = getNavigatorPrinterApis().serial;
-      if (!serial) {
-        throw new Error("Web Serial is unavailable in this browser or context");
-      }
-      const port = await serial.requestPort();
-      await port.open({ baudRate: SERIAL_BAUD_RATE });
-      if (!port.writable) {
-        await port.close().catch(() => undefined);
-        throw new Error("Serial port is not writable");
-      }
-      state.port = port;
-      state.connected = true;
-      return { deviceName: `${DEFAULT_PRINTER_NAME} (Serial)`, transport: "serial" };
-    },
-
-    async disconnect(): Promise<void> {
-      const serial = getNavigatorPrinterApis().serial;
-      disconnectMapCleanup(state.disconnectHandlers, (wrapped) => serial?.removeEventListener("disconnect", wrapped));
-      const activePort = state.port;
-      clearState();
-      if (activePort) {
-        await activePort.close().catch(() => undefined);
-      }
-    },
-
-    isConnected(): boolean {
-      return Boolean(state.connected && state.port?.writable);
-    },
-
-    async printCanvas(canvas: HTMLCanvasElement, options?: PrintJobOptions): Promise<void> {
-      const writable = state.port?.writable;
-      if (!state.connected || !writable) {
-        throw new Error("MUNBYN ITPP130B Serial printer is not connected");
-      }
-      const writer = writable.getWriter();
-      try {
-        await writer.write(encodeCanvasToTspl(canvas, options));
-      } finally {
-        writer.releaseLock();
-      }
-    },
-
-    onDisconnect(listener: () => void): () => void {
-      const serial = getNavigatorPrinterApis().serial;
-      const activePort = state.port;
-      return subscribeTargetDisconnect<{ target: SerialPortHandle | null }>(
-        state.disconnectHandlers,
-        listener,
-        (event) => event.target === activePort,
-        clearState,
-        serial && activePort ? (handler) => serial.addEventListener("disconnect", handler) : undefined,
-        serial ? (handler) => serial.removeEventListener("disconnect", handler) : undefined
       );
     },
   };

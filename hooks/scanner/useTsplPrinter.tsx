@@ -41,7 +41,6 @@ export interface TsplPrinterContextValue {
 const DEFAULT_AVAILABLE_TRANSPORTS: AvailablePrinterTransports = {
   bluetooth: false,
   usb: false,
-  serial: false,
 };
 
 const TsplPrinterContext = createContext<TsplPrinterContextValue | null>(null);
@@ -196,7 +195,12 @@ export function TsplPrinterProvider({ children }: Readonly<{ children: React.Rea
         }
       } catch (error) {
         if (adapterRef.current === adapter) {
-          setStatus(adapter.isConnected() ? "error" : "disconnected");
+          const connected = adapter.isConnected();
+          setStatus(connected ? "error" : "disconnected");
+          if (!connected) {
+            setDeviceName(null);
+            setConnectedTransport(null);
+          }
         }
         setLastError(toErrorMessage(error));
         throw error;

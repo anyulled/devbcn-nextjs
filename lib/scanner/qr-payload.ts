@@ -16,6 +16,24 @@ export function parseQrPayload(rawCode: string): ParsedQrCode | null {
   };
 }
 
+export function isBareBadgeUuid(rawCode: string): boolean {
+  const segments = rawCode.split("-");
+  return (
+    segments.length === 5 &&
+    segments[0]?.length === 8 &&
+    segments[1]?.length === 4 &&
+    segments[2]?.length === 4 &&
+    segments[3]?.length === 4 &&
+    segments[4]?.length === 12 &&
+    segments.every((segment) =>
+      [...segment.toLowerCase()].every((character) => {
+        const code = character.charCodeAt(0);
+        return (code >= 48 && code <= 57) || (code >= 97 && code <= 102);
+      })
+    )
+  );
+}
+
 export function formatPartialTicketId(ticketIdentifier: string): string {
   const cleaned = ticketIdentifier.trim();
   if (cleaned.length === 0) {

@@ -99,7 +99,50 @@ function resolveTsplJobParams(dimensions: LabelDimensions, options?: PrintJobOpt
   };
 }
 
-export function buildTsplBitmapCommand(bitmapBytes: Uint8Array, dimensions: LabelDimensions, options?: PrintJobOptions): Uint8Array<ArrayBuffer> {
+function inkBounds(band: Uint8Array, widthBytes: number) {
+  const bounds = { top: Infinity, bottom: -1, left: widthBytes, right: -1 };
+  band.forEach((value, offset) => {
+    if (value === 0xff) {
+      return;
+    }
+    const row = Math.floor(offset / widthBytes);
+    const column = offset % widthBytes;
+    bounds.top = Math.min(bounds.top, row);
+    bounds.bottom = row;
+    bounds.left = Math.min(bounds.left, column);
+    bounds.right = Math.max(bounds.right, column);
+  });
+  return bounds;
+}
+
+function encodeBitmapBands(bitmap: Uint8Array, widthBytes: number, height: number, bandHeight: number, encoder: TextEncoder): Uint8Array[] {
+  const newline = encoder.encode("\r\n");
+  return Array.from({ length: Math.ceil(height / bandHeight) }, (_, index) => {
+    const top = index * bandHeight;
+    const bottom = Math.min(top + bandHeight, height);
+    const band = bitmap.subarray(top * widthBytes, bottom * widthBytes);
+    const bounds = inkBounds(band, widthBytes);
+    if (bounds.bottom < bounds.top) {
+      return [];
+    }
+
+    const rows = bounds.bottom - bounds.top + 1;
+    const columns = bounds.right - bounds.left + 1;
+    const header = encoder.encode(`BITMAP ${bounds.left * 8},${top + bounds.top},${columns},${rows},0,`);
+    const data = Array.from({ length: rows }, (_, row) => {
+      const start = (bounds.top + row) * widthBytes + bounds.left;
+      return band.subarray(start, start + columns);
+    });
+    return [header, ...data, newline];
+  }).flat();
+}
+
+export function buildTsplBitmapCommand(
+  bitmapBytes: Uint8Array,
+  dimensions: LabelDimensions,
+  options?: PrintJobOptions,
+  bitmapBandHeight?: number
+): Uint8Array<ArrayBuffer> {
   const params = resolveTsplJobParams(dimensions, options);
   const expectedBitmapLength = params.widthBytes * dimensions.heightPx;
   if (bitmapBytes.byteLength !== expectedBitmapLength) {
@@ -107,7 +150,7 @@ export function buildTsplBitmapCommand(bitmapBytes: Uint8Array, dimensions: Labe
   }
 
   const encoder = new TextEncoder();
-  const headerText = [
+  const header = [
     `SIZE ${dimensions.widthMm} mm,${dimensions.heightMm} mm`,
     `GAP ${params.gapMm} mm,0 mm`,
     `SPEED ${params.speed}`,
@@ -115,17 +158,19 @@ export function buildTsplBitmapCommand(bitmapBytes: Uint8Array, dimensions: Labe
     `DIRECTION ${params.direction},0`,
     "REFERENCE 0,0",
     "CLS",
-    `BITMAP 0,0,${params.widthBytes},${dimensions.heightPx},0,`,
+    "",
   ].join("\r\n");
 
-  const headerBytes = encoder.encode(headerText);
-  const footerBytes = encoder.encode(`\r\nPRINT 1,${params.copies}\r\n`);
+  const bitmapCommands = bitmapBandHeight
+    ? encodeBitmapBands(bitmapBytes, params.widthBytes, dimensions.heightPx, bitmapBandHeight, encoder)
+    : [encoder.encode(`BITMAP 0,0,${params.widthBytes},${dimensions.heightPx},0,`), bitmapBytes, encoder.encode("\r\n")];
+  const parts = [encoder.encode(header), ...bitmapCommands, encoder.encode(`PRINT 1,${params.copies}\r\n`)];
 
-  const buffer = new ArrayBuffer(headerBytes.byteLength + bitmapBytes.byteLength + footerBytes.byteLength);
-  const combined = new Uint8Array(buffer);
-  combined.set(headerBytes, 0);
-  combined.set(bitmapBytes, headerBytes.byteLength);
-  combined.set(footerBytes, headerBytes.byteLength + bitmapBytes.byteLength);
+  const combined = new Uint8Array(parts.reduce((size, part) => size + part.byteLength, 0));
+  parts.reduce((offset, part) => {
+    combined.set(part, offset);
+    return offset + part.byteLength;
+  }, 0);
   return combined;
 }
 
@@ -143,7 +188,7 @@ function resolveCanvasDimensions(canvas: HTMLCanvasElement, options?: PrintJobOp
   };
 }
 
-export function encodeCanvasToTspl(canvas: HTMLCanvasElement, options?: PrintJobOptions): Uint8Array<ArrayBuffer> {
+export function encodeCanvasToTspl(canvas: HTMLCanvasElement, options?: PrintJobOptions, bitmapBandHeight?: number): Uint8Array<ArrayBuffer> {
   const context = canvas.getContext("2d");
   if (!context) {
     throw new Error("Canvas 2D context is unavailable");
@@ -152,5 +197,5 @@ export function encodeCanvasToTspl(canvas: HTMLCanvasElement, options?: PrintJob
   const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
   const dimensions = resolveCanvasDimensions(canvas, options);
   const bitmapBytes = encodeRgbaToTsplBitmap(imageData.data, canvas.width, canvas.height);
-  return buildTsplBitmapCommand(bitmapBytes, dimensions, options);
+  return buildTsplBitmapCommand(bitmapBytes, dimensions, options, bitmapBandHeight);
 }

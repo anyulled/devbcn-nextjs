@@ -32,9 +32,36 @@ describe("qr-decoder", () => {
     });
 
     const decoder = await createQrDecoder();
-    const video = { readyState: 2 } as HTMLVideoElement;
+    const video = { readyState: 2, videoWidth: 320, videoHeight: 240 } as HTMLVideoElement;
     await expect(decoder.decodeVideoFrame(video)).resolves.toBe("native-ticket/hmac");
     await expect(decoder.decodeVideoFrame({ readyState: 0 } as HTMLVideoElement)).resolves.toBeNull();
+  });
+
+  it("decodes a frame with ZXing when the native detector misses or fails", async () => {
+    const detectMock = jest
+      .fn<() => Promise<Array<{ rawValue: string }>>>()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error("Native detection failed"));
+    Object.defineProperty(window, "BarcodeDetector", {
+      configurable: true,
+      value: class MockBarcodeDetector {
+        static getSupportedFormats() {
+          return Promise.resolve(["qr_code"]);
+        }
+        detect() {
+          return detectMock();
+        }
+      },
+    });
+    const drawImage = jest.fn();
+    const getImageData = jest.fn().mockReturnValue({ data: new Uint8ClampedArray(16), width: 2, height: 2 });
+    jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({ drawImage, getImageData }) as never);
+
+    const decoder = await createQrDecoder();
+    const video = { readyState: 2, videoWidth: 320, videoHeight: 240 } as HTMLVideoElement;
+    await expect(decoder.decodeVideoFrame(video)).resolves.toBe("wasm-qr/sig");
+    await expect(decoder.decodeVideoFrame(video)).resolves.toBe("wasm-qr/sig");
+    expect(prepareZXingModuleMock).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to self-hosted zxing-wasm when BarcodeDetector is absent", async () => {
