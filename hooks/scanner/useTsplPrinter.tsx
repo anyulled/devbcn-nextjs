@@ -88,7 +88,7 @@ export function TsplPrinterProvider({ children }: Readonly<{ children: React.Rea
     labelPresetRef.current = getLabelPreset(storedPreset);
     setLabelPresetIdState(storedPreset);
 
-    const storedTransport = readStoredPrinterTransport();
+    const storedTransport = detectedTransports.bluetooth && detectedTransports.usb ? readStoredPrinterTransport() : null;
     setSelectedTransportState(storedTransport ?? getDefaultAvailableTransport(detectedTransports));
 
     return () => {

@@ -199,6 +199,20 @@ describe("Scanner UI components", () => {
     expect(screen.getByRole("button", { name: /Disconnect/i })).toBeInTheDocument();
   });
 
+  it.each([
+    { bluetooth: true, usb: false, canConnect: true },
+    { bluetooth: false, usb: true, canConnect: true },
+    { bluetooth: false, usb: false, canConnect: false },
+  ])("hides the transport selector with browser support %j", async ({ bluetooth, usb, canConnect }) => {
+    mockPrinterContext.availableTransports = { bluetooth, usb };
+    mockPrinterContext.selectedTransport = usb ? "usb" : "bluetooth";
+    const PrinterStatusBar = (await import("@/components/scanner/PrinterStatusBar")).default;
+    render(<PrinterStatusBar />);
+
+    expect(screen.queryByRole("combobox", { name: "Printer transport" })).not.toBeInTheDocument();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Connect Printer" }).disabled).toBe(!canConnect);
+  });
+
   it("IosUnsupportedBanner warns on iOS and unsupported browsers, hides when any transport is available", async () => {
     const IosUnsupportedBanner = (await import("@/components/scanner/IosUnsupportedBanner")).default;
     const { container, rerender } = render(<IosUnsupportedBanner />);

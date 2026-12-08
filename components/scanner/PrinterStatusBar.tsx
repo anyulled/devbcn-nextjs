@@ -111,34 +111,31 @@ function PrinterSelectorsRow({
   onLabelPresetChange,
   onTransportChange,
 }: PrinterSelectorsRowProps) {
-  const showBluetoothHint = !transportLocked && selectedTransport === "bluetooth" && availableTransports.bluetooth;
-
   return (
-    <>
-      <div className="scanner-controls-row">
-        <select
-          className="scanner-input scanner-select-inline"
-          aria-label="Label size"
-          data-testid="label-preset-select"
-          value={labelPresetId}
-          disabled={printing}
-          onChange={(event) => {
-            if (isLabelPresetId(event.target.value)) {
-              onLabelPresetChange(event.target.value);
-            }
-          }}
-        >
-          {LABEL_PRESET_LIST.map((preset) => (
-            <option key={preset.id} value={preset.id}>
-              {preset.label}
-            </option>
-          ))}
-        </select>
+    <div className="scanner-controls-row">
+      <select
+        className="scanner-input scanner-select-inline"
+        aria-label="Label size"
+        data-testid="label-preset-select"
+        value={labelPresetId}
+        disabled={printing}
+        onChange={(event) => {
+          if (isLabelPresetId(event.target.value)) {
+            onLabelPresetChange(event.target.value);
+          }
+        }}
+      >
+        {LABEL_PRESET_LIST.map((preset) => (
+          <option key={preset.id} value={preset.id}>
+            {preset.label}
+          </option>
+        ))}
+      </select>
 
+      {availableTransports.bluetooth && availableTransports.usb ? (
         <select
           className="scanner-input scanner-select-inline"
           aria-label="Printer transport"
-          aria-describedby={showBluetoothHint ? "scanner-bluetooth-hint" : undefined}
           data-testid="printer-transport-select"
           value={selectedTransport}
           disabled={transportLocked}
@@ -148,23 +145,14 @@ function PrinterSelectorsRow({
             }
           }}
         >
-          {TRANSPORT_OPTIONS.map((option) => {
-            const available = isTransportAvailable(availableTransports, option);
-            const label = TRANSPORT_LABEL_MAP.get(option) ?? option;
-            return (
-              <option key={option} value={option} disabled={!available}>
-                {available ? label : `${label} (Unavailable)`}
-              </option>
-            );
-          })}
+          {TRANSPORT_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {TRANSPORT_LABEL_MAP.get(option)}
+            </option>
+          ))}
         </select>
-      </div>
-      {showBluetoothHint ? (
-        <div id="scanner-bluetooth-hint" className="scanner-muted">
-          On a Mac, choose the printer entry ending in -LE.
-        </div>
       ) : null}
-    </>
+    </div>
   );
 }
 
