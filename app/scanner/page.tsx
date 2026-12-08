@@ -35,7 +35,6 @@ export default function ScannerWorkspacePage() {
   const apiClient = useMemo(() => createCheckInApiClient(), []);
   const { outputBadge, printerConnected } = useBadgeOutput();
 
-  const [autoPrint, setAutoPrint] = useState<boolean>(true);
   const [busy, setBusy] = useState<boolean>(false);
   const [printingBadge, setPrintingBadge] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -115,7 +114,7 @@ export default function ScannerWorkspacePage() {
 
       const isSuccess = updatedEvaluation.result.status === "SUCCESS";
       scanner.playFeedbackTone(isSuccess ? "success" : "error");
-      if (isSuccess && autoPrint && printerConnected) {
+      if (isSuccess && printerConnected) {
         await outputTicketBadge(nextScan, "print");
       }
     } catch (error) {
@@ -125,7 +124,7 @@ export default function ScannerWorkspacePage() {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [activeScan, apiClient, autoPrint, outputTicketBadge, printerConnected, scanner]);
+  }, [activeScan, apiClient, outputTicketBadge, printerConnected, scanner]);
 
   const handleConfirmPayment = useCallback(async () => {
     if (!activeScan || busyRef.current) {
@@ -210,13 +209,6 @@ export default function ScannerWorkspacePage() {
   return (
     <>
       <PrinterStatusBar onLogout={() => void handleLogout()} />
-
-      <section className="scanner-card">
-        <label className="d-flex align-items-center gap-2 mb-0">
-          <input type="checkbox" checked={autoPrint} onChange={(event) => setAutoPrint(event.target.checked)} />
-          <span>Auto-Print Badge on Check-In</span>
-        </label>
-      </section>
 
       {actionError ? (
         <div className="scanner-error-banner" role="alert">

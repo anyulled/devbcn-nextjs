@@ -21,12 +21,14 @@ const mockStoredState: {
   transport: null,
 };
 
+const mockAvailableTransports = jest.fn(() => ({ bluetooth: true, usb: true }));
+
 const decodeVideoFrameMock = jest.fn<() => Promise<string | null>>().mockResolvedValue(null);
 
 jest.mock("@/lib/scanner/tspl-printer", () => ({
   __esModule: true,
-  getAvailablePrinterTransports: () => ({ bluetooth: true, usb: true }),
-  getDefaultAvailableTransport: () => "bluetooth" as const,
+  getAvailablePrinterTransports: () => mockAvailableTransports(),
+  getDefaultAvailableTransport: jest.requireActual<typeof import("@/lib/scanner/tspl-printer")>("@/lib/scanner/tspl-printer").getDefaultAvailableTransport,
   isIosDevice: () => false,
   readStoredLabelPreset: () => mockStoredState.preset,
   writeStoredLabelPreset: (preset: LabelPresetId) => {
@@ -89,6 +91,17 @@ describe("Scanner hooks", () => {
     decodeVideoFrameMock.mockResolvedValue(null);
     jest.useRealTimers();
     jest.clearAllMocks();
+  });
+
+  it.each(["bluetooth", "usb"] as const)("selects %s when it is the only supported transport", async (transport) => {
+    mockAvailableTransports.mockReturnValueOnce({ bluetooth: transport === "bluetooth", usb: transport === "usb" });
+    mockStoredState.transport = transport === "bluetooth" ? "usb" : "bluetooth";
+
+    const { TsplPrinterProvider, useTsplPrinter } = await import("@/hooks/scanner/useTsplPrinter");
+    const wrapper = ({ children }: Readonly<{ children: React.ReactNode }>) => <TsplPrinterProvider>{children}</TsplPrinterProvider>;
+    const { result } = renderHook(() => useTsplPrinter(), { wrapper });
+
+    expect(result.current.selectedTransport).toBe(transport);
   });
 
   it("useTsplPrinter connects, switches label preset & transport with sessionStorage persistence, prints, handles errors, and disconnects", async () => {
