@@ -1,5 +1,8 @@
 import type { BadgeContent, LabelDimensions, LabelPreset, LabelPresetId } from "@/types/scanner";
 
+const BADGE_LOGO_URL = "/assets/img/logo/logo.svg";
+const BADGE_LOGO_HEIGHT_RATIO = 0.4;
+
 export const DEFAULT_LABEL_PRESET_ID: LabelPresetId = "4x6";
 
 const PRESET_4X6: LabelPreset = {
@@ -53,13 +56,10 @@ function wrapTextLines(context: CanvasRenderingContext2D, text: string, maxWidth
       return [word];
     }
     const candidate = `${currentLine} ${word}`;
-    if (context.measureText(candidate).width <= maxWidth) {
+    if (acc.length === maxLines || context.measureText(candidate).width <= maxWidth) {
       return [...acc.slice(0, -1), candidate];
     }
-    if (acc.length < maxLines) {
-      return [...acc, word];
-    }
-    return acc;
+    return [...acc, word];
   }, []);
 
   return lines.slice(0, maxLines);
@@ -67,7 +67,7 @@ function wrapTextLines(context: CanvasRenderingContext2D, text: string, maxWidth
 
 interface BadgeIdentityLayout {
   paddingX: number;
-  paddingY: number;
+  identityY: number;
   fullTextWidth: number;
   bottomTextMaxWidth: number;
   qrY: number;
@@ -76,9 +76,10 @@ interface BadgeIdentityLayout {
 }
 
 function drawIdentityBlock(context: CanvasRenderingContext2D, badge: BadgeContent, layout: BadgeIdentityLayout): void {
-  const { paddingX, paddingY, fullTextWidth, bottomTextMaxWidth, qrY, widthPx, heightPx } = layout;
-  const nameFontSize = Math.max(24, Math.round(Math.min(heightPx * 0.125, widthPx * 0.14)));
-  const detailFontSize = Math.max(16, Math.round(Math.min(heightPx * 0.078, widthPx * 0.085)));
+  const { paddingX, identityY, fullTextWidth, bottomTextMaxWidth, qrY, widthPx, heightPx } = layout;
+  const identityHeight = heightPx * (1 - BADGE_LOGO_HEIGHT_RATIO);
+  const nameFontSize = Math.max(24, Math.round(Math.min(identityHeight * 0.125, widthPx * 0.14)));
+  const detailFontSize = Math.max(16, Math.round(Math.min(identityHeight * 0.078, widthPx * 0.085)));
   const nameLineHeight = Math.round(nameFontSize * 1.15);
   const detailLineHeight = Math.round(detailFontSize * 1.25);
 
@@ -86,13 +87,14 @@ function drawIdentityBlock(context: CanvasRenderingContext2D, badge: BadgeConten
   context.textBaseline = "top";
   context.font = `bold ${nameFontSize}px sans-serif`;
 
-  const nameLines = wrapTextLines(context, badge.fullName || "Attendee", fullTextWidth, 2);
+  const nameMaxWidth = identityY + nameLineHeight + nameFontSize > qrY ? bottomTextMaxWidth : fullTextWidth;
+  const nameLines = wrapTextLines(context, badge.fullName || "Attendee", nameMaxWidth, 2);
   nameLines.forEach((line, index) => {
-    context.fillText(line, paddingX, paddingY + index * nameLineHeight, fullTextWidth);
+    context.fillText(line, paddingX, identityY + index * nameLineHeight, nameMaxWidth);
   });
 
   const detailLines = [badge.jobTitle?.trim() ?? "", badge.company?.trim() ?? ""].filter((entry) => entry.length > 0);
-  const detailStartY = paddingY + Math.max(nameLines.length, 1) * nameLineHeight + Math.round(heightPx * 0.025);
+  const detailStartY = identityY + Math.max(nameLines.length, 1) * nameLineHeight + Math.round(identityHeight * 0.025);
 
   context.font = `${detailFontSize}px sans-serif`;
   detailLines.forEach((line, index) => {
@@ -130,6 +132,18 @@ function drawFooterMetadata(
   });
 }
 
+async function drawBadgeLogo(context: CanvasRenderingContext2D, dimensions: LabelDimensions, top: number, height: number): Promise<void> {
+  const logo = new Image();
+  logo.src = BADGE_LOGO_URL;
+  await logo.decode();
+
+  const width = height * (logo.naturalWidth / logo.naturalHeight);
+  context.save();
+  context.filter = "brightness(0)";
+  context.drawImage(logo, (dimensions.widthPx - width) / 2, top, width, height);
+  context.restore();
+}
+
 export async function renderDevBcnBadgeToCanvas(badge: BadgeContent, dimensions: LabelDimensions = DEFAULT_LABEL_DIMENSIONS): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
   canvas.width = dimensions.widthPx;
@@ -151,9 +165,13 @@ export async function renderDevBcnBadgeToCanvas(badge: BadgeContent, dimensions:
   const fullTextWidth = dimensions.widthPx - paddingX * 2;
   const bottomTextMaxWidth = Math.max(120, qrX - paddingX * 2);
 
+  const logoHeight = dimensions.heightPx * BADGE_LOGO_HEIGHT_RATIO;
+  const edgeMargin = Math.round(dimensions.heightPx * 0.02);
+  await drawBadgeLogo(context, dimensions, edgeMargin, logoHeight);
+
   drawIdentityBlock(context, badge, {
     paddingX,
-    paddingY,
+    identityY: logoHeight + 2 * edgeMargin,
     fullTextWidth,
     bottomTextMaxWidth,
     qrY,
@@ -174,6 +192,12 @@ export async function renderDevBcnBadgeToCanvas(badge: BadgeContent, dimensions:
     },
   });
   context.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+
+  context.fillStyle = "#000000";
+  context.font = `bold ${Math.round(dimensions.heightPx * 0.04)}px sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "bottom";
+  context.fillText("#devbcn27", dimensions.widthPx / 2, dimensions.heightPx - edgeMargin, fullTextWidth);
 
   return canvas;
 }
