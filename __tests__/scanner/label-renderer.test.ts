@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { DEFAULT_LABEL_DIMENSIONS, DEFAULT_LABEL_PRESET_ID, LABEL_PRESET_LIST, getLabelPreset, renderDevBcnBadgeToCanvas } from "@/lib/scanner/label-renderer";
 
 const toCanvasMock = jest.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined);
@@ -18,6 +18,8 @@ interface MockCanvas2D {
   strokeRect: jest.Mock;
   fillText: jest.Mock;
   drawImage: jest.Mock;
+  save: jest.Mock;
+  restore: jest.Mock;
   measureText: jest.Mock<(text: string) => { width: number }>;
 }
 
@@ -32,11 +34,23 @@ function buildMockContext(): MockCanvas2D {
     strokeRect: jest.fn(),
     fillText: jest.fn(),
     drawImage: jest.fn(),
+    save: jest.fn(),
+    restore: jest.fn(),
     measureText: jest.fn((text: string) => ({ width: text.length * 10 })),
   };
 }
 
 describe("label-renderer", () => {
+  beforeEach(() => {
+    const logo = document.createElement("img");
+    Object.defineProperties(logo, {
+      decode: { value: jest.fn<() => Promise<void>>().mockResolvedValue(undefined) },
+      naturalWidth: { value: 292 },
+      naturalHeight: { value: 200 },
+    });
+    jest.spyOn(window, "Image").mockReturnValue(logo);
+  });
+
   afterEach(() => {
     toCanvasMock.mockClear();
     jest.restoreAllMocks();
@@ -73,13 +87,33 @@ describe("label-renderer", () => {
     expect(context.strokeRect).not.toHaveBeenCalled();
 
     const drawnTexts = context.fillText.mock.calls.map((call) => call.at(0));
-    expect(drawnTexts).toEqual(["Anyul Rivas", "Architect", "Ingram Micro", "STAFF", "X-LARGE"]);
+    expect(drawnTexts).toEqual(["Anyul Rivas", "Architect", "Ingram Micro", "STAFF", "X-LARGE", "#devbcn27"]);
     expect(toCanvasMock).toHaveBeenCalledWith(
       expect.any(HTMLCanvasElement),
       "devbcn-101-ready/valid-hmac-101",
       expect.objectContaining({ margin: 4, errorCorrectionLevel: "Q" })
     );
-    expect(context.drawImage).toHaveBeenCalledTimes(1);
+    expect(context.drawImage).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(LABEL_PRESET_LIST)("draws the centered DevBcn logo at 40% height on $id stickers", async (preset) => {
+    const context = buildMockContext();
+    jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
+
+    await renderDevBcnBadgeToCanvas({ fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "123/sig" }, preset);
+
+    const [logo, x, y, width, height] = context.drawImage.mock.calls[0];
+    expect(logo).toBeInstanceOf(HTMLImageElement);
+    expect((logo as HTMLImageElement).getAttribute("src")).toBe("/assets/img/logo/logo.svg");
+    expect(height).toBeCloseTo(preset.heightPx * 0.4);
+    expect(Number(x) + Number(width) / 2).toBeCloseTo(preset.widthPx / 2);
+    expect(context.fillText.mock.calls[0][2]).toBeGreaterThan(Number(y) + Number(height));
+
+    const [, , qrY, , qrHeight] = context.drawImage.mock.calls[1];
+    const [hashtag, hashtagX, hashtagY] = context.fillText.mock.calls.at(-1) ?? [];
+    expect(hashtag).toBe("#devbcn27");
+    expect(hashtagX).toBe(preset.widthPx / 2);
+    expect(Number(hashtagY) - Math.round(preset.heightPx * 0.04)).toBeGreaterThan(Number(qrY) + Number(qrHeight));
   });
 
   it("supports the 100x50 mm preset and omits empty optional fields", async () => {
