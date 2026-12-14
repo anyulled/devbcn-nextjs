@@ -1,6 +1,8 @@
 /** @jest-environment node */
 import { expect } from "@jest/globals";
 import { GET } from "@/app/feeds/conference.jsonl/route";
+import { GET as schemaMap } from "@/app/schemamap.xml/route";
+import { GET as robots } from "@/app/robots.txt/route";
 import { getSpeakers } from "@/hooks/useSpeakers";
 import { getTalks } from "@/hooks/useTalks";
 import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
@@ -12,6 +14,15 @@ jest.mock("@/hooks/useTalks", () => ({ getTalks: jest.fn() }));
 jest.mock("@/lib/supabase/public-queries", () => ({ getSponsorsForEdition: jest.fn() }));
 
 describe("Conference schema feed", () => {
+  it("publishes a schema map and keeps the public API crawlable", async () => {
+    const map = schemaMap();
+    expect(map.headers.get("content-type")).toContain("application/xml");
+    expect(await map.text()).toContain("<loc>https://www.devbcn.com/feeds/conference.jsonl</loc>");
+    const rules = await robots().text();
+    expect(rules).toContain("Allow: /api/v1/conference");
+    expect(rules).toContain("Disallow: /api/");
+  });
+
   it("includes published sponsors without requesting hidden speakers or talks", async () => {
     jest.mocked(getSponsorsForEdition).mockResolvedValueOnce({
       top: [{ name: "Example", website: "https://example.com", image: "logo.png" }],
