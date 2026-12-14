@@ -68,7 +68,7 @@ export const edition2027: EditionConfig & { hero: HeroConfig } = {
   },
 
   brochure: "",
-  sessionizeUrl: "",
+  sessionizeUrl: "https://sessionize.com/api/v2/e9p429h4",
   openFeedbackId: "devbcn27",
 
   socialLinks: {
