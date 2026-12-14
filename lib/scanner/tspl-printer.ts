@@ -71,6 +71,10 @@ export function readStoredLabelPreset(): LabelPresetId {
   }
   try {
     const stored = window.sessionStorage.getItem(SCANNER_LABEL_PRESET_STORAGE_KEY);
+    if (stored === "100x50") {
+      writeStoredLabelPreset("50x100");
+      return "50x100";
+    }
     return isLabelPresetId(stored) ? stored : DEFAULT_LABEL_PRESET_ID;
   } catch {
     return DEFAULT_LABEL_PRESET_ID;

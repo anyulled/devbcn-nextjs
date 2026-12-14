@@ -71,7 +71,7 @@ export interface BadgeContent {
   qrPayload: string;
 }
 
-export type LabelPresetId = "4x6" | "100x50" | "50x100";
+export type LabelPresetId = "4x6" | "50x100";
 
 export type PrinterTransportType = "bluetooth" | "usb";
 

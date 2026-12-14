@@ -13,17 +13,6 @@ const PRESET_4X6: LabelPreset = {
   dpi: 203,
 };
 
-const PRESET_100X50: LabelPreset = {
-  id: "100x50",
-  label: "100×50 mm",
-  widthPx: 800,
-  heightPx: 400,
-  widthMm: 100,
-  heightMm: 50,
-  gapMm: 2,
-  dpi: 203,
-};
-
 const PRESET_50X100: LabelPreset = {
   id: "50x100",
   label: "50×100 mm",
@@ -36,7 +25,7 @@ const PRESET_50X100: LabelPreset = {
   printRotation: 90,
 };
 
-export const LABEL_PRESET_LIST: readonly LabelPreset[] = [PRESET_4X6, PRESET_100X50, PRESET_50X100];
+export const LABEL_PRESET_LIST: readonly LabelPreset[] = [PRESET_4X6, PRESET_50X100];
 
 export const DEFAULT_LABEL_DIMENSIONS: LabelDimensions = PRESET_4X6;
 

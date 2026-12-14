@@ -41,20 +41,20 @@ describe("tspl-encoder", () => {
     expect(() => encodeRgbaToTsplBitmap(new Uint8ClampedArray(4), 2, 2)).toThrow("RGBA pixel buffer is smaller than label dimensions");
   });
 
-  it("frames TSPL2 commands with binary bitmap payload for landscape and portrait presets", () => {
-    const preset100x50 = getLabelPreset("100x50");
-    const bitmap = new Uint8Array(Math.ceil(preset100x50.widthPx / 8) * preset100x50.heightPx).fill(0xff);
-    const commandBytes = buildTsplBitmapCommand(bitmap, preset100x50, { density: 10, speed: 5, copies: 2, direction: 0 });
+  it("frames TSPL2 commands with binary bitmap payload for both supported roll sizes", () => {
+    const preset50x100 = getLabelPreset("50x100");
+    const bitmap = new Uint8Array(Math.ceil(preset50x100.widthPx / 8) * preset50x100.heightPx).fill(0xff);
+    const commandBytes = buildTsplBitmapCommand(bitmap, preset50x100, { density: 10, speed: 5, copies: 2, direction: 0 });
     const decoded = new TextDecoder().decode(commandBytes);
 
-    expect(decoded).toContain("SIZE 100 mm,50 mm\r\n");
+    expect(decoded).toContain("SIZE 50 mm,100 mm\r\n");
     expect(decoded).toContain("GAP 2 mm,0 mm\r\n");
     expect(decoded).toContain("SPEED 5\r\n");
     expect(decoded).toContain("DENSITY 10\r\n");
     expect(decoded).toContain("DIRECTION 0,0\r\n");
     expect(decoded).toContain("REFERENCE 0,0\r\n");
     expect(decoded).toContain("CLS\r\n");
-    expect(decoded).toContain("BITMAP 0,0,100,400,0,");
+    expect(decoded).toContain("BITMAP 0,0,50,800,0,");
     expect(decoded).toContain("\r\nPRINT 1,2\r\n");
 
     const preset4x6 = getLabelPreset("4x6");
@@ -63,13 +63,6 @@ describe("tspl-encoder", () => {
     expect(command4x6).toContain("SIZE 102 mm,152 mm\r\n");
     expect(command4x6).toContain("GAP 3 mm,0 mm\r\n");
     expect(command4x6).toContain("BITMAP 0,0,102,1216,0,");
-
-    const preset50x100 = getLabelPreset("50x100");
-    const bitmap50x100 = new Uint8Array(Math.ceil(preset50x100.widthPx / 8) * preset50x100.heightPx).fill(0xff);
-    const command50x100 = new TextDecoder().decode(buildTsplBitmapCommand(bitmap50x100, preset50x100));
-    expect(command50x100).toContain("SIZE 50 mm,100 mm\r\n");
-    expect(command50x100).toContain("GAP 2 mm,0 mm\r\n");
-    expect(command50x100).toContain("BITMAP 0,0,50,800,0,");
   });
 
   it("sends only inked bitmap bands, preserving position and emitting one print command", () => {

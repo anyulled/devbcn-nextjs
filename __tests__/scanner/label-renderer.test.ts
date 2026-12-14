@@ -53,7 +53,7 @@ describe("label-renderer", () => {
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
 
     expect(DEFAULT_LABEL_PRESET_ID).toBe("4x6");
-    expect(LABEL_PRESET_LIST).toHaveLength(3);
+    expect(LABEL_PRESET_LIST).toHaveLength(2);
     expect(DEFAULT_LABEL_DIMENSIONS).toMatchObject({
       widthPx: 816,
       heightPx: 1216,
@@ -147,26 +147,26 @@ describe("label-renderer", () => {
     }
   });
 
-  it("keeps the existing 100×50 mm print format horizontal", async () => {
+  it("keeps the 4×6 print format upright", async () => {
     const context = buildMockContext();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
-    const sheet = await renderDevBcnBadgeForPrint({ fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "123/sig" }, getLabelPreset("100x50"));
+    const sheet = await renderDevBcnBadgeForPrint({ fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "123/sig" }, getLabelPreset("4x6"));
 
-    expect([sheet.width, sheet.height]).toEqual([800, 400]);
+    expect([sheet.width, sheet.height]).toEqual([816, 1216]);
     expect(context.rotate).not.toHaveBeenCalled();
   });
 
-  it("supports the 100x50 mm preset and omits empty optional fields", async () => {
+  it("omits empty optional fields on the 50×100 mm roll", async () => {
     const context = buildMockContext();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
 
-    const preset100x50 = getLabelPreset("100x50");
-    expect(preset100x50).toMatchObject({
-      id: "100x50",
-      widthPx: 800,
-      heightPx: 400,
-      widthMm: 100,
-      heightMm: 50,
+    const preset50x100 = getLabelPreset("50x100");
+    expect(preset50x100).toMatchObject({
+      id: "50x100",
+      widthPx: 400,
+      heightPx: 800,
+      widthMm: 50,
+      heightMm: 100,
       gapMm: 2,
       dpi: 203,
     });
@@ -180,7 +180,7 @@ describe("label-renderer", () => {
         tshirtSize: "",
         qrPayload: "",
       },
-      preset100x50
+      preset50x100
     );
 
     expect(canvas.width).toBe(800);
@@ -194,7 +194,7 @@ describe("label-renderer", () => {
     const context = buildMockContext();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
 
-    const preset100x50 = getLabelPreset("100x50");
+    const preset50x100 = getLabelPreset("50x100");
     await renderDevBcnBadgeToCanvas(
       {
         fullName: "Bartholomew Maximillian Montgomery-Featherstonehaugh-Wellington-Smythe III",
@@ -203,7 +203,7 @@ describe("label-renderer", () => {
         categoryName: "Speaker",
         qrPayload: "devbcn-overlap/sig",
       },
-      preset100x50
+      preset50x100
     );
 
     const companyCall = context.fillText.mock.calls.find((call) => call.at(0) === "Extremely Long Company Name That Would Overlap QR");
