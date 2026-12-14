@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_LABEL_PRESET_ID, getLabelPreset, renderDevBcnBadgeToCanvas } from "@/lib/scanner/label-renderer";
+import { DEFAULT_LABEL_PRESET_ID, getLabelPreset, renderDevBcnBadgeForPrint } from "@/lib/scanner/label-renderer";
 import {
   createPrintQueue,
   createTsplPrinterAdapter,
@@ -185,7 +185,7 @@ export function TsplPrinterProvider({ children }: Readonly<{ children: React.Rea
       setStatus("printing");
       try {
         const activePreset = labelPresetRef.current;
-        const canvas = await renderDevBcnBadgeToCanvas(badge, activePreset);
+        const canvas = await renderDevBcnBadgeForPrint(badge, activePreset);
         await adapter.printCanvas(canvas, {
           dimensions: activePreset,
           gapMm: activePreset.gapMm,

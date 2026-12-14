@@ -71,7 +71,7 @@ export interface BadgeContent {
   qrPayload: string;
 }
 
-export type LabelPresetId = "4x6" | "100x50";
+export type LabelPresetId = "4x6" | "100x50" | "50x100";
 
 export type PrinterTransportType = "bluetooth" | "usb";
 
@@ -88,6 +88,7 @@ export interface LabelPreset extends LabelDimensions {
   id: LabelPresetId;
   label: string;
   gapMm: number;
+  printRotation?: 90;
 }
 
 export type PrinterConnectionStatus = "disconnected" | "connecting" | "connected" | "printing" | "error";

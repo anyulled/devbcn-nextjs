@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { CheckInTicket } from "@/types/scanner";
+import type { BadgeAction } from "@/hooks/scanner/useBadgeOutput";
+import type { BadgeContent, CheckInTicket } from "@/types/scanner";
 
 const mockRouter = {
   replace: jest.fn(),
@@ -15,7 +16,7 @@ const mockApiClient = {
   confirmOnSitePayment: jest.fn(),
   revertCheckIn: jest.fn<() => Promise<boolean>>(),
   searchAttendees: jest.fn<(query: string) => Promise<readonly CheckInTicket[]>>(),
-  getBadgeContent: jest.fn(),
+  getBadgeContent: jest.fn<(ticketIdentifier: string) => Promise<BadgeContent | null>>().mockResolvedValue(null),
 };
 
 jest.mock("next/navigation", () => ({
@@ -28,6 +29,13 @@ jest.mock("@/lib/scanner/api-client", () => ({
   __esModule: true,
   ...jest.requireActual<typeof import("@/lib/scanner/api-client")>("@/lib/scanner/api-client"),
   createCheckInApiClient: () => mockApiClient,
+}));
+
+const mockOutputBadge = jest.fn<(badge: BadgeContent, action: BadgeAction) => Promise<void>>().mockResolvedValue(undefined);
+
+jest.mock("@/hooks/scanner/useBadgeOutput", () => ({
+  __esModule: true,
+  useBadgeOutput: () => ({ outputBadge: mockOutputBadge, printerConnected: true }),
 }));
 
 jest.mock("@/hooks/scanner/useTsplPrinter", () => ({
@@ -136,6 +144,33 @@ describe("Scanner workspace and attendees pages", () => {
     expect(screen.queryByRole("button", { name: /Revert Check-In/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reprint Badge" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download Badge" })).toBeInTheDocument();
+  });
+
+  it("starts fetching the badge before Print Badge and reuses the pending request", async () => {
+    const badge = { fullName: "Ada Lovelace", categoryName: "Speaker", qrPayload: "badge-qr" };
+    const pendingBadge = Promise.withResolvers<BadgeContent>();
+    mockApiClient.getBadgeContent.mockReturnValueOnce(pendingBadge.promise);
+    mockApiClient.evaluateTicket.mockReturnValueOnce(
+      Promise.resolve({
+        ticket: { fullName: "Ada Lovelace" },
+        result: { status: "SUCCESS" },
+      })
+    );
+
+    const ScannerWorkspacePage = (await import("@/app/scanner/page")).default;
+    render(<ScannerWorkspacePage />);
+    await act(async () => {
+      mockScanner.onCodeDetected?.("ticket-1/signature");
+    });
+
+    expect(mockApiClient.getBadgeContent).toHaveBeenCalledWith("ticket-1");
+    fireEvent.click(screen.getByRole("button", { name: "Print Badge" }));
+    expect(mockApiClient.getBadgeContent).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      pendingBadge.resolve(badge);
+    });
+    expect(mockOutputBadge).toHaveBeenCalledWith(badge, "print");
   });
 
   it("ignores stale attendee search responses that resolve out of order and surfaces failed manual check-in", async () => {

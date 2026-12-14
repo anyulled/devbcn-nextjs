@@ -166,6 +166,11 @@ describe("Scanner UI components", () => {
     fireEvent.change(screen.getByTestId("label-preset-select"), { target: { value: "100x50" } });
     expect(mockPrinterContext.setLabelPresetId).toHaveBeenCalledWith("100x50");
 
+    const labelSelector = screen.getByRole("combobox", { name: "Label size" });
+    expect(within(labelSelector).getByRole("option", { name: "50×100 mm" })).toHaveValue("50x100");
+    fireEvent.change(labelSelector, { target: { value: "50x100" } });
+    expect(mockPrinterContext.setLabelPresetId).toHaveBeenLastCalledWith("50x100");
+
     fireEvent.change(screen.getByTestId("printer-transport-select"), { target: { value: "usb" } });
     expect(mockPrinterContext.setSelectedTransport).toHaveBeenCalledWith("usb");
 
