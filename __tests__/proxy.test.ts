@@ -78,6 +78,16 @@ describe("middleware", () => {
 });
 
 describe("unknown top-level routes", () => {
+  it("passes top-level files through to Next.js", async () => {
+    const request = {
+      nextUrl: new URL("https://www.devbcn.com/archive.tar.gz"),
+      url: "https://www.devbcn.com/archive.tar.gz",
+      headers: new Headers(),
+    } as unknown as NextRequest;
+    const response = await proxy(request);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("returns a real markdown 404 for an invalid edition path", async () => {
     const request = {
       nextUrl: new URL("https://www.devbcn.com/not-an-edition"),
