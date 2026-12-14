@@ -11,6 +11,7 @@ import { getFeaturedSpeakers, getSpeakers } from "@/hooks/useSpeakers";
 import { generateEventSchema, generateOrganizationSchema, serializeJsonLd } from "@/lib/shared/jsonld";
 import type { Metadata } from "next";
 import Script from "next/script";
+import Link from "next/link";
 import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
 
 interface PageProps {
@@ -31,6 +32,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: `DevBcn ${year} - Barcelona Developers Conference`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}.md` } },
     description: `Join DevBcn ${year}, Barcelona's biggest developer conference on ${eventDate} at ${config.venue.name}. Explore cutting-edge talks, workshops, and networking opportunities.`,
     keywords: [
       `DevBcn ${year}`,
@@ -87,6 +89,24 @@ export default async function Page({ params }: Readonly<PageProps>) {
     <>
       <Script id="event-jsonld" type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventSchema) }} />
       <Script id="organization-jsonld" type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(organizationSchema) }} />
+      <noscript>
+        <section className="container">
+          <h1>DevBcn {year}: Barcelona Developers Conference</h1>
+          <p>
+            DevBcn brings developers and technology communities together in Barcelona to share experience, learn from practitioners, and meet other people
+            working in software. This page presents the {year} edition of the conference.
+          </p>
+          <p>
+            The event took place at {config.venue.name} on {formatEventDateRange(config.event.startDay, config.event.endDay)}. Its programme covered{" "}
+            {config.tracks}.
+          </p>
+          <p>
+            Explore the <a href={`/${year}/speakers`}>speakers</a>, <a href={`/${year}/talks`}>talks</a>, and <a href={`/${year}/schedule`}>schedule</a> from
+            this edition. Visit the <Link href="/">DevBcn homepage</Link> for information about the current conference or contact the organisers at{" "}
+            <a href={`mailto:${config.email}`}>{config.email}</a>.
+          </p>
+        </section>
+      </noscript>
       <Section1 year={year} />
       <Section2 eventDate={config.event.startDay.toISOString()} showCountdown={config.showCountdown} />
       <Section3 year={year} />

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   title: "Travel - DevBcn 2027",
   description,
   keywords: ["DevBcn 2027 travel", "Barcelona travel", "World Trade Center Barcelona", "public transport barcelona"],
-  alternates: { canonical: "https://www.devbcn.com/2027/travel" },
+  alternates: { canonical: "https://www.devbcn.com/2027/travel", types: { "text/markdown": "/2027/travel.md" } },
   openGraph: {
     title,
     description,

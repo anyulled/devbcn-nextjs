@@ -51,6 +51,7 @@ export async function generateMetadata({ params }: SpeakerDetailProps): Promise<
 
   return {
     title: `${speaker.fullName} - DevBcn ${year} Speaker`,
+    alternates: { types: { "text/markdown": `/${year}/speakers/${encodeURIComponent(speakerId)}.md` } },
     description: `${speaker.tagLine}. ${speaker.fullName} is speaking at DevBcn ${year} with ${sessionsText}. ${bioPreview}`,
     keywords: [speaker.fullName, `DevBcn ${year}`, "conference speaker", "tech speaker", speaker.tagLine, "barcelona developer conference"],
     openGraph: {

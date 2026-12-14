@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title,
   description,
   keywords: ["DevBcn 2027 AMA", "Ask Me Anything Barcelona", "developer Q&A", "conference speakers"],
-  alternates: { canonical: "https://www.devbcn.com/2027/ama" },
+  alternates: { canonical: "https://www.devbcn.com/2027/ama", types: { "text/markdown": "/2027/ama.md" } },
   openGraph: {
     title,
     description,

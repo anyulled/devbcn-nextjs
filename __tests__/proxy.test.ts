@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import type { NextRequest } from "next/server";
 
 import { proxy } from "@/proxy";
@@ -74,5 +74,59 @@ describe("middleware", () => {
     expect(body).toContain("self.registration.unregister()");
     expect(body).toContain("caches.delete(cacheName)");
     expect(body).not.toContain('importScripts("/workbox-');
+  });
+});
+
+describe("unknown top-level routes", () => {
+  it("returns a real markdown 404 for an invalid edition path", async () => {
+    const request = {
+      nextUrl: new URL("https://www.devbcn.com/not-an-edition"),
+      url: "https://www.devbcn.com/not-an-edition",
+      headers: new Headers({ accept: "text/markdown" }),
+    } as unknown as NextRequest;
+    const response = await proxy(request);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type")).toContain("text/markdown");
+    expect(await response.text()).toContain("# Page not found");
+  });
+});
+
+describe("speaker and talk existence checks", () => {
+  it("returns 404 when a lookup reports that a talk does not exist", async () => {
+    const fetchSpy = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ ids: [] }), { status: 200 }));
+    const request = {
+      nextUrl: new URL("https://www.devbcn.com/2026/talks/missing"),
+      url: "https://www.devbcn.com/2026/talks/missing",
+      headers: new Headers({ accept: "text/markdown" }),
+    } as unknown as NextRequest;
+    const response = await proxy(request);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain("# Page not found");
+    fetchSpy.mockRestore();
+  });
+
+  it("allows an existing speaker without returning a 404", async () => {
+    const fetchSpy = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ ids: ["present"] }), { status: 200 }));
+    const request = {
+      nextUrl: new URL("https://www.devbcn.com/2026/speakers/present"),
+      url: "https://www.devbcn.com/2026/speakers/present",
+      headers: new Headers(),
+    } as unknown as NextRequest;
+    const response = await proxy(request);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    fetchSpy.mockRestore();
+  });
+
+  it("does not report a missing page when the lookup fails", async () => {
+    const fetchSpy = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const request = {
+      nextUrl: new URL("https://www.devbcn.com/2026/speakers/example"),
+      url: "https://www.devbcn.com/2026/speakers/example",
+      headers: new Headers(),
+    } as unknown as NextRequest;
+    const response = await proxy(request);
+    expect(response.status).toBe(503);
+    fetchSpy.mockRestore();
   });
 });

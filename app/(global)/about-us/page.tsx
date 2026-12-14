@@ -3,6 +3,11 @@ import TeamMemberCard from "@/components/layout/TeamMemberCard";
 import CTASection from "@/components/sections/CTASection";
 import { getCurrentEditionConfig } from "@/config/editions";
 import { teamMembers } from "@/team/TeamMembers";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  alternates: { types: { "text/markdown": "https://www.devbcn.com/about-us.md" } },
+};
 
 export default function AboutUs() {
   const eventData = getCurrentEditionConfig();

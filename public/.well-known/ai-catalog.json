@@ -1,0 +1,22 @@
+{
+  "specVersion": "1.0",
+  "entries": [
+    {
+      "identifier": "urn:air:devbcn.com:server:conference",
+      "displayName": "DevBcn Conference",
+      "type": "application/mcp-server-card+json",
+      "url": "https://www.devbcn.com/mcp/server-card",
+      "capabilities": ["conference_information"],
+      "description": "Read official public information about DevBcn editions.",
+      "representativeQueries": ["When is DevBcn?", "Who is speaking at DevBcn?", "How much are DevBcn tickets?"]
+    },
+    {
+      "identifier": "urn:air:devbcn.com:agent:conference",
+      "displayName": "DevBcn Conference Information",
+      "type": "application/a2a-agent-card+json",
+      "url": "https://www.devbcn.com/.well-known/agent-card.json",
+      "description": "Find public conference details using keyword search.",
+      "representativeQueries": ["When is DevBcn?", "Show DevBcn sponsors"]
+    }
+  ]
+}

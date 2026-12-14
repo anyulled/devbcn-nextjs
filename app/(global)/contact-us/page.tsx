@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   title: "Contact Us",
   description: "Get in touch with the DevBcn team. Have questions about the conference, sponsorship, or speaking? We're here to help.",
   keywords: ["contact", "DevBcn", "support", "sponsorship inquiry", "speaker support"],
+  alternates: { types: { "text/markdown": "https://www.devbcn.com/contact-us.md" } },
 };
 
 export default function Contact() {

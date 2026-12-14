@@ -59,6 +59,7 @@ export async function generateMetadata({ params }: CompanyJobOffersPageProps): P
 
   return {
     title: `${company.name} - Job Offers at DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/job-offers/${encodeURIComponent(companySlug)}.md` } },
     description: `${descriptionPreview} ${positionsText} available. Apply now!`,
     keywords: [company.name, `DevBcn ${year}`, "job offers", "tech jobs", "developer jobs", "barcelona jobs", "software engineer"],
     openGraph: {

@@ -3,6 +3,40 @@ import withPWAInit from "@ducanh2912/next-pwa";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   cacheComponents: true,
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/", destination: "/index.md", has: [{ type: "header", key: "accept", value: "(.*)text/markdown(.*)" }] },
+        { source: "/:year/speakers.md", destination: "/markdown/:year/speakers" },
+        { source: "/:year/talks.md", destination: "/markdown/:year/talks" },
+        { source: "/:year/schedule.md", destination: "/markdown/:year/schedule" },
+        { source: "/:year/pricing-plan.md", destination: "/markdown-pricing/:year" },
+        { source: "/:year/job-offers.md", destination: "/markdown-jobs/:year" },
+        { source: "/:year/job-offers/:company.md", destination: "/markdown-jobs/:year/:company" },
+        { source: "/:year/speakers/:id.md", destination: "/markdown/:year/speakers/:id" },
+        { source: "/:year/talks/:id.md", destination: "/markdown/:year/talks/:id" },
+        { source: "/:year/tags/:tag.md", destination: "/markdown-tags/:year/:tag" },
+      ],
+      afterFiles: [
+        { source: "/:year/diversity.md", destination: "/markdown-historic/:year/diversity" },
+        { source: "/:year/travel.md", destination: "/markdown-historic/:year/travel" },
+        { source: "/:year/cfp.md", destination: "/markdown-historic/:year/cfp" },
+        { source: "/:year/sponsorship.md", destination: "/markdown-historic/:year/sponsorship" },
+        { source: "/:year/convince-your-boss.md", destination: "/markdown-historic/:year/convince-your-boss" },
+      ],
+    };
+  },
+  async headers() {
+    return [
+      {
+        source: "/",
+        headers: [
+          { key: "Vary", value: "Accept" },
+          { key: "Link", value: '</sitemap.xml>; rel="sitemap", </index.md>; rel="alternate"; type="text/markdown"' },
+        ],
+      },
+    ];
+  },
   images: {
     dangerouslyAllowSVG: true,
     contentDispositionType: "inline",

@@ -1,0 +1,57 @@
+import { CURRENT_EDITION, getEditionConfig, isValidEditionYear } from "@/config/editions";
+import { getSpeakers } from "@/hooks/useSpeakers";
+import { getTalks } from "@/hooks/useTalks";
+import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
+
+export const CONFERENCE_DATA_SECTIONS = ["event", "tickets", "speakers", "talks", "sponsors"] as const;
+export type ConferenceDataSection = (typeof CONFERENCE_DATA_SECTIONS)[number];
+
+export function isConferenceDataSection(value: string): value is ConferenceDataSection {
+  return CONFERENCE_DATA_SECTIONS.some((section) => section === value);
+}
+
+export async function getConferenceData(section: ConferenceDataSection, year: string = CURRENT_EDITION): Promise<unknown> {
+  if (!isValidEditionYear(year)) throw new RangeError("Unknown conference edition");
+  const edition = getEditionConfig(year);
+  switch (section) {
+    case "event":
+      return {
+        year,
+        name: edition.title,
+        theme: edition.theme,
+        start: edition.event.startDay,
+        end: edition.event.endDay,
+        venue: edition.venue.name,
+        tracks: edition.tracks,
+        url: `https://www.devbcn.com/${year}`,
+      };
+    case "tickets":
+      return { year, url: edition.tickets.url, categories: edition.tickets.categories };
+    case "speakers":
+      if (edition.hideSpeakers) return { year, published: false, speakers: [] };
+      return {
+        year,
+        published: true,
+        speakers: (await getSpeakers(year, { strict: true })).map(({ id, fullName, bio, tagLine, profilePicture, links }) => ({
+          id,
+          fullName,
+          bio,
+          tagLine,
+          profilePicture,
+          links,
+        })),
+      };
+    case "talks":
+      if (edition.hideTalks) return { year, published: false, talks: [] };
+      return {
+        year,
+        published: true,
+        talks: (await getTalks(year, { strict: true }))
+          .flatMap((group) => group.sessions)
+          .filter((talk) => !talk.isServiceSession)
+          .map(({ id, title, description, startsAt, endsAt, speakers, room }) => ({ id, title, description, startsAt, endsAt, speakers, room })),
+      };
+    case "sponsors":
+      return { year, sponsors: await getSponsorsForEdition(year, { strict: true }) };
+  }
+}

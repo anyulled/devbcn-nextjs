@@ -53,6 +53,7 @@ export async function generateMetadata({ params }: Readonly<TagPageProps>): Prom
 
   return {
     title: `Talks tagged "${displayTag}" - DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/tags/${encodeURIComponent(tag)}.md` } },
     description: `Browse all sessions tagged with ${displayTag} at DevBcn ${year}`,
   };
 }

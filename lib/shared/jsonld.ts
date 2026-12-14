@@ -20,9 +20,37 @@ export function generateOrganizationSchema(): WithContext<Organization> {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "DevBcn",
+    description: "DevBcn is a developer conference in Barcelona, bringing software communities together for talks and networking.",
+    legalName: "CONFERENCIA DEVBCN SL",
     url: "https://www.devbcn.com",
     logo: "https://www.devbcn.com/assets/img/logo/logo.png",
+    email: "info@devbcn.com",
+    taxID: "B72617129",
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: "C/ Blai Net 42, P. 3",
+      postalCode: "08830",
+      addressLocality: "Sant Boi de Llobregat",
+      addressRegion: "Barcelona",
+      addressCountry: "ES",
+    },
     sameAs: ["https://twitter.com/dev_bcn", "https://www.linkedin.com/company/devbcn", "https://github.com/dev-bcn"],
+  };
+}
+
+export function generateConferenceOverviewSchema(config: EditionConfig): WithContext<Event> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: `DevBcn ${config.edition} - Barcelona Developers Conference`,
+    description: `DevBcn ${config.edition} brings developers together for talks and networking.`,
+    startDate: config.event.startDay.toISOString(),
+    endDate: config.event.endDay.toISOString(),
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { "@type": "Place", name: config.venue.name },
+    organizer: { "@type": "Organization", name: "DevBcn", url: "https://www.devbcn.com" },
+    url: `https://www.devbcn.com/${config.edition}`,
   };
 }
 
@@ -89,12 +117,12 @@ export function generateEventSchema(config: EditionConfig, year: string, speaker
 /**
  * Shared helper to map speaker types to Person schema
  */
-function mapSpeakerToPersonSchema(speaker: Speaker | TalkSpeaker, year: string, baseUrl: string): Person {
+function mapSpeakerToPersonSchema(speaker: Speaker | TalkSpeaker, year: string, baseUrl: string): Exclude<Person, string> {
   const isFullSpeaker = "fullName" in speaker;
   const name = isFullSpeaker ? speaker.fullName : speaker.name;
   const id = speaker.id;
 
-  const person: Person = {
+  const person: Exclude<Person, string> = {
     "@type": "Person",
     name,
     url: `${baseUrl}/${year}/speakers/${id}`,
@@ -122,7 +150,7 @@ export function generatePersonSchema(speaker: Speaker, year: string): WithContex
   const baseUrl = "https://www.devbcn.com";
   const personSchema = mapSpeakerToPersonSchema(speaker, year, baseUrl);
 
-  return Object.assign({ "@context": "https://schema.org" as const }, personSchema) as WithContext<Person>;
+  return { "@context": "https://schema.org", ...personSchema } as WithContext<Person>;
 }
 
 /**

@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: `Sponsorship - DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/sponsorship.md` } },
     description: `Partner with DevBcn ${year}, Barcelona's biggest developer conference on ${eventDate} at ${config.venue.name}. Explore sponsorship opportunities.`,
     keywords: [`DevBcn ${year} sponsorship`, "conference sponsor", "tech partnership barcelona", "developer community"],
     openGraph: {

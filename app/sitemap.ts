@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 1,
   });
 
-  const staticPages = ["about-us", "code-of-conduct"];
+  const staticPages = ["about-us", "code-of-conduct", "privacy"];
   for (const page of staticPages) {
     urls.push({
       url: `${baseUrl}/${page}`,
