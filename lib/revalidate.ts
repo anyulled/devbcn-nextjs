@@ -3,14 +3,14 @@ import { CURRENT_EDITION, isValidEditionYear } from "@/config/editions";
 
 export const SCHEDULE_CACHE_LIFE = {
   stale: 300,
-  revalidate: 1800,
-  expire: 86400,
+  revalidate: 86400,
+  expire: 604800,
 } as const;
 
 export const DEFAULT_EDITION_CACHE_LIFE = {
   stale: 900,
-  revalidate: 3600,
-  expire: 86400,
+  revalidate: 86400,
+  expire: 604800,
 } as const;
 
 export type EditionCacheLifeProfile = typeof SCHEDULE_CACHE_LIFE | typeof DEFAULT_EDITION_CACHE_LIFE;
