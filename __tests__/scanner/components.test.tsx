@@ -163,11 +163,12 @@ describe("Scanner UI components", () => {
         .map((option) => option.textContent)
     ).toEqual(["Bluetooth (BLE)", "USB (WebUSB)"]);
 
-    fireEvent.change(screen.getByTestId("label-preset-select"), { target: { value: "100x50" } });
-    expect(mockPrinterContext.setLabelPresetId).toHaveBeenCalledWith("100x50");
-
     const labelSelector = screen.getByRole("combobox", { name: "Label size" });
-    expect(within(labelSelector).getByRole("option", { name: "50×100 mm" })).toHaveValue("50x100");
+    expect(
+      within(labelSelector)
+        .getAllByRole("option")
+        .map((option) => option.textContent)
+    ).toEqual(["4×6 in (102×152 mm)", "50×100 mm"]);
     fireEvent.change(labelSelector, { target: { value: "50x100" } });
     expect(mockPrinterContext.setLabelPresetId).toHaveBeenLastCalledWith("50x100");
 

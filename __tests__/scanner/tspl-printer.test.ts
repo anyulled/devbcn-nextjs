@@ -62,17 +62,23 @@ describe("tspl-printer", () => {
     expect(readStoredLabelPreset()).toBe("4x6");
     expect(readStoredPrinterTransport()).toBeNull();
 
-    writeStoredLabelPreset("100x50");
+    writeStoredLabelPreset("50x100");
     writeStoredPrinterTransport("usb");
-    expect(window.sessionStorage.getItem(SCANNER_LABEL_PRESET_STORAGE_KEY)).toBe("100x50");
+    expect(window.sessionStorage.getItem(SCANNER_LABEL_PRESET_STORAGE_KEY)).toBe("50x100");
     expect(window.sessionStorage.getItem(SCANNER_PRINTER_TRANSPORT_STORAGE_KEY)).toBe("usb");
-    expect(readStoredLabelPreset()).toBe("100x50");
+    expect(readStoredLabelPreset()).toBe("50x100");
     expect(readStoredPrinterTransport()).toBe("usb");
 
     window.sessionStorage.setItem(SCANNER_LABEL_PRESET_STORAGE_KEY, "invalid");
     window.sessionStorage.setItem(SCANNER_PRINTER_TRANSPORT_STORAGE_KEY, "invalid");
     expect(readStoredLabelPreset()).toBe("4x6");
     expect(readStoredPrinterTransport()).toBeNull();
+  });
+
+  it("migrates the former horizontal preset to the rotated 50×100 mm roll", () => {
+    window.sessionStorage.setItem(SCANNER_LABEL_PRESET_STORAGE_KEY, "100x50");
+    expect(readStoredLabelPreset()).toBe("50x100");
+    expect(window.sessionStorage.getItem(SCANNER_LABEL_PRESET_STORAGE_KEY)).toBe("50x100");
   });
 
   it("ignores an old COM / SPP transport preference", () => {

@@ -67,8 +67,8 @@ jest.mock("@/lib/scanner/label-renderer", () => ({
   __esModule: true,
   DEFAULT_LABEL_PRESET_ID: "4x6",
   getLabelPreset: (presetId: LabelPresetId) =>
-    presetId === "100x50"
-      ? { id: "100x50", label: "100×50 mm", widthPx: 800, heightPx: 400, widthMm: 100, heightMm: 50, gapMm: 2, dpi: 203 }
+    presetId === "50x100"
+      ? { id: "50x100", label: "50×100 mm", widthPx: 400, heightPx: 800, widthMm: 50, heightMm: 100, gapMm: 2, dpi: 203, printRotation: 90 }
       : { id: "4x6", label: "4×6 in (102×152 mm)", widthPx: 816, heightPx: 1216, widthMm: 102, heightMm: 152, gapMm: 3, dpi: 203 },
   renderDevBcnBadgeForPrint: () => Promise.resolve(document.createElement("canvas")),
   printDevBcnBadge: mockSystemPrint,
@@ -118,11 +118,11 @@ describe("Scanner hooks", () => {
     });
 
     act(() => {
-      result.current.setLabelPresetId("100x50");
+      result.current.setLabelPresetId("50x100");
       result.current.setSelectedTransport("usb");
     });
-    expect(result.current.labelPresetId).toBe("100x50");
-    expect(mockStoredState.preset).toBe("100x50");
+    expect(result.current.labelPresetId).toBe("50x100");
+    expect(mockStoredState.preset).toBe("50x100");
     expect(result.current.selectedTransport).toBe("usb");
     expect(mockStoredState.transport).toBe("usb");
 
@@ -142,7 +142,7 @@ describe("Scanner hooks", () => {
       expect.any(HTMLCanvasElement),
       expect.objectContaining({
         gapMm: 2,
-        dimensions: expect.objectContaining({ id: "100x50", widthMm: 100, heightMm: 50 }),
+        dimensions: expect.objectContaining({ id: "50x100", widthMm: 50, heightMm: 100 }),
       })
     );
 
