@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: JobOffersPageProps): Promise<
 
   return {
     title: `Job Opportunities - DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/job-offers.md` } },
     description: `Explore career opportunities from ${companyCount} companies at DevBcn ${year}. Find your next role in tech.`,
     keywords: [`DevBcn ${year} jobs`, "tech jobs barcelona", "developer jobs", "software engineer jobs", "conference job fair"],
     openGraph: {

@@ -28,6 +28,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const config = getEditionConfig(year);
   return {
     title: `Pricing Plan - ${config.title}`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/pricing-plan.md` } },
     description: `Ticket pricing and packages for DevBcn ${year}. Secure your spot for Barcelona's premier developer conference.`,
   };
 }

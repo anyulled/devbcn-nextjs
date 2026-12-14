@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "Pricing Plan - DevBcn 2027",
   description,
   keywords: ["DevBcn 2027 tickets", "DevBcn 2027 pricing", "developer conference barcelona tickets"],
-  alternates: { canonical: "https://www.devbcn.com/2027/pricing-plan" },
+  alternates: { canonical: "https://www.devbcn.com/2027/pricing-plan", types: { "text/markdown": "/2027/pricing-plan.md" } },
   openGraph: {
     title,
     description,

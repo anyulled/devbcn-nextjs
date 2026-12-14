@@ -2,7 +2,14 @@
 
 > DevBcn is the Barcelona Developers Conference taking place on 6-7 July 2027 at the World Trade Center, Barcelona, featuring tracks across Java & JVM, Cloud & DevOps, Frontend, Leadership, and AI & ML.
 
+## When to use this site
+
+Use this site for official information about DevBcn, including dates, venue, ticket prices, sponsorship, speakers, and talks. For structured data, call the public conference JSON API with a section and edition; MCP clients can use the conference information tool. A2A and NLWeb support keyword search without generated answers. Unannounced speakers and talks are not returned.
+
 ## 2027 Edition
+
+- [2027 edition index](https://www.devbcn.com/2027/llms.txt): Focused guide to the current edition.
+- [Ticket prices](https://www.devbcn.com/pricing.md): Published ticket phases and dates.
 
 - [DevBcn 2027 Home](https://www.devbcn.com/2027): Event overview, countdown, tracks, venue information, and sponsorship links.
 - [Sponsorship 2027](https://www.devbcn.com/2027/sponsorship): Sponsorship packages and opportunities for DevBcn 2027.
@@ -12,5 +19,14 @@
 
 ## About
 
+- [About DevBcn index](https://www.devbcn.com/about-us/llms.txt): Guide to the organization and policies.
 - [About Us](https://www.devbcn.com/about-us): Organizers, mission, and background of the Barcelona Developers Conference.
 - [Code of Conduct](https://www.devbcn.com/code-of-conduct): Community standards and event code of conduct.
+- [Privacy Policy](https://www.devbcn.com/privacy): Controller, personal data and rights.
+
+## Agent access
+
+- [Developer documentation](https://www.devbcn.com/developers.md): API and agent protocols.
+- [Authentication](https://www.devbcn.com/auth.md): Access to the public read-only interfaces.
+- [Conference MCP server](https://www.devbcn.com/mcp/server-card): Read public event, ticket, speaker, talk and sponsor information.
+- [Conference JSON API](https://www.devbcn.com/api/v1/conference?section=event): Read public edition information; supported sections are event, tickets, speakers, talks and sponsors.

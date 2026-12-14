@@ -121,6 +121,7 @@ export function buildHome2027Metadata(canonicalUrl: string): Metadata {
       type: "website",
       locale: "en_GB",
       siteName: "devbcn.com",
+      images: [{ url: "/2027/opengraph-image", alt: "DevBcn 2027" }],
     },
     twitter: {
       card: "summary_large_image",

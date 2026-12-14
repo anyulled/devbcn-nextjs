@@ -3,6 +3,8 @@ import "@testing-library/jest-dom";
 import "@testing-library/jest-dom/jest-globals";
 import { render, screen } from "@testing-library/react";
 import type { Speaker } from "@/hooks/types";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 // Mock config BEFORE imports
 jest.mock("@/config/editions", () => ({
@@ -116,7 +118,11 @@ describe("Year Index Page", () => {
   it("renders all sections with correct props", async () => {
     const Page = (await import("@/app/[year]/page")).default;
     const result = await Page({ params });
-    render(result);
+    const { children } = result.props as {
+      children: [ReactElement, { props: { children: { type: (props: { year: string }) => Promise<ReactElement>; props: { year: string } } } }];
+    };
+    const deferredContent = children[1].props.children;
+    render(await deferredContent.type(deferredContent.props));
 
     expect(screen.getByTestId("section1")).toHaveTextContent("Section 1 2025");
     expect(await screen.findByTestId("section2")).toHaveTextContent("Section 2 2025-07-10T00:00:00.000Z countdown");
@@ -124,6 +130,16 @@ describe("Year Index Page", () => {
     expect(await screen.findByTestId("section4")).toBeInTheDocument();
     expect(await screen.findByTestId("section5")).toHaveTextContent("Section 5 2025 1 speakers (1 total)");
     expect(await screen.findByTestId("section6")).toHaveTextContent("Section 6 Test Venue 2025-07-10T00:00:00.000Z");
+  });
+
+  it("provides the no-script overview before loading external speaker data", async () => {
+    const Page = (await import("@/app/[year]/page")).default;
+    const result = await Page({ params });
+    const { children } = result.props as { children: [ReactElement, ReactElement] };
+    const overview = children[0];
+
+    expect(overview.type).toBe("noscript");
+    expect(renderToStaticMarkup(overview)).toContain("2025");
   });
 
   it("generates correct metadata", async () => {

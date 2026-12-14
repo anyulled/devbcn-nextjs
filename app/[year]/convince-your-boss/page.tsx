@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     getEditionConfig(year);
     return {
       title: `Convince Your Boss - DevBcn ${year}`,
+      alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/convince-your-boss.md` } },
       description: `Generate a letter to help you request approval to attend DevBcn ${year}.`,
     };
   } catch {

@@ -19,6 +19,8 @@ function getQuickLinks(currentYear: string, basePath: string, hideSpeakers: bool
       { label: `Sponsorship ${currentYear}`, href: `${basePath}/sponsorship` },
       { label: "About DevBcn", href: "/about-devbcn" },
       { label: "Code of Conduct", href: "/code-of-conduct" },
+      { label: "Developer API", href: "/developers" },
+      { label: "Privacy Policy", href: "/privacy" },
     ];
   }
 
@@ -31,8 +33,12 @@ function getQuickLinks(currentYear: string, basePath: string, hideSpeakers: bool
     links.push({ label: "Talks", href: `${basePath}/talks` });
   }
 
-  links.push({ label: `Sponsorship ${currentYear}`, href: `${basePath}/sponsorship` });
-  links.push({ label: "About Us", href: "/about-us" });
+  links.push(
+    { label: `Sponsorship ${currentYear}`, href: `${basePath}/sponsorship` },
+    { label: "About Us", href: "/about-us" },
+    { label: "Developer API", href: "/developers" },
+    { label: "Privacy Policy", href: "/privacy" }
+  );
   return links;
 }
 

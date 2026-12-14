@@ -127,15 +127,17 @@ async function getSponsorsForEditionCached(normalizedEdition: string): Promise<S
  * Fetches all sponsors for a specific edition from Supabase and
  * formats them into the legacy Sponsors object structure expected by Section4.
  */
-export async function getSponsorsForEdition(edition: string): Promise<Sponsors> {
+export async function getSponsorsForEdition(edition: string, options?: { strict?: boolean }): Promise<Sponsors> {
   if (!getPublicClient()) {
+    if (options?.strict) throw new Error("Public Supabase client is not configured");
     return { ...EMPTY_SPONSORS };
   }
   const normalizedEdition = getEditionYearForCache(edition);
   try {
     return await getSponsorsForEditionCached(normalizedEdition);
   } catch (error) {
-    console.error("Falling back to empty sponsors for edition", normalizedEdition, error);
+    console.error("Failed to fetch sponsors for edition", normalizedEdition, error);
+    if (options?.strict) throw error;
     return { ...EMPTY_SPONSORS };
   }
 }
@@ -235,14 +237,16 @@ async function getJobOffersForEditionCached(normalizedEdition: string): Promise<
 /**
  * Fetches all companies (sponsors) that have job offers for a specific edition.
  */
-export async function getJobOffersForEdition(edition: string): Promise<Company[]> {
+export async function getJobOffersForEdition(edition: string, options?: { strict?: boolean }): Promise<Company[]> {
   if (!getPublicClient()) {
+    if (options?.strict) throw new Error("Public Supabase client is not configured");
     return [];
   }
   const normalizedEdition = getEditionYearForCache(edition);
   try {
     return await getJobOffersForEditionCached(normalizedEdition);
   } catch (error) {
+    if (options?.strict) throw error;
     console.error("Falling back to empty job offers for edition", normalizedEdition, error);
     return [];
   }
@@ -296,14 +300,16 @@ async function getCompanyJobOffersForEditionBySlugCached(normalizedEdition: stri
 /**
  * Fetches a single company and its job offers for a specific edition using the company slug.
  */
-export async function getCompanyJobOffersForEditionBySlug(edition: string, companySlug: string): Promise<Company | null> {
+export async function getCompanyJobOffersForEditionBySlug(edition: string, companySlug: string, options?: { strict?: boolean }): Promise<Company | null> {
   if (!getPublicClient()) {
+    if (options?.strict) throw new Error("Public Supabase client is not configured");
     return null;
   }
   const normalizedEdition = getEditionYearForCache(edition);
   try {
     return await getCompanyJobOffersForEditionBySlugCached(normalizedEdition, companySlug);
   } catch (error) {
+    if (options?.strict) throw error;
     console.error("Falling back to null company job offers", normalizedEdition, companySlug, error);
     return null;
   }

@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isValidEditionYear } from "@/config/editions/types";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveScannerSessionSecret, SCANNER_COOKIE_NAME, verifyScannerSessionToken } from "@/lib/scanner/auth";
 
@@ -163,8 +164,99 @@ async function handleScannerRoute(request: NextRequest, pathname: string): Promi
   return NextResponse.next();
 }
 
+function notFoundResponse(request: NextRequest): NextResponse {
+  const markdown = request.headers.get("accept")?.includes("text/markdown");
+  const body = markdown
+    ? "# Page not found\n\nThe requested page does not exist. See https://www.devbcn.com/sitemap.xml for available pages.\n"
+    : '<!doctype html><html lang="en"><head><title>Page not found | DevBcn</title><meta name="robots" content="noindex"></head><body><main><h1>Page not found</h1><p>The requested page does not exist.</p><a href="/">Go to the DevBcn homepage</a></main></body></html>';
+  return new NextResponse(body, {
+    status: 404,
+    headers: {
+      "Content-Type": markdown ? "text/markdown; charset=utf-8" : "text/html; charset=utf-8",
+      Vary: "Accept",
+      "X-Robots-Tag": "noindex",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function handleTopLevelRoute(request: NextRequest, pathname: string): NextResponse | null {
+  const segments = pathname.slice(1).split("/");
+  const dot = segments[0].indexOf(".", 1);
+  if (segments.length === 1 && dot > 0 && dot < segments[0].length - 1) return NextResponse.next();
+
+  if (/^\/[^/.]+\/?$/.test(pathname)) {
+    const segment = pathname.split("/")[1];
+    const publicPages = new Set([
+      "about-devbcn",
+      "about-us",
+      "code-of-conduct",
+      "contact-us",
+      "conditions",
+      "developers",
+      "kcd",
+      "sw-reset",
+      "pricing",
+      "privacy",
+      "mcp",
+      "a2a",
+      "ask",
+    ]);
+    if (isValidEditionYear(segment) || publicPages.has(segment)) return NextResponse.next();
+    if (segment !== "admin" && segment !== "sponsor" && segment !== "auth") {
+      return notFoundResponse(request);
+    }
+  }
+  return null;
+}
+
+function isAllowedContentHost(hostname: string): boolean {
+  return hostname === "www.devbcn.com" || hostname === "devbcn.com" || hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".vercel.app");
+}
+
+async function checkContentRoute(request: NextRequest, pathname: string): Promise<NextResponse | null> {
+  const match = /^\/(\d{4})\/(speakers|talks)\/([^/]+)\/?$/.exec(pathname);
+  if (!match) return null;
+  if (match[3].endsWith(".md")) return NextResponse.next();
+  if (!isValidEditionYear(match[1])) return notFoundResponse(request);
+  const origin = new URL(request.url);
+  if (!isAllowedContentHost(origin.hostname)) return new NextResponse("Invalid host", { status: 400 });
+  const lookup = new URL("/api/content-index", origin);
+  try {
+    lookup.searchParams.set("year", match[1]);
+    lookup.searchParams.set("kind", match[2]);
+    const id = decodeURIComponent(match[3]);
+    const response = await fetch(lookup, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return new NextResponse("Conference information temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+    const body = (await response.json()) as { ids?: unknown };
+    if (!Array.isArray(body.ids) || !body.ids.every((entry: unknown) => typeof entry === "string")) {
+      return new NextResponse("Conference information temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
+    return body.ids.includes(id) ? NextResponse.next() : notFoundResponse(request);
+  } catch (error) {
+    console.error("Conference content check failed", error);
+    return new NextResponse("Conference information temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+function handleBotHome(request: NextRequest): NextResponse {
+  const accept = request.headers.get("accept") ?? "";
+  if (!accept.includes("text/html") && accept.includes("*/*")) {
+    return NextResponse.redirect(new URL("/index.md", request.url), {
+      status: 307,
+      headers: { "Cache-Control": "private, no-store", Vary: "Accept, User-Agent" },
+    });
+  }
+  return NextResponse.next();
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
+
+  if (pathname === "/") return handleBotHome(request);
+
+  const contentResponse = await checkContentRoute(request, pathname);
+  if (contentResponse) return contentResponse;
 
   if (pathname === "/scanner" || pathname.startsWith("/scanner/") || pathname.startsWith("/api/scanner/")) {
     return handleScannerRoute(request, pathname);
@@ -198,11 +290,23 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     });
   }
 
+  const topLevelResponse = handleTopLevelRoute(request, pathname);
+  if (topLevelResponse) return topLevelResponse;
   return updateSupabaseSession(request);
 }
 
 export const config = {
   matcher: [
+    "/:year/speakers/:id",
+    "/:year/talks/:id",
+    {
+      source: "/",
+      has: [
+        { type: "header", key: "user-agent", value: ".*(Claude-User|Perplexity-User|ChatGPT-User).*" },
+        { type: "header", key: "accept", value: ".*[*]/[*].*" },
+      ],
+    },
+    "/((?!2023$|2024$|2025$|2026$|2027$|about-devbcn$|about-us$|code-of-conduct$|contact-us$|conditions$|developers$|kcd$|sw-reset$|pricing$|privacy$|mcp$|a2a$|ask$|admin$|sponsor$|auth$|scanner$)[^/.]+)",
     "/admin/:path*",
     "/sponsor/:path*",
     "/auth/:path*",

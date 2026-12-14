@@ -21,6 +21,7 @@ export async function generateMetadata({ params }: CFPProps): Promise<Metadata> 
 
   return {
     title: `Call for Papers - DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/cfp.md` } },
     description: `Meet the CFP committee for DevBcn ${year}. Learn about the review process and submit your talk proposal.`,
     keywords: [`DevBcn ${year} CFP`, "call for papers", "submit talk", "conference speakers", "barcelona developer conference"],
     openGraph: {

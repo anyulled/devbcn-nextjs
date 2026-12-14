@@ -51,6 +51,7 @@ export async function generateMetadata({ params }: Readonly<PageProps>): Promise
     },
     alternates: {
       canonical: `https://www.devbcn.com/${year}/mentoring`,
+      types: { "text/markdown": `https://www.devbcn.com/${year}/mentoring.md` },
     },
   };
 }

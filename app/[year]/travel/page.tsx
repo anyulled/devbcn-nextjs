@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: `Travel to Barcelona - DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `https://www.devbcn.com/${year}/travel.md` } },
     description: `How to get to DevBcn ${year} at the ${editionConfig.venue.name}. Information about public transport, parking, and venue access.`,
     keywords: [`DevBcn ${year} travel`, "Barcelona travel", "World Trade Center Barcelona", "public transport barcelona"],
     openGraph: {

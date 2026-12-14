@@ -1,0 +1,20 @@
+{
+  "name": "DevBcn Conference Information",
+  "description": "Find public information about DevBcn editions by topic and year using keyword search.",
+  "url": "https://www.devbcn.com/a2a",
+  "version": "1.0.0",
+  "protocolVersion": "0.2.6",
+  "preferredTransport": "JSONRPC",
+  "capabilities": { "streaming": false, "pushNotifications": false },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    {
+      "id": "conference-information",
+      "name": "Conference information",
+      "description": "Look up event details, tickets, speakers, talks, and sponsors.",
+      "tags": ["conference", "events"],
+      "examples": ["When is DevBcn 2027?", "Show DevBcn sponsors"]
+    }
+  ]
+}

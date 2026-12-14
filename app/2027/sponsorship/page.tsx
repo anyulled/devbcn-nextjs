@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   title: "Sponsorship - DevBcn 2027",
   description,
   keywords: ["DevBcn 2027 sponsorship", "conference sponsor", "tech partnership barcelona", "developer community"],
-  alternates: { canonical: "https://www.devbcn.com/2027/sponsorship" },
+  alternates: { canonical: "https://www.devbcn.com/2027/sponsorship", types: { "text/markdown": "/2027/sponsorship.md" } },
   openGraph: {
     title,
     description,

@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: TalksProps): Promise<Metadata
 
   return {
     title: `Talks & Sessions - DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `/${year}/talks.md` } },
     description: `Explore ${talkCount} talks and sessions at DevBcn ${year}. From beginner to advanced topics across multiple tracks.`,
     keywords: [`DevBcn ${year} talks`, "conference sessions", "tech talks", "developer sessions", "barcelona developer conference"],
     openGraph: {

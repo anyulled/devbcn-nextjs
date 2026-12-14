@@ -1,4 +1,5 @@
 import ClientLayout from "@/components/layout/ClientLayout";
+import ConferenceWebMcp from "@/components/agents/ConferenceWebMcp";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
@@ -103,6 +104,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png" />
       </head>
       <body className={`${figtree.variable} ${grotesk.variable} ${edition2027FontClasses} homepage8-body`}>
+        <ConferenceWebMcp />
         <ClientLayout>{children}</ClientLayout>
         {shouldEnableVercelTelemetry ? (
           <>

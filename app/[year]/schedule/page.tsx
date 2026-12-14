@@ -22,6 +22,7 @@ export async function generateMetadata({ params }: ScheduleProps): Promise<Metad
 
   return {
     title: `Schedule - DevBcn ${year}`,
+    alternates: { types: { "text/markdown": `/${year}/schedule.md` } },
     description: `View the complete schedule for DevBcn ${year} on ${eventDate}. Plan your conference experience.`,
     keywords: [`DevBcn ${year} schedule`, "conference schedule", "event agenda", "barcelona developer conference"],
     openGraph: {
