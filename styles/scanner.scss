@@ -291,6 +291,11 @@
   margin: 0;
 }
 
+@page scanner-badge-50x100 {
+  size: 50mm 100mm;
+  margin: 0;
+}
+
 @media print {
   .scanner-badge-printing {
     margin: 0;
@@ -315,5 +320,11 @@
     page: scanner-badge-100x50;
     width: 100mm;
     height: 50mm;
+  }
+
+  .scanner-badge-print-sheet--50x100 {
+    page: scanner-badge-50x100;
+    width: 50mm;
+    height: 100mm;
   }
 }

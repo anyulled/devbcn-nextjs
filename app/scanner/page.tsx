@@ -17,6 +17,7 @@ interface ActiveScanState {
   rawCode: string;
   badgeLookup: boolean;
   evaluation: TicketAndCheckInResult;
+  badgeContent: Promise<BadgeContent | null> | null;
 }
 
 function buildFallbackBadge(activeScan: ActiveScanState): BadgeContent {
@@ -42,12 +43,14 @@ export default function ScannerWorkspacePage() {
 
   const busyRef = useRef<boolean>(false);
 
+  const loadBadgeContent = useCallback((ticketIdentifier: string) => apiClient.getBadgeContent(ticketIdentifier).catch(() => null), [apiClient]);
+
   const outputTicketBadge = useCallback(
     async (scanState: ActiveScanState, action: BadgeAction) => {
-      const badgeFromApi = await apiClient.getBadgeContent(scanState.ticketIdentifier).catch(() => null);
+      const badgeFromApi = await (scanState.badgeContent ?? loadBadgeContent(scanState.ticketIdentifier));
       await outputBadge(badgeFromApi ?? buildFallbackBadge(scanState), action);
     },
-    [apiClient, outputBadge]
+    [loadBadgeContent, outputBadge]
   );
 
   const handleCodeDetected = useCallback(
@@ -61,6 +64,7 @@ export default function ScannerWorkspacePage() {
           ticketIdentifier: "",
           rawCode,
           badgeLookup: false,
+          badgeContent: null,
           evaluation: {
             ticket: null,
             result: { status: "EMPTY_TICKET_CODE", message: "QR code is empty" },
@@ -82,6 +86,7 @@ export default function ScannerWorkspacePage() {
           rawCode: parsed.rawCode,
           badgeLookup,
           evaluation,
+          badgeContent: evaluation.ticket ? loadBadgeContent(parsed.ticketIdentifier) : null,
         });
       } catch (error) {
         setActionError(error instanceof Error ? error.message : "Failed to evaluate ticket");
@@ -90,7 +95,7 @@ export default function ScannerWorkspacePage() {
         setBusy(false);
       }
     },
-    [apiClient]
+    [apiClient, loadBadgeContent]
   );
 
   const scanner = useQrScanner({
@@ -156,14 +161,14 @@ export default function ScannerWorkspacePage() {
     try {
       await apiClient.revertCheckIn(activeScan.ticketIdentifier);
       const refreshed = await apiClient.evaluateTicket(activeScan.ticketIdentifier, activeScan.rawCode);
-      setActiveScan({ ...activeScan, evaluation: refreshed });
+      setActiveScan({ ...activeScan, evaluation: refreshed, badgeContent: refreshed.ticket ? loadBadgeContent(activeScan.ticketIdentifier) : null });
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Failed to revert check-in");
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [activeScan, apiClient]);
+  }, [activeScan, apiClient, loadBadgeContent]);
 
   const handleBadge = useCallback(
     async (action: BadgeAction) => {

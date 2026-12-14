@@ -1,5 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { DEFAULT_LABEL_DIMENSIONS, DEFAULT_LABEL_PRESET_ID, LABEL_PRESET_LIST, getLabelPreset, renderDevBcnBadgeToCanvas } from "@/lib/scanner/label-renderer";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import {
+  DEFAULT_LABEL_DIMENSIONS,
+  DEFAULT_LABEL_PRESET_ID,
+  LABEL_PRESET_LIST,
+  getLabelPreset,
+  printDevBcnBadge,
+  renderDevBcnBadgeForPrint,
+  renderDevBcnBadgeToCanvas,
+} from "@/lib/scanner/label-renderer";
 
 const toCanvasMock = jest.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined);
 
@@ -10,58 +18,42 @@ jest.mock("qrcode", () => ({
 
 interface MockCanvas2D {
   fillStyle: string;
-  strokeStyle: string;
-  lineWidth: number;
   font: string;
   textBaseline: string;
   fillRect: jest.Mock;
-  strokeRect: jest.Mock;
   fillText: jest.Mock;
   drawImage: jest.Mock;
-  save: jest.Mock;
-  restore: jest.Mock;
+  translate: jest.Mock;
+  rotate: jest.Mock;
   measureText: jest.Mock<(text: string) => { width: number }>;
 }
 
 function buildMockContext(): MockCanvas2D {
   return {
     fillStyle: "#000",
-    strokeStyle: "#000",
-    lineWidth: 1,
     font: "",
     textBaseline: "top",
     fillRect: jest.fn(),
-    strokeRect: jest.fn(),
     fillText: jest.fn(),
     drawImage: jest.fn(),
-    save: jest.fn(),
-    restore: jest.fn(),
+    translate: jest.fn(),
+    rotate: jest.fn(),
     measureText: jest.fn((text: string) => ({ width: text.length * 10 })),
   };
 }
 
 describe("label-renderer", () => {
-  beforeEach(() => {
-    const logo = document.createElement("img");
-    Object.defineProperties(logo, {
-      decode: { value: jest.fn<() => Promise<void>>().mockResolvedValue(undefined) },
-      naturalWidth: { value: 292 },
-      naturalHeight: { value: 200 },
-    });
-    jest.spyOn(window, "Image").mockReturnValue(logo);
-  });
-
   afterEach(() => {
     toCanvasMock.mockClear();
     jest.restoreAllMocks();
   });
 
-  it("defaults to 4x6 portrait dimensions and resolves 100x50 preset", async () => {
+  it("defaults to 4x6 portrait dimensions", async () => {
     const context = buildMockContext();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
 
     expect(DEFAULT_LABEL_PRESET_ID).toBe("4x6");
-    expect(LABEL_PRESET_LIST).toHaveLength(2);
+    expect(LABEL_PRESET_LIST).toHaveLength(3);
     expect(DEFAULT_LABEL_DIMENSIONS).toMatchObject({
       widthPx: 816,
       heightPx: 1216,
@@ -84,36 +76,84 @@ describe("label-renderer", () => {
     expect(canvas.height).toBe(1216);
     expect(context.fillRect).toHaveBeenCalledTimes(1);
     expect(context.fillRect).toHaveBeenCalledWith(0, 0, 816, 1216);
-    expect(context.strokeRect).not.toHaveBeenCalled();
 
     const drawnTexts = context.fillText.mock.calls.map((call) => call.at(0));
-    expect(drawnTexts).toEqual(["Anyul Rivas", "Architect", "Ingram Micro", "STAFF", "X-LARGE", "#devbcn27"]);
+    expect(drawnTexts).toEqual(["Anyul Rivas", "Architect", "Ingram Micro", "STAFF · X-LARGE", "#devbcn27"]);
     expect(toCanvasMock).toHaveBeenCalledWith(
       expect.any(HTMLCanvasElement),
       "devbcn-101-ready/valid-hmac-101",
       expect.objectContaining({ margin: 4, errorCorrectionLevel: "Q" })
     );
-    expect(context.drawImage).toHaveBeenCalledTimes(2);
+    expect(context.drawImage).toHaveBeenCalledTimes(1);
   });
 
-  it.each(LABEL_PRESET_LIST)("draws the centered DevBcn logo at 40% height on $id stickers", async (preset) => {
+  it.each(LABEL_PRESET_LIST)("draws only the QR graphic with a centered hashtag below it on $id labels", async (preset) => {
     const context = buildMockContext();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
 
-    await renderDevBcnBadgeToCanvas({ fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "123/sig" }, preset);
+    const canvas = await renderDevBcnBadgeToCanvas({ fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "123/sig" }, preset);
 
-    const [logo, x, y, width, height] = context.drawImage.mock.calls[0];
-    expect(logo).toBeInstanceOf(HTMLImageElement);
-    expect((logo as HTMLImageElement).getAttribute("src")).toBe("/assets/img/logo/logo.svg");
-    expect(height).toBeCloseTo(preset.heightPx * 0.4);
-    expect(Number(x) + Number(width) / 2).toBeCloseTo(preset.widthPx / 2);
-    expect(context.fillText.mock.calls[0][2]).toBeGreaterThan(Number(y) + Number(height));
-
-    const [, , qrY, , qrHeight] = context.drawImage.mock.calls[1];
+    expect(context.drawImage).toHaveBeenCalledTimes(1);
+    const [qr, , qrY, , qrHeight] = context.drawImage.mock.calls[0];
     const [hashtag, hashtagX, hashtagY] = context.fillText.mock.calls.at(-1) ?? [];
+    expect(qr).toBeInstanceOf(HTMLCanvasElement);
     expect(hashtag).toBe("#devbcn27");
-    expect(hashtagX).toBe(preset.widthPx / 2);
-    expect(Number(hashtagY) - Math.round(preset.heightPx * 0.04)).toBeGreaterThan(Number(qrY) + Number(qrHeight));
+    expect(hashtagX).toBe(canvas.width / 2);
+    expect(Number(hashtagY) - Math.round(Math.min(preset.widthPx, preset.heightPx) * 0.075)).toBeGreaterThan(Number(qrY) + Number(qrHeight));
+  });
+
+  it("lays out the 50×100 mm roll artwork horizontally with the QR on the right", async () => {
+    const context = buildMockContext();
+    jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
+    const preset = getLabelPreset("50x100");
+    const canvas = await renderDevBcnBadgeToCanvas(
+      { fullName: "Ada Lovelace", jobTitle: "Engineer", company: "Example", categoryName: "Staff", tshirtSize: "L", qrPayload: "123/sig" },
+      preset
+    );
+
+    expect([canvas.width, canvas.height]).toEqual([800, 400]);
+    const [, qrX, , qrSize] = context.drawImage.mock.calls[0];
+    expect(Number(qrX)).toBeGreaterThan(canvas.width / 2);
+    expect(Number(qrX) + Number(qrSize)).toBeLessThan(canvas.width);
+    for (const [, x, , width] of context.fillText.mock.calls.slice(0, -1)) {
+      expect(Number(x) + Number(width)).toBeLessThan(Number(qrX));
+    }
+    expect(context.rotate).not.toHaveBeenCalled();
+  });
+
+  it("rotates the badge clockwise onto the 50×100 mm browser print sheet", async () => {
+    const artworkContext = buildMockContext();
+    const sheetContext = buildMockContext();
+    jest
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockImplementationOnce(() => artworkContext as never)
+      .mockImplementationOnce(() => sheetContext as never);
+
+    const print = jest.spyOn(window, "print").mockImplementation(() => {
+      const sheet = document.querySelector<HTMLCanvasElement>("canvas.scanner-badge-print-sheet--50x100");
+      expect([sheet?.width, sheet?.height]).toEqual([400, 800]);
+      const [artwork, x, y] = sheetContext.drawImage.mock.calls[0];
+      expect(artwork).toMatchObject({ width: 800, height: 400 });
+      expect([x, y]).toEqual([0, 0]);
+      expect(sheetContext.translate).toHaveBeenCalledWith(400, 0);
+      expect(sheetContext.rotate).toHaveBeenCalledWith(Math.PI / 2);
+    });
+
+    try {
+      await printDevBcnBadge({ fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "123/sig" }, getLabelPreset("50x100"));
+      expect(print).toHaveBeenCalledTimes(1);
+    } finally {
+      window.dispatchEvent(new Event("afterprint"));
+    }
+  });
+
+  it("keeps the existing 100×50 mm print format horizontal", async () => {
+    const context = buildMockContext();
+    jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
+    const sheet = await renderDevBcnBadgeForPrint({ fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "123/sig" }, getLabelPreset("100x50"));
+
+    expect([sheet.width, sheet.height]).toEqual([800, 400]);
+    expect(context.rotate).not.toHaveBeenCalled();
   });
 
   it("supports the 100x50 mm preset and omits empty optional fields", async () => {
@@ -150,7 +190,7 @@ describe("label-renderer", () => {
     expect(drawnTexts.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("constrains detail lines that reach the QR row to bottomTextMaxWidth on 100x50 labels", async () => {
+  it("keeps long attendee text clear of the QR on landscape labels", async () => {
     const context = buildMockContext();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
 
@@ -167,8 +207,9 @@ describe("label-renderer", () => {
     );
 
     const companyCall = context.fillText.mock.calls.find((call) => call.at(0) === "Extremely Long Company Name That Would Overlap QR");
+    const [, qrX] = context.drawImage.mock.calls[0];
     expect(companyCall).toBeDefined();
-    expect(Number(companyCall?.at(3))).toBeLessThan(800 - 72);
+    expect(Number(companyCall?.at(1)) + Number(companyCall?.at(3))).toBeLessThan(Number(qrX));
   });
 
   it("throws when canvas 2D context is unavailable", async () => {

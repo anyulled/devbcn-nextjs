@@ -70,7 +70,7 @@ jest.mock("@/lib/scanner/label-renderer", () => ({
     presetId === "100x50"
       ? { id: "100x50", label: "100×50 mm", widthPx: 800, heightPx: 400, widthMm: 100, heightMm: 50, gapMm: 2, dpi: 203 }
       : { id: "4x6", label: "4×6 in (102×152 mm)", widthPx: 816, heightPx: 1216, widthMm: 102, heightMm: 152, gapMm: 3, dpi: 203 },
-  renderDevBcnBadgeToCanvas: () => Promise.resolve(document.createElement("canvas")),
+  renderDevBcnBadgeForPrint: () => Promise.resolve(document.createElement("canvas")),
   printDevBcnBadge: mockSystemPrint,
   downloadDevBcnBadge: mockDownloadBadge,
 }));
