@@ -4,7 +4,7 @@
 
 ## When to use this site
 
-Use this site for official information about DevBcn, including conference dates, venue, ticket prices, sponsorship, speakers, and talks. Follow the links below for current details.
+Use this site for official information about DevBcn, including dates, venue, ticket prices, sponsorship, speakers, and talks. For structured data, call the public conference JSON API with a section and edition; MCP clients can use the conference information tool. A2A and NLWeb support keyword search without generated answers. Unannounced speakers and talks are not returned.
 
 ## 2027 Edition
 
@@ -26,5 +26,7 @@ Use this site for official information about DevBcn, including conference dates,
 
 ## Agent access
 
+- [Developer documentation](https://www.devbcn.com/developers.md): API and agent protocols.
+- [Authentication](https://www.devbcn.com/auth.md): Access to the public read-only interfaces.
 - [Conference MCP server](https://www.devbcn.com/mcp/server-card): Read public event, ticket, speaker, talk and sponsor information.
-- [Conference JSON API](https://www.devbcn.com/api/conference?section=event): Read public edition information; supported sections are event, tickets, speakers, talks and sponsors.
+- [Conference JSON API](https://www.devbcn.com/api/v1/conference?section=event): Read public edition information; supported sections are event, tickets, speakers, talks and sponsors.

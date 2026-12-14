@@ -12,6 +12,7 @@ function renderElement(type: string, content: string, href?: string, alt?: strin
   if (type === "li") return `\n- ${content.trim()}`;
   if (type === "ul") return `\n${content}\n\n`;
   if (type === "strong") return `**${content}**`;
+  if (type === "code") return ["`", content, "`"].join("");
   if (type === "a" && href) return `[${content}](${href})`;
   return renderMedia(type, content, alt, src, title);
 }

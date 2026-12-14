@@ -172,6 +172,13 @@ exports[`Footer8 Component matches snapshot 1`] = `
               </li>
               <li>
                 <a
+                  href="/developers"
+                >
+                  Developer API
+                </a>
+              </li>
+              <li>
+                <a
                   href="/privacy"
                 >
                   Privacy Policy

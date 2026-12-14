@@ -1,17 +1,30 @@
 import { CURRENT_EDITION, isValidEditionYear } from "@/config/editions";
 import { getConferenceData, isConferenceDataSection } from "@/lib/server/conference-information";
+import { paginateConferenceData, parsePagination } from "@/lib/server/conference-pagination";
+
+function problem(status: 400 | 503, detail: string, code: string): Response {
+  const title = status === 400 ? "Bad Request" : "Service Unavailable";
+  return Response.json(
+    { type: "about:blank", title, status, detail, code },
+    { status, headers: { "Content-Type": "application/problem+json", "Cache-Control": "no-store" } }
+  );
+}
 
 export async function GET(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const section = params.get("section") ?? "event";
   const year = params.get("year") ?? CURRENT_EDITION;
   if (!isConferenceDataSection(section) || !isValidEditionYear(year)) {
-    return Response.json({ error: "Invalid section or edition" }, { status: 400 });
+    return problem(400, "Invalid section or edition", "INVALID_REQUEST");
   }
+  const pagination = parsePagination(params, section);
+  if (!pagination.ok) return problem(400, "Invalid pagination parameters", "INVALID_PAGINATION");
   try {
-    return Response.json(await getConferenceData(section, year), { headers: { "Cache-Control": "no-store" } });
+    const data = await getConferenceData(section, year);
+    const body = pagination.value && (section === "speakers" || section === "talks") ? paginateConferenceData(data, section, pagination.value) : data;
+    return Response.json(body, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Conference data request failed", error);
-    return Response.json({ error: "Conference data temporarily unavailable" }, { status: 503 });
+    return problem(503, "Conference data temporarily unavailable", "UNAVAILABLE");
   }
 }

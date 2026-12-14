@@ -1,5 +1,16 @@
 export function GET(): Response {
-  return Response.json({
+  const problemSchema = {
+    type: "object",
+    required: ["type", "title", "status", "detail", "code"],
+    properties: {
+      type: { type: "string", format: "uri-reference" },
+      title: { type: "string" },
+      status: { type: "integer" },
+      detail: { type: "string" },
+      code: { type: "string" },
+    },
+  };
+  const specification = {
     openapi: "3.1.0",
     info: { title: "DevBcn conference information", version: "1.0.0", description: "Read-only public information about DevBcn conference editions." },
     servers: [{ url: "https://www.devbcn.com" }],
@@ -21,6 +32,18 @@ export function GET(): Response {
               schema: { type: "string", enum: ["2023", "2024", "2025", "2026", "2027"] },
               description: "Conference edition; defaults to the current edition",
             },
+            {
+              name: "limit",
+              in: "query",
+              schema: { type: "integer", minimum: 1, maximum: 100 },
+              description: "Optional page size for speakers or talks; defaults to 50 when offset is supplied",
+            },
+            {
+              name: "offset",
+              in: "query",
+              schema: { type: "integer", minimum: 0, maximum: 999999 },
+              description: "Optional zero-based offset for speakers or talks",
+            },
           ],
           responses: {
             "200": {
@@ -40,6 +63,17 @@ export function GET(): Response {
                       tracks: { type: "string" },
                       url: { type: "string", format: "uri" },
                       published: { type: "boolean", description: "Whether the selected speakers or talks have been announced" },
+                      pagination: {
+                        type: "object",
+                        description: "Present when pagination parameters are supplied",
+                        required: ["offset", "limit", "total", "nextOffset"],
+                        properties: {
+                          offset: { type: "integer" },
+                          limit: { type: "integer" },
+                          total: { type: "integer" },
+                          nextOffset: { anyOf: [{ type: "integer" }, { type: "null" }] },
+                        },
+                      },
                       speakers: {
                         type: "array",
                         items: {
@@ -103,12 +137,19 @@ export function GET(): Response {
             },
             "400": {
               description: "Invalid section or edition",
-              content: { "application/json": { schema: { type: "object", properties: { error: { type: "string" } }, required: ["error"] } } },
+              content: { "application/problem+json": { schema: problemSchema } },
             },
-            "503": { description: "Information temporarily unavailable" },
+            "503": { description: "Information temporarily unavailable", content: { "application/problem+json": { schema: problemSchema } } },
           },
         },
       },
+    },
+  };
+  return Response.json({
+    ...specification,
+    paths: {
+      ...specification.paths,
+      "/api/v1/conference": { get: { ...specification.paths["/api/conference"].get, operationId: "getConferenceInformationV1" } },
     },
   });
 }

@@ -4,10 +4,10 @@ export function GET(): Response {
       linkset: [
         {
           anchor: "https://www.devbcn.com/.well-known/api-catalog",
-          item: [{ href: "https://www.devbcn.com/api/conference", title: "DevBcn conference API" }],
+          item: [{ href: "https://www.devbcn.com/api/v1/conference", title: "DevBcn conference API v1" }],
         },
         {
-          anchor: "https://www.devbcn.com/api/conference",
+          anchor: "https://www.devbcn.com/api/v1/conference",
           "service-desc": [{ href: "https://www.devbcn.com/openapi.json", type: "application/vnd.oai.openapi+json" }],
         },
       ],
