@@ -97,13 +97,13 @@ function drawBadgeText(context: CanvasRenderingContext2D, badge: BadgeContent, l
 
   context.fillStyle = "#000000";
   context.textBaseline = "middle";
-  groups.reduce((top, { lines, font, lineHeight }) => {
+  groups.forEach(({ lines, font, lineHeight }, groupIndex) => {
+    const top = groups.slice(0, groupIndex).reduce((y, group) => y + group.lines.length * group.lineHeight + groupGap, textTop);
     context.font = font;
     lines.forEach((line, index) => {
       context.fillText(line, layout.x, top + (index + 0.5) * lineHeight, layout.width);
     });
-    return top + lines.length * lineHeight + groupGap;
-  }, textTop);
+  });
 }
 
 type BadgeArtworkDimensions = Pick<LabelPreset, "widthPx" | "heightPx" | "printRotation">;
