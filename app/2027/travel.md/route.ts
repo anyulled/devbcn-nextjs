@@ -10,9 +10,10 @@ export function GET(): Response {
     "",
     "## Transport",
     "",
-    ...travelTransportLines.map(
-      ({ mode, code, title, detail, link }) => `- ${mode} ${code}: ${title}. ${detail}${link ? ` [${link.label}](${link.href})` : ""}`
-    ),
+    ...travelTransportLines.map(({ mode, code, title, detail, link }) => {
+      const linkText = link ? " [" + link.label + "](" + link.href + ")" : "";
+      return `- ${mode} ${code}: ${title}. ${detail}${linkText}`;
+    }),
     "",
     "## Nearby neighbourhoods",
     "",

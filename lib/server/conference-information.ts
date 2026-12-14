@@ -5,9 +5,10 @@ import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
 
 export const CONFERENCE_DATA_SECTIONS = ["event", "tickets", "speakers", "talks", "sponsors"] as const;
 export type ConferenceDataSection = (typeof CONFERENCE_DATA_SECTIONS)[number];
+const conferenceDataSectionSet = new Set<string>(CONFERENCE_DATA_SECTIONS);
 
 export function isConferenceDataSection(value: string): value is ConferenceDataSection {
-  return CONFERENCE_DATA_SECTIONS.some((section) => section === value);
+  return conferenceDataSectionSet.has(value);
 }
 
 export async function getConferenceData(section: ConferenceDataSection, year: string = CURRENT_EDITION): Promise<unknown> {

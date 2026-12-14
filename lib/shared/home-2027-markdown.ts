@@ -32,7 +32,7 @@ export function formatHome2027Markdown(sponsors: Sponsors, pastSponsors: readonl
     "",
     "### Topics and concepts",
     "",
-    ...agenticConcepts.map((concept) => `- ${concept.title}${concept.detail ? `: ${concept.detail}` : ""}`),
+    ...agenticConcepts.map((concept) => `- ${concept.title}${concept.detail ? ": " + concept.detail : ""}`),
     "",
     "## Previous editions",
     "",

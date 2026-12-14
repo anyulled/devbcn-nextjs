@@ -16,9 +16,10 @@ export function GET(): Response {
     ...diversityProcessSteps.flatMap(({ title, description }) => [`## ${title}`, "", description, ""]),
     "## Terms",
     "",
-    ...diversityTerms.map(
-      ({ text, link, suffix }) => `- ${text}${link ? ` [${link.label}](https://www.devbcn.com${link.href})` : ""}${suffix ? ` ${suffix}` : ""}`
-    ),
+    ...diversityTerms.map(({ text, link, suffix }) => {
+      const linkText = link ? " [" + link.label + "](https://www.devbcn.com" + link.href + ")" : "";
+      return `- ${text}${linkText}${suffix ? " " + suffix : ""}`;
+    }),
     "",
     hasValidApplicationForm(application) ? `[Apply for a diversity ticket](${application})` : "The application form is not available yet.",
     "",

@@ -28,14 +28,14 @@ function searchTerms(query: string): string[] {
     .filter((word) => word.length > 2 && !/^20\d{2}$/.test(word) && !QUERY_WORDS.has(word));
 }
 
-function filterItems(value: unknown, terms: string[]): unknown | null {
+function filterItems(value: unknown, terms: string[]): unknown {
   if (!Array.isArray(value)) return null;
   const matching = value.filter((item: unknown) => terms.every((term) => normalize(JSON.stringify(item)).includes(term)));
   return matching.length ? matching : null;
 }
 
 export async function searchConference(query: string) {
-  const match = query.match(/\b20\d{2}\b/);
+  const match = /\b20\d{2}\b/.exec(query);
   const year = match?.[0] ?? CURRENT_EDITION;
   if (!isValidEditionYear(year)) return [];
   const sections = TOPICS.filter(({ pattern }) => pattern.test(query)).map(({ section }) => section);

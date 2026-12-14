@@ -20,7 +20,7 @@ export default async function Page() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: serializeJsonLd([generateOrganizationSchema(), generateConferenceOverviewSchema(edition2027)]).replace(/</g, "\\u003c"),
+          __html: serializeJsonLd([generateOrganizationSchema(), generateConferenceOverviewSchema(edition2027)]).replace(/</g, String.raw`\u003c`),
         }}
       />
       <noscript>

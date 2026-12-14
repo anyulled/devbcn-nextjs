@@ -181,7 +181,9 @@ function notFoundResponse(request: NextRequest): NextResponse {
 }
 
 function handleTopLevelRoute(request: NextRequest, pathname: string): NextResponse | null {
-  if (/^\/[^/]+\.[^/]+$/.test(pathname)) return NextResponse.next();
+  const segments = pathname.slice(1).split("/");
+  const dot = segments[0].indexOf(".", 1);
+  if (segments.length === 1 && dot > 0 && dot < segments[0].length - 1) return NextResponse.next();
 
   if (/^\/[^/.]+\/?$/.test(pathname)) {
     const segment = pathname.split("/")[1];
@@ -212,7 +214,7 @@ function isAllowedContentHost(hostname: string): boolean {
 }
 
 async function checkContentRoute(request: NextRequest, pathname: string): Promise<NextResponse | null> {
-  const match = pathname.match(/^\/(\d{4})\/(speakers|talks)\/([^/]+)\/?$/);
+  const match = /^\/(\d{4})\/(speakers|talks)\/([^/]+)\/?$/.exec(pathname);
   if (!match) return null;
   if (match[3].endsWith(".md")) return NextResponse.next();
   if (!isValidEditionYear(match[1])) return notFoundResponse(request);
@@ -300,7 +302,7 @@ export const config = {
       source: "/",
       has: [
         { type: "header", key: "user-agent", value: ".*(Claude-User|Perplexity-User|ChatGPT-User).*" },
-        { type: "header", key: "accept", value: ".*\\*/\\*.*" },
+        { type: "header", key: "accept", value: ".*[*]/[*].*" },
       ],
     },
     "/((?!2023$|2024$|2025$|2026$|2027$|about-devbcn$|about-us$|code-of-conduct$|contact-us$|conditions$|kcd$|sw-reset$|pricing$|privacy$|mcp$|a2a$|ask$|admin$|sponsor$|auth$|scanner$)[^/.]+)",
