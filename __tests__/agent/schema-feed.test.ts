@@ -18,9 +18,21 @@ describe("Conference schema feed", () => {
     const map = schemaMap();
     expect(map.headers.get("content-type")).toContain("application/xml");
     expect(await map.text()).toContain("<loc>https://www.devbcn.com/feeds/conference.jsonl</loc>");
-    const rules = await robots().text();
-    expect(rules).toContain("Allow: /api/v1/conference");
-    expect(rules).toContain("Disallow: /api/");
+    const response = robots();
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    const rules = (await response.text()).split("\n").filter(Boolean);
+    expect(rules).toEqual(
+      expect.arrayContaining([
+        "User-agent: *",
+        "Allow: /",
+        "Allow: /api/conference",
+        "Allow: /api/v1/conference",
+        "Disallow: /api/",
+        "Disallow: /_next/",
+        "Sitemap: https://www.devbcn.com/sitemap.xml",
+        "schemamap: https://www.devbcn.com/schemamap.xml",
+      ])
+    );
   });
 
   it("includes published sponsors without requesting hidden speakers or talks", async () => {
