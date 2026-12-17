@@ -110,7 +110,7 @@
     "img-auto-parallax-build": "0.3.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
-    "lint-staged": "^17.6.3",
+    "lint-staged": "^17.7.0",
     "portless": "^0.18.1",
     "prettier": "^3.10.2",
     "schema-dts": "^2.1.0",
