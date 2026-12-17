@@ -67,7 +67,7 @@ export const edition2027: EditionConfig & { hero: HeroConfig } = {
     endDate: new Date("2027-07-08T09:00:00+01:00"),
   },
 
-  brochure: "",
+  brochure: "http://tiny.cc/devbcn27-brochure",
   sessionizeUrl: "https://sessionize.com/api/v2/e9p429h4",
   openFeedbackId: "devbcn27",
 
