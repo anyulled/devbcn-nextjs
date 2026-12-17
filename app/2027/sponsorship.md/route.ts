@@ -1,3 +1,4 @@
+import { edition2027 } from "@/config/editions/2027";
 import { SPONSORSHIP_EMAIL, sponsorshipPackageGroups, sponsorshipQuestions, sponsorshipReasons, sponsorshipTiers } from "@/config/sponsorship/sponsorship2027";
 
 function displayValue(value: string | boolean): string {
@@ -26,7 +27,9 @@ export function GET(): Response {
       ...reasons,
       ...packages,
       ...questions,
-      `Contact [${SPONSORSHIP_EMAIL}](mailto:${SPONSORSHIP_EMAIL}) for prices and the sponsorship brochure.`,
+      edition2027.brochure
+        ? `See the [sponsorship brochure](${edition2027.brochure}) or contact [${SPONSORSHIP_EMAIL}](mailto:${SPONSORSHIP_EMAIL}) for prices and details.`
+        : `Contact [${SPONSORSHIP_EMAIL}](mailto:${SPONSORSHIP_EMAIL}) for prices and the sponsorship brochure.`,
       "",
     ].join("\n"),
     {
