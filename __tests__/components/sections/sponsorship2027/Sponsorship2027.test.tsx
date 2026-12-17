@@ -38,7 +38,7 @@ describe("2027 sponsorship page", () => {
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Put your team in front of 600+ developers.");
     const hero = screen.getByRole("region", { name: /put your team/i });
-    expect(within(hero).getByRole("link", { name: /get the brochure/i })).toHaveAttribute("href", "http://tiny.cc/devbcn27-brochure");
+    expect(within(hero).getByRole("link", { name: /get the brochure/i })).toHaveAttribute("href", "https://tiny.cc/devbcn27-brochure");
     expect(within(hero).getByRole("link", { name: /talk to the team/i })).toHaveAttribute("href", expect.stringMatching(/^mailto:sponsors@devbcn\.com/));
   });
 
