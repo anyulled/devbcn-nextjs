@@ -1,0 +1,93 @@
+/**
+ * @jest-environment jsdom
+ */
+
+import { describe, expect, it, jest } from "@jest/globals";
+import "@testing-library/jest-dom/jest-globals";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import { SocialPlannerShell } from "@/components/admin/social-planner/SocialPlannerShell";
+import type { PlannerSnapshot } from "@/lib/shared/social-planner-types";
+
+const BASE_SNAPSHOT: PlannerSnapshot = {
+  edition: "2027",
+  fallbackAiProvider: "openai",
+  imageProvider: "gemini",
+  settings: {
+    bufferOrganizationId: "org-1",
+    globalSystemPrompt: "DevBcn tone",
+    weekdaySlotTimes: ["10:00", "16:00"],
+    bufferTagMappings: {},
+    flickrSourceYear: 2026,
+    flickrReuseCooldownDays: 14,
+    cardExpirationDays: 30,
+    generalExpirationDays: 180,
+    updatedAt: "2026-12-18T00:00:00Z",
+  },
+  channels: [
+    {
+      id: "ch-1",
+      network: "linkedin",
+      enabled: true,
+      bufferChannelId: "buf-li",
+      bufferChannelName: "DevBcn LinkedIn",
+      channelPrompt: "Pro",
+      maxChars: 3000,
+      verifiedAt: null,
+    },
+  ],
+  slots: [],
+  mediaAssets: [],
+  missingAssets: [],
+  metrics: [],
+  latestSyncRun: {
+    id: "run-1",
+    edition: "2027",
+    triggerSource: "manual",
+    status: "completed",
+    slotsCreated: 4,
+    postsCreated: 16,
+    errorMessage: null,
+    startedAt: "2026-12-18T07:00:00Z",
+    finishedAt: "2026-12-18T07:00:18Z",
+  },
+  loadWarning: "Apply pending migrations",
+};
+
+describe("SocialPlannerShell", () => {
+  it("renders edition, flags, sync status, warning, and switches tabs", () => {
+    render(<SocialPlannerShell initialSnapshot={BASE_SNAPSHOT} />);
+
+    expect(screen.getByText("Edition 2027")).toBeInTheDocument();
+    expect(screen.getByText(/Last sync completed \(4 slots, 16 drafts\)/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Apply pending migrations");
+
+    fireEvent.click(screen.getByRole("tab", { name: /settings/i }));
+    expect(screen.getByText("Channel & Schedule Defaults")).toBeInTheDocument();
+    expect(screen.getByText(/Buffer: DevBcn LinkedIn/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /ai metrics/i }));
+    expect(screen.getByRole("heading", { name: "AI Metrics" })).toBeInTheDocument();
+  });
+
+  it("requests browser notification permission and renders dismissible toast", async () => {
+    const requestPermission = jest.fn(async () => "granted" as NotificationPermission);
+    Object.defineProperty(globalThis, "Notification", {
+      configurable: true,
+      value: {
+        permission: "default",
+        requestPermission,
+      },
+    });
+
+    render(<SocialPlannerShell initialSnapshot={BASE_SNAPSHOT} />);
+    fireEvent.click(screen.getByRole("button", { name: /enable browser alerts/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent("Browser sync completion alerts enabled.");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /dismiss notification/i }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});
