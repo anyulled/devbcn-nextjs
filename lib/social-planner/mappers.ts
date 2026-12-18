@@ -1,13 +1,20 @@
 import type {
+  AiProvider,
   AssetKind,
   AssetVariant,
+  CampaignSlotDto,
   ChannelSettingDto,
   CurationStatus,
   MediaAssetDto,
   PlannerSettingsDto,
+  PostCategory,
+  PostStatus,
+  SlotStatus,
   SocialNetwork,
+  SocialPostDto,
   StorageStatus,
   SyncRunSnapshot,
+  TriggerType,
 } from "@/lib/shared/social-planner-types";
 
 export interface RawSettingsRow {
@@ -156,5 +163,82 @@ export function mapSyncRunRow(row: RawSyncRunRow | null): SyncRunSnapshot | null
     errorMessage: row.error_message,
     startedAt: row.started_at,
     finishedAt: row.finished_at,
+  };
+}
+
+export interface RawPostRow {
+  id: string;
+  campaign_slot_id: string;
+  network: SocialNetwork;
+  status: PostStatus;
+  generated_content: string;
+  content: string;
+  was_edited: boolean;
+  generation_provider: AiProvider;
+  generation_model: string;
+  due_at: string;
+  buffer_channel_id: string | null;
+  buffer_tag_id: string | null;
+  buffer_post_id: string | null;
+  last_error: string | null;
+  approved_at: string | null;
+  scheduled_at: string | null;
+}
+
+export interface RawCampaignSlotRow {
+  id: string;
+  edition: string;
+  trigger_type: TriggerType;
+  post_category: PostCategory;
+  trigger_key: string;
+  entity_id: string | null;
+  scheduled_date: string;
+  slot_index: 1 | 2;
+  media_asset_id: string | null;
+  media_asset?: RawMediaAssetRow | RawMediaAssetRow[] | null;
+  status: SlotStatus;
+  announced_at: string | null;
+  facts_snapshot: Record<string, unknown> | null;
+  posts?: RawPostRow[] | null;
+}
+
+export function mapPostRow(row: RawPostRow): SocialPostDto {
+  return {
+    id: row.id,
+    campaignSlotId: row.campaign_slot_id,
+    network: row.network,
+    status: row.status,
+    generatedContent: row.generated_content,
+    content: row.content,
+    wasEdited: row.was_edited,
+    generationProvider: row.generation_provider,
+    generationModel: row.generation_model,
+    dueAt: row.due_at,
+    bufferChannelId: row.buffer_channel_id,
+    bufferTagId: row.buffer_tag_id,
+    bufferPostId: row.buffer_post_id,
+    lastError: row.last_error,
+    approvedAt: row.approved_at,
+    scheduledAt: row.scheduled_at,
+  };
+}
+
+export function mapCampaignSlotRow(row: RawCampaignSlotRow): CampaignSlotDto {
+  const joinedAsset = Array.isArray(row.media_asset) ? (row.media_asset[0] ?? null) : (row.media_asset ?? null);
+  return {
+    id: row.id,
+    edition: row.edition,
+    triggerType: row.trigger_type,
+    postCategory: row.post_category,
+    triggerKey: row.trigger_key,
+    entityId: row.entity_id,
+    scheduledDate: row.scheduled_date,
+    slotIndex: row.slot_index,
+    mediaAssetId: row.media_asset_id,
+    mediaAsset: joinedAsset ? mapMediaAssetRow(joinedAsset) : null,
+    status: row.status,
+    announcedAt: row.announced_at,
+    factsSnapshot: row.facts_snapshot ?? {},
+    posts: (row.posts ?? []).map(mapPostRow),
   };
 }

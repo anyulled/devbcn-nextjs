@@ -1,0 +1,350 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+import { socialPlannerFallbackAiProvider } from "@/flags";
+import type { AiProvider, AiProviderChoice, ChannelSettingDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
+
+const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
+const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_OPENAI_MODEL = "gpt-4.1-mini";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const COPY_TIMEOUT_MS = 8_000;
+
+const openAiStyleResponseSchema = z.object({
+  choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
+  usage: z.object({ prompt_tokens: z.number().optional(), completion_tokens: z.number().optional(), total_tokens: z.number().optional() }).optional(),
+});
+
+const geminiTextResponseSchema = z.object({
+  candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string().optional() })).min(1) }) })).min(1),
+  usageMetadata: z
+    .object({ promptTokenCount: z.number().optional(), candidatesTokenCount: z.number().optional(), totalTokenCount: z.number().optional() })
+    .optional(),
+});
+
+export interface StyleExampleInput {
+  network: SocialNetwork;
+  content: string;
+}
+
+export interface CopyGenerationInput {
+  campaignSlotId?: string;
+  postId?: string;
+  edition: string;
+  postCategory: PostCategory;
+  globalSystemPrompt: string;
+  channels: ChannelSettingDto[];
+  factsSnapshot: Record<string, unknown>;
+  styleExamples: StyleExampleInput[];
+  explicitProvider?: "groq" | AiProviderChoice;
+}
+
+export interface CopyGenerationOutput {
+  provider: AiProvider;
+  model: string;
+  copies: Map<SocialNetwork, string>;
+  logIds: Map<SocialNetwork, string>;
+}
+
+interface ProviderCallResult {
+  rawJson: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export function truncateAtBoundary(text: string, maxChars: number): string {
+  const clean = text.trim();
+  if (clean.length <= maxChars) {
+    return clean;
+  }
+
+  const sliceLimit = Math.max(1, maxChars - 1);
+  const sliced = clean.slice(0, sliceLimit);
+  const lastSpace = sliced.lastIndexOf(" ");
+  const boundary = lastSpace > Math.floor(sliceLimit * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  return `${boundary.trimEnd()}…`;
+}
+
+function buildDeterministicCopy(postCategory: PostCategory, facts: Record<string, unknown>, network: SocialNetwork, maxChars: number): string {
+  const title = typeof facts.talkTitle === "string" ? facts.talkTitle : typeof facts.sponsorName === "string" ? facts.sponsorName : "DevBcn";
+  const link = typeof facts.ticketUrl === "string" ? facts.ticketUrl : typeof facts.cfpLink === "string" ? facts.cfpLink : "https://www.devbcn.com/2027";
+
+  const templates = new Map<PostCategory, string>([
+    ["ticket", `Tickets update for DevBcn: ${String(facts.categoryName ?? "Conference passes")} (${String(facts.price ?? "")}). Details: ${link}`],
+    ["cfp", `DevBcn Call for Papers milestone! Submit your talk before ${String(facts.cfpEndDate ?? "the deadline")}: ${link}`],
+    ["sponsor", `Thank you ${title} for supporting DevBcn! Meet them in Barcelona: ${link}`],
+    ["speaker", `Meet our confirmed speaker session "${title}" at DevBcn! Explore the agenda: ${link}`],
+    ["general", `Join developers in Barcelona at DevBcn! Check sessions, tickets, and community news: ${link}`],
+  ]);
+
+  const suffix = network === "twitter" || network === "bluesky" ? " #DevBcn" : " #DevBcn #Barcelona #SoftwareEngineering";
+  return truncateAtBoundary(`${templates.get(postCategory) ?? templates.get("general")}${suffix}`, maxChars);
+}
+
+function buildCopyPrompts(input: CopyGenerationInput): { systemPrompt: string; userPrompt: string } {
+  const channelRules = input.channels.map((ch) => `- "${ch.network}" (max ${ch.maxChars} chars): ${ch.channelPrompt}`).join("\n");
+  const examplesBlock =
+    input.styleExamples.length > 0
+      ? input.styleExamples.map((ex) => `[${ex.network}] ${ex.content}`).join("\n")
+      : "No past examples available; maintain crisp technical clarity.";
+
+  const systemPrompt = `${input.globalSystemPrompt}\nRespond ONLY with a JSON object keyed strictly by the requested social network names.`;
+  const userPrompt = [
+    `Edition: ${input.edition} | Category: ${input.postCategory}`,
+    `Facts JSON (authoritative, do not alter numbers/dates): ${JSON.stringify(input.factsSnapshot)}`,
+    `Style examples:\n${examplesBlock}`,
+    `Channels to generate:\n${channelRules}`,
+  ].join("\n\n");
+
+  return { systemPrompt, userPrompt };
+}
+
+async function callOpenAiCompatibleChat(url: string, apiKey: string, model: string, systemPrompt: string, userPrompt: string): Promise<ProviderCallResult> {
+  const response = await fetch(url, {
+    method: "POST",
+    signal: AbortSignal.timeout(COPY_TIMEOUT_MS),
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP_${response.status}`);
+  }
+
+  const parsed = openAiStyleResponseSchema.parse(await response.json());
+  const promptTokens = parsed.usage?.prompt_tokens ?? 0;
+  const completionTokens = parsed.usage?.completion_tokens ?? 0;
+  return {
+    rawJson: parsed.choices[0].message.content,
+    promptTokens,
+    completionTokens,
+    totalTokens: parsed.usage?.total_tokens ?? promptTokens + completionTokens,
+  };
+}
+
+async function callGeminiChat(apiKey: string, model: string, systemPrompt: string, userPrompt: string): Promise<ProviderCallResult> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const response = await fetch(url, {
+    method: "POST",
+    signal: AbortSignal.timeout(COPY_TIMEOUT_MS),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ parts: [{ text: userPrompt }] }],
+      generationConfig: { responseMimeType: "application/json" },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP_${response.status}`);
+  }
+
+  const parsed = geminiTextResponseSchema.parse(await response.json());
+  const rawJson = parsed.candidates[0].content.parts.map((part) => part.text ?? "").join("");
+  const promptTokens = parsed.usageMetadata?.promptTokenCount ?? 0;
+  const completionTokens = parsed.usageMetadata?.candidatesTokenCount ?? 0;
+  return {
+    rawJson,
+    promptTokens,
+    completionTokens,
+    totalTokens: parsed.usageMetadata?.totalTokenCount ?? promptTokens + completionTokens,
+  };
+}
+
+async function executeProviderCall(
+  provider: "groq" | AiProviderChoice,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<{ model: string; result: ProviderCallResult }> {
+  if (provider === "groq") {
+    const apiKey = process.env.GROQ_API_KEY;
+    if (!apiKey) throw new Error("MISSING_GROQ_API_KEY");
+    const model = process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
+    return { model, result: await callOpenAiCompatibleChat(GROQ_CHAT_URL, apiKey, model, systemPrompt, userPrompt) };
+  }
+
+  if (provider === "gemini") {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) throw new Error("MISSING_GEMINI_API_KEY");
+    const model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+    return { model, result: await callGeminiChat(apiKey, model, systemPrompt, userPrompt) };
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error("MISSING_OPENAI_API_KEY");
+  const model = process.env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL;
+  return { model, result: await callOpenAiCompatibleChat(OPENAI_CHAT_URL, apiKey, model, systemPrompt, userPrompt) };
+}
+
+function parseNetworkCopies(
+  rawJson: string,
+  channels: ChannelSettingDto[],
+  postCategory: PostCategory,
+  facts: Record<string, unknown>
+): Map<SocialNetwork, string> {
+  const parsed = z.record(z.string(), z.string()).parse(JSON.parse(rawJson));
+  const rawMap = new Map<string, string>(Object.entries(parsed));
+  const copies = new Map<SocialNetwork, string>();
+
+  for (const channel of channels) {
+    const candidate = rawMap.get(channel.network)?.trim();
+    const resolved =
+      candidate && candidate.length > 0
+        ? truncateAtBoundary(candidate, channel.maxChars)
+        : buildDeterministicCopy(postCategory, facts, channel.network, channel.maxChars);
+    copies.set(channel.network, resolved);
+  }
+
+  return copies;
+}
+
+async function resolveFallbackChoice(): Promise<AiProviderChoice> {
+  try {
+    return await socialPlannerFallbackAiProvider();
+  } catch (error) {
+    console.error("[AI Copy] Failed reading socialPlannerFallbackAiProvider flag:", error);
+    return "openai";
+  }
+}
+
+async function persistCopyLogs(
+  supabase: SupabaseClient,
+  channels: ChannelSettingDto[],
+  input: CopyGenerationInput,
+  entry: {
+    provider: AiProvider;
+    model: string;
+    status: "success" | "error";
+    errorCode: string | null;
+    latencyMs: number;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  }
+): Promise<Map<SocialNetwork, string>> {
+  const logIds = new Map<SocialNetwork, string>();
+  const costUsd = entry.status === "success" ? estimateTokenCostUsd(entry.model, entry.promptTokens, entry.completionTokens) : 0;
+
+  if (entry.status === "error") {
+    await supabase.from("social_llm_generation_logs").insert({
+      campaign_slot_id: input.campaignSlotId ?? null,
+      post_id: input.postId ?? null,
+      task_type: "copy",
+      provider: entry.provider,
+      model: entry.model,
+      status: "error",
+      error_code: entry.errorCode,
+      latency_ms: entry.latencyMs,
+      estimated_cost_usd: 0,
+    });
+    return logIds;
+  }
+
+  const perPostCost = channels.length > 0 ? Math.round((costUsd / channels.length) * 1_000_000) / 1_000_000 : costUsd;
+  const rowsToInsert = channels.map(() => ({
+    campaign_slot_id: input.campaignSlotId ?? null,
+    post_id: input.postId ?? null,
+    task_type: "copy",
+    provider: entry.provider,
+    model: entry.model,
+    status: "success",
+    latency_ms: entry.latencyMs,
+    prompt_tokens: Math.round(entry.promptTokens / Math.max(1, channels.length)),
+    completion_tokens: Math.round(entry.completionTokens / Math.max(1, channels.length)),
+    total_tokens: Math.round(entry.totalTokens / Math.max(1, channels.length)),
+    estimated_cost_usd: perPostCost,
+  }));
+
+  const { data: insertedRows } = await supabase.from("social_llm_generation_logs").insert(rowsToInsert).select("id").returns<Array<{ id: string }>>();
+  for (const [index, channel] of channels.entries()) {
+    const id = insertedRows?.at(index)?.id;
+    if (id) logIds.set(channel.network, id);
+  }
+  return logIds;
+}
+
+export async function linkSupersededCopyLog(supabase: SupabaseClient, postId: string, newLogId: string): Promise<void> {
+  const { data: previousRow } = await supabase
+    .from("social_llm_generation_logs")
+    .select("id")
+    .eq("post_id", postId)
+    .eq("task_type", "copy")
+    .is("superseded_by_log_id", null)
+    .neq("id", newLogId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<{ id: string }>();
+
+  if (previousRow) {
+    await supabase.from("social_llm_generation_logs").update({ superseded_by_log_id: newLogId }).eq("id", previousRow.id);
+  }
+}
+
+export async function generateChannelCopy(supabase: SupabaseClient, input: CopyGenerationInput): Promise<CopyGenerationOutput> {
+  const fallbackChoice = await resolveFallbackChoice();
+  const chain: Array<"groq" | AiProviderChoice> = input.explicitProvider ? [input.explicitProvider] : ["groq", fallbackChoice];
+  const { systemPrompt, userPrompt } = buildCopyPrompts(input);
+
+  for (const provider of chain) {
+    const startedAt = Date.now();
+    try {
+      const { model, result } = await executeProviderCall(provider, systemPrompt, userPrompt);
+      const copies = parseNetworkCopies(result.rawJson, input.channels, input.postCategory, input.factsSnapshot);
+      const logIds = await persistCopyLogs(supabase, input.channels, input, {
+        provider,
+        model,
+        status: "success",
+        errorCode: null,
+        latencyMs: Date.now() - startedAt,
+        promptTokens: result.promptTokens,
+        completionTokens: result.completionTokens,
+        totalTokens: result.totalTokens,
+      });
+      return { provider, model, copies, logIds };
+    } catch (error) {
+      const model =
+        provider === "groq"
+          ? (process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL)
+          : provider === "gemini"
+            ? (process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL)
+            : (process.env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL);
+
+      await persistCopyLogs(supabase, input.channels, input, {
+        provider,
+        model,
+        status: "error",
+        errorCode: error instanceof Error ? error.message.slice(0, 60) : "PROVIDER_ERROR",
+        latencyMs: Date.now() - startedAt,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+      });
+    }
+  }
+
+  const fallbackCopies = new Map<SocialNetwork, string>(
+    input.channels.map((ch) => [ch.network, buildDeterministicCopy(input.postCategory, input.factsSnapshot, ch.network, ch.maxChars)])
+  );
+  const logIds = await persistCopyLogs(supabase, input.channels, input, {
+    provider: "fallback",
+    model: "deterministic-template-v1",
+    status: "success",
+    errorCode: null,
+    latencyMs: 1,
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+  });
+
+  return { provider: "fallback", model: "deterministic-template-v1", copies: fallbackCopies, logIds };
+}
