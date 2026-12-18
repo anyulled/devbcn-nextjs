@@ -3,12 +3,12 @@ import { z } from "zod";
 
 import { socialPlannerFallbackAiProvider } from "@/flags";
 import type { AiProvider, AiProviderChoice, ChannelSettingDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import { DEFAULT_OPENAI_TEXT_MODEL, resolveOpenAiTextModel } from "@/lib/social-planner/openai-models";
 import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
 const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
-const DEFAULT_OPENAI_MODEL = "gpt-4.1-mini";
 const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 const COPY_TIMEOUT_MS = 8_000;
 
@@ -182,7 +182,7 @@ async function executeProviderCall(
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("MISSING_OPENAI_API_KEY");
-  const model = process.env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL;
+  const model = await resolveOpenAiTextModel(apiKey);
   return { model, result: await callOpenAiCompatibleChat(OPENAI_CHAT_URL, apiKey, model, systemPrompt, userPrompt) };
 }
 
@@ -317,7 +317,9 @@ export async function generateChannelCopy(supabase: SupabaseClient, input: CopyG
           ? (process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL)
           : provider === "gemini"
             ? (process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL)
-            : (process.env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL);
+            : process.env.OPENAI_MODEL && process.env.OPENAI_MODEL !== "auto"
+              ? process.env.OPENAI_MODEL
+              : DEFAULT_OPENAI_TEXT_MODEL;
 
       await persistCopyLogs(supabase, input.channels, input, {
         provider,

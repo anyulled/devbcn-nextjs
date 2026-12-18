@@ -8,10 +8,10 @@ import type { AiProviderChoice, MediaAssetDto } from "@/lib/shared/social-planne
 import { downloadImageWithinLimit } from "@/lib/social-planner/flickr";
 import { uploadToSharedDrive } from "@/lib/social-planner/gdrive";
 import { mapMediaAssetRow, type RawMediaAssetRow } from "@/lib/social-planner/mappers";
+import { resolveOpenAiImageModel } from "@/lib/social-planner/openai-models";
 import { estimateImageCostUsd } from "@/lib/social-planner/pricing";
 
 const OPENAI_IMAGE_EDIT_URL = "https://api.openai.com/v1/images/edits";
-const DEFAULT_OPENAI_IMAGE_MODEL = "gpt-image-1";
 const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image";
 const IMAGE_TIMEOUT_MS = 45_000;
 const MAX_IMAGE_BYTES = 2_000_000;
@@ -199,7 +199,7 @@ export async function generateMilestoneComposite(
 ): Promise<{ asset: MediaAssetDto; driveWarning: string | null }> {
   const provider = await resolveImageProviderChoice();
   const model =
-    provider === "gemini" ? (process.env.GEMINI_IMAGE_MODEL ?? DEFAULT_GEMINI_IMAGE_MODEL) : (process.env.OPENAI_IMAGE_MODEL ?? DEFAULT_OPENAI_IMAGE_MODEL);
+    provider === "gemini" ? (process.env.GEMINI_IMAGE_MODEL ?? DEFAULT_GEMINI_IMAGE_MODEL) : await resolveOpenAiImageModel(process.env.OPENAI_API_KEY ?? "");
 
   const [baseImage, logoPng] = await Promise.all([downloadImageWithinLimit(input.baseSourceUrl), readDevBcnLogoPng()]);
   const prompt = buildCompositionPrompt(input);
