@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
+import { MediaPoolView } from "@/components/admin/social-planner/MediaPoolView";
 import type { PlannerSnapshot, PlannerTabId } from "@/lib/shared/social-planner-types";
 
 interface SocialPlannerShellProps {
@@ -63,11 +65,24 @@ function renderNotificationLabel(permission: NotificationPermission | "unsupport
   return "Enable browser alerts";
 }
 
-function renderOverviewTab(activeTab: PlannerTabId, snapshot: PlannerSnapshot) {
+function renderOverviewTab(activeTab: PlannerTabId, snapshot: PlannerSnapshot, onToast: (message: string) => void, onMutated: () => void) {
+  if (activeTab === "media") {
+    return (
+      <MediaPoolView
+        edition={snapshot.edition}
+        defaultFlickrYear={snapshot.settings.flickrSourceYear}
+        imageProvider={snapshot.imageProvider}
+        mediaAssets={snapshot.mediaAssets}
+        onToast={onToast}
+        onMutated={onMutated}
+      />
+    );
+  }
+
   if (activeTab === "settings") {
     return (
       <div className="planner-panel-card">
-        <h3>Channel & Schedule Defaults</h3>
+        <h3>Channel &amp; Schedule Defaults</h3>
         <p className="panel-subtitle">
           Weekday publishing slots ({snapshot.settings.weekdaySlotTimes.join(", ")} Europe/Madrid) · Flickr year {snapshot.settings.flickrSourceYear} · Card TTL{" "}
           {snapshot.settings.cardExpirationDays}d
@@ -97,7 +112,6 @@ function renderOverviewTab(activeTab: PlannerTabId, snapshot: PlannerSnapshot) {
       <p className="panel-subtitle">
         {activeTab === "calendar" && "Monday–Friday 7-day rolling schedule and monthly view ready for Phase 3 planner integration."}
         {activeTab === "review" && "Manual review queue for pending, failed, and reconciliation Buffer posts (Phase 4)."}
-        {activeTab === "media" && `Curated Flickr Pro (${snapshot.settings.flickrSourceYear}) gallery, AI composites, and cover-maker cards (Phase 2).`}
         {activeTab === "metrics" &&
           `Comparing Groq copy generation against ${snapshot.fallbackAiProvider} fallback and ${snapshot.imageProvider} composites (Phase 5).`}
       </p>
@@ -106,6 +120,7 @@ function renderOverviewTab(activeTab: PlannerTabId, snapshot: PlannerSnapshot) {
 }
 
 export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerShellProps>) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<PlannerTabId>("calendar");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | "unsupported">(getInitialNotificationState);
@@ -186,7 +201,7 @@ export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerSh
       </nav>
 
       <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="planner-tab-panel">
-        {renderOverviewTab(activeTab, initialSnapshot)}
+        {renderOverviewTab(activeTab, initialSnapshot, setToastMessage, () => router.refresh())}
       </div>
     </section>
   );

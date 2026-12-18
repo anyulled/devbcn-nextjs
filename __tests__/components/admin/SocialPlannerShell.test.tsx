@@ -6,8 +6,22 @@ import { describe, expect, it, jest } from "@jest/globals";
 import "@testing-library/jest-dom/jest-globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import { SocialPlannerShell } from "@/components/admin/social-planner/SocialPlannerShell";
 import type { PlannerSnapshot } from "@/lib/shared/social-planner-types";
+
+jest.mock("next/navigation", () => ({
+  __esModule: true,
+  useRouter: () => ({
+    refresh: jest.fn(),
+  }),
+}));
+
+jest.mock("@/lib/social-planner/actions/media", () => ({
+  __esModule: true,
+  listFlickrGalleryAction: jest.fn(),
+  importAndScreenFlickrAction: jest.fn(),
+  curateMediaAction: jest.fn(),
+  generateCompositeImageAction: jest.fn(),
+}));
 
 const BASE_SNAPSHOT: PlannerSnapshot = {
   edition: "2027",
@@ -55,7 +69,8 @@ const BASE_SNAPSHOT: PlannerSnapshot = {
 };
 
 describe("SocialPlannerShell", () => {
-  it("renders edition, flags, sync status, warning, and switches tabs", () => {
+  it("renders edition, flags, sync status, warning, and switches tabs", async () => {
+    const { SocialPlannerShell } = await import("@/components/admin/social-planner/SocialPlannerShell");
     render(<SocialPlannerShell initialSnapshot={BASE_SNAPSHOT} />);
 
     expect(screen.getByText("Edition 2027")).toBeInTheDocument();
@@ -80,6 +95,7 @@ describe("SocialPlannerShell", () => {
       },
     });
 
+    const { SocialPlannerShell } = await import("@/components/admin/social-planner/SocialPlannerShell");
     render(<SocialPlannerShell initialSnapshot={BASE_SNAPSHOT} />);
     fireEvent.click(screen.getByRole("button", { name: /enable browser alerts/i }));
 
