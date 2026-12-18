@@ -1,0 +1,193 @@
+import type { MediaAssetDto, PostCategory, TriggerType } from "@/lib/shared/social-planner-types";
+import { collectEditionMilestones } from "@/lib/social-planner/planner-dates";
+import type { ConfirmedSessionCandidate } from "@/lib/social-planner/sessionize-all";
+
+export const MAX_SLOTS_PER_RUN = 6;
+
+export interface PlannedSlotSpec {
+  triggerType: TriggerType;
+  postCategory: PostCategory;
+  triggerKey: string;
+  entityId: string | null;
+  scheduledDate: string;
+  slotIndex: 1 | 2;
+  mediaAssetId: string;
+  factsSnapshot: Record<string, unknown>;
+}
+
+export interface PublishedSponsorRow {
+  id: string;
+  name: string;
+  description: string | null;
+  website: string | null;
+  twitter: string | null;
+  linkedin: string | null;
+  bluesky: string | null;
+  instagram: string | null;
+}
+
+export interface SlotPlanningContext {
+  edition: string;
+  todayStr: string;
+  windowDates: string[];
+  lookaheadDates: string[];
+  occupied: Set<string>;
+  existingTriggers: Set<string>;
+  activeAssets: MediaAssetDto[];
+  lruFlickr: MediaAssetDto[];
+  planned: PlannedSlotSpec[];
+}
+
+export function sortByLru(assets: MediaAssetDto[], cooldownDays: number, nowMs: number): MediaAssetDto[] {
+  const cooldownMs = cooldownDays * 86_400_000;
+  const eligible = assets.filter((asset) => !asset.lastUsedAt || nowMs - new Date(asset.lastUsedAt).getTime() >= cooldownMs);
+  const pool = eligible.length > 0 ? eligible : assets;
+  return [...pool].sort((a, b) => (a.lastUsedAt ?? "").localeCompare(b.lastUsedAt ?? "") || a.createdAt.localeCompare(b.createdAt));
+}
+
+function findNextOpenSlot(occupied: Set<string>, windowDates: string[], minDate: string): { scheduledDate: string; slotIndex: 1 | 2 } | null {
+  for (const dateStr of windowDates) {
+    if (dateStr < minDate) continue;
+    for (const slotIndex of [1, 2] as const) {
+      if (!occupied.has(`${dateStr}:${slotIndex}`)) {
+        return { scheduledDate: dateStr, slotIndex };
+      }
+    }
+  }
+  return null;
+}
+
+function pickMilestoneAsset(milestonePrefix: string, activeAssets: MediaAssetDto[], lruFlickr: MediaAssetDto[]): MediaAssetDto | null {
+  const composite = activeAssets.find((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(milestonePrefix));
+  return composite ?? lruFlickr[0] ?? null;
+}
+
+function pickSpeakerAsset(sessionId: string, activeAssets: MediaAssetDto[]): MediaAssetDto | null {
+  const cutout = activeAssets.find((asset) => asset.assetKind === "speaker_card" && asset.sourceRef === sessionId && asset.variant === "cutout");
+  return cutout ?? activeAssets.find((asset) => asset.assetKind === "speaker_card" && asset.sourceRef === sessionId && asset.variant === "circle") ?? null;
+}
+
+function tryReserveSlot(ctx: SlotPlanningContext, spec: Omit<PlannedSlotSpec, "scheduledDate" | "slotIndex">, minDate: string): void {
+  if (ctx.planned.length >= MAX_SLOTS_PER_RUN || ctx.existingTriggers.has(spec.triggerKey)) {
+    return;
+  }
+
+  const open = findNextOpenSlot(ctx.occupied, ctx.windowDates, minDate);
+  if (!open) {
+    return;
+  }
+
+  ctx.occupied.add(`${open.scheduledDate}:${open.slotIndex}`);
+  ctx.existingTriggers.add(spec.triggerKey);
+  ctx.planned.push({ ...spec, scheduledDate: open.scheduledDate, slotIndex: open.slotIndex });
+}
+
+function planMilestones(ctx: SlotPlanningContext): void {
+  for (const milestone of collectEditionMilestones(ctx.edition, ctx.todayStr, ctx.windowDates)) {
+    const asset = pickMilestoneAsset(`${ctx.edition}:${milestone.postCategory}:${milestone.entityId}`, ctx.activeAssets, ctx.lruFlickr);
+    if (!asset) continue;
+    tryReserveSlot(
+      ctx,
+      {
+        triggerType: milestone.triggerType,
+        postCategory: milestone.postCategory,
+        triggerKey: milestone.triggerKey,
+        entityId: milestone.entityId,
+        mediaAssetId: asset.id,
+        factsSnapshot: { ...milestone.factsSnapshot, fallbackFlickrUsed: asset.assetKind !== "ai_composite" },
+      },
+      milestone.targetDate
+    );
+  }
+}
+
+function planSponsors(ctx: SlotPlanningContext, sponsors: PublishedSponsorRow[]): void {
+  for (const sponsor of sponsors) {
+    const sponsorCard = ctx.activeAssets.find((asset) => asset.assetKind === "sponsor_card" && asset.sourceRef === sponsor.id);
+    if (!sponsorCard) continue;
+    tryReserveSlot(
+      ctx,
+      {
+        triggerType: "sponsor",
+        postCategory: "sponsor",
+        triggerKey: `${ctx.edition}:sponsor:${sponsor.id}`,
+        entityId: sponsor.id,
+        mediaAssetId: sponsorCard.id,
+        factsSnapshot: {
+          sponsorId: sponsor.id,
+          sponsorName: sponsor.name,
+          description: sponsor.description,
+          website: sponsor.website,
+          handles: { twitter: sponsor.twitter, linkedin: sponsor.linkedin, bluesky: sponsor.bluesky, instagram: sponsor.instagram },
+        },
+      },
+      ctx.todayStr
+    );
+  }
+}
+
+function planSpeakers(ctx: SlotPlanningContext, sessions: ConfirmedSessionCandidate[]): void {
+  for (const session of sessions) {
+    const speakerCard = pickSpeakerAsset(session.sessionId, ctx.activeAssets);
+    if (!speakerCard) continue;
+    tryReserveSlot(
+      ctx,
+      {
+        triggerType: "speaker",
+        postCategory: "speaker",
+        triggerKey: `${ctx.edition}:speaker:${session.sessionId}`,
+        entityId: session.sessionId,
+        mediaAssetId: speakerCard.id,
+        factsSnapshot: {
+          sessionId: session.sessionId,
+          talkTitle: session.title,
+          speakerNames: session.speakerNames,
+          speakerHandles: session.speakerHandles,
+          track: session.track,
+        },
+      },
+      ctx.todayStr
+    );
+  }
+}
+
+function planGeneralFillers(ctx: SlotPlanningContext): void {
+  const usedFillerIds = new Set<string>();
+  const openLookaheadSlots = ctx.lookaheadDates.flatMap((dateStr) =>
+    ([1, 2] as const).filter((slotIndex) => !ctx.occupied.has(`${dateStr}:${slotIndex}`)).map((slotIndex) => ({ dateStr, slotIndex }))
+  );
+
+  for (const { dateStr, slotIndex } of openLookaheadSlots) {
+    if (ctx.planned.length >= MAX_SLOTS_PER_RUN) {
+      break;
+    }
+
+    const nextFlickr = ctx.lruFlickr.find((asset) => !usedFillerIds.has(asset.id));
+    if (!nextFlickr) continue;
+
+    usedFillerIds.add(nextFlickr.id);
+    ctx.occupied.add(`${dateStr}:${slotIndex}`);
+    ctx.planned.push({
+      triggerType: "general",
+      postCategory: "general",
+      triggerKey: `${ctx.edition}:general:${dateStr}:slot-${slotIndex}`,
+      entityId: nextFlickr.sourceRef,
+      scheduledDate: dateStr,
+      slotIndex,
+      mediaAssetId: nextFlickr.id,
+      factsSnapshot: {
+        flickrPhotoId: nextFlickr.sourceRef,
+        sceneDescription: nextFlickr.visionDescription,
+        tags: nextFlickr.visionTags,
+      },
+    });
+  }
+}
+
+export function buildPrioritizedSlotPlan(ctx: SlotPlanningContext, sponsors: PublishedSponsorRow[], sessions: ConfirmedSessionCandidate[]): PlannedSlotSpec[] {
+  planMilestones(ctx);
+  planSponsors(ctx, sponsors);
+  planSpeakers(ctx, sessions);
+  planGeneralFillers(ctx);
+  return ctx.planned;
+}

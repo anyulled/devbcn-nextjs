@@ -1,0 +1,138 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { endOfMonth, format, parseISO } from "date-fns";
+
+import { socialPlannerFallbackAiProvider, socialPlannerImageProvider } from "@/flags";
+import type { AiProviderChoice, MissingAssetAlert, MonthCalendarSlot, PlannerSnapshot, SlotStatus, TriggerType } from "@/lib/shared/social-planner-types";
+import {
+  mapCampaignSlotRow,
+  mapChannelRow,
+  mapMediaAssetRow,
+  mapSettingsRow,
+  mapSyncRunRow,
+  type RawCampaignSlotRow,
+  type RawChannelRow,
+  type RawMediaAssetRow,
+  type RawSettingsRow,
+  type RawSyncRunRow,
+} from "@/lib/social-planner/mappers";
+
+interface RawMonthSlotRow {
+  id: string;
+  scheduled_date: string;
+  slot_index: 1 | 2;
+  trigger_type: TriggerType;
+  post_category: "ticket" | "cfp" | "sponsor" | "speaker" | "general";
+  status: SlotStatus;
+  entity_id: string | null;
+  media_asset: { public_url: string | null } | Array<{ public_url: string | null }> | null;
+  posts: Array<{ status: string }> | null;
+}
+
+async function resolveFlagProvider(reader: () => Promise<AiProviderChoice>, flagLabel: string): Promise<AiProviderChoice> {
+  try {
+    return await reader();
+  } catch (error) {
+    console.error(`[Social Planner] Failed to resolve feature flag ${flagLabel}:`, error);
+    return "openai";
+  }
+}
+
+export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition: string): Promise<PlannerSnapshot> {
+  const [fallbackAiProvider, imageProvider, settingsRes, channelsRes, slotsRes, mediaRes, sponsorsRes, syncRunRes] = await Promise.all([
+    resolveFlagProvider(socialPlannerFallbackAiProvider, "socialPlannerFallbackAiProvider"),
+    resolveFlagProvider(socialPlannerImageProvider, "socialPlannerImageProvider"),
+    supabase.from("social_planner_settings").select("*").eq("id", 1).maybeSingle<RawSettingsRow>(),
+    supabase.from("social_channel_settings").select("*").order("network", { ascending: true }).returns<RawChannelRow[]>(),
+    supabase
+      .from("social_campaign_slots")
+      .select("*, media_asset:social_media_assets(*), posts:social_posts(*)")
+      .eq("edition", edition)
+      .order("scheduled_date", { ascending: true })
+      .order("slot_index", { ascending: true })
+      .limit(120)
+      .returns<RawCampaignSlotRow[]>(),
+    supabase.from("social_media_assets").select("*").eq("edition", edition).order("created_at", { ascending: false }).limit(100).returns<RawMediaAssetRow[]>(),
+    supabase.from("sponsors").select("id, name").eq("edition", edition).eq("status", "published").returns<Array<{ id: string; name: string }>>(),
+    supabase
+      .from("social_sync_runs")
+      .select("id, edition, trigger_source, status, slots_created, posts_created, error_message, started_at, finished_at")
+      .eq("edition", edition)
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle<RawSyncRunRow>(),
+  ]);
+
+  const errors = [settingsRes.error, channelsRes.error, slotsRes.error, mediaRes.error, sponsorsRes.error, syncRunRes.error].filter(Boolean);
+  if (errors.length > 0) {
+    console.error("[Social Planner] Snapshot query warnings:", errors);
+  }
+
+  const mediaAssets = (mediaRes.data ?? []).map(mapMediaAssetRow);
+  const readySponsorIds = new Set(
+    mediaAssets
+      .filter((asset) => asset.assetKind === "sponsor_card" && (asset.storageStatus === "active" || asset.storageStatus === "pending_upload"))
+      .map((asset) => asset.sourceRef)
+  );
+
+  const missingAssets: MissingAssetAlert[] = (sponsorsRes.data ?? [])
+    .filter((sponsor) => !readySponsorIds.has(sponsor.id))
+    .map((sponsor) => ({
+      triggerType: "sponsor",
+      entityId: sponsor.id,
+      label: `Missing sponsor card PNG for ${sponsor.name}`,
+    }));
+
+  return {
+    edition,
+    fallbackAiProvider,
+    imageProvider,
+    settings: mapSettingsRow(settingsRes.data ?? null),
+    channels: (channelsRes.data ?? []).map(mapChannelRow),
+    slots: (slotsRes.data ?? []).map(mapCampaignSlotRow),
+    mediaAssets,
+    missingAssets,
+    metrics: [],
+    latestSyncRun: mapSyncRunRow(syncRunRes.data ?? null),
+    loadWarning: errors.length > 0 ? "Social planner database tables returned a query warning. Apply pending Supabase migrations before syncing." : null,
+  };
+}
+
+export async function getMonthCalendarSlots(supabase: SupabaseClient, edition: string, yearMonth: string): Promise<MonthCalendarSlot[]> {
+  const startDate = `${yearMonth}-01`;
+  const endDate = format(endOfMonth(parseISO(`${startDate}T12:00:00Z`)), "yyyy-MM-dd");
+
+  const { data: rows, error } = await supabase
+    .from("social_campaign_slots")
+    .select(
+      "id, scheduled_date, slot_index, trigger_type, post_category, status, entity_id, media_asset:social_media_assets(public_url), posts:social_posts(status)"
+    )
+    .eq("edition", edition)
+    .neq("status", "discarded")
+    .gte("scheduled_date", startDate)
+    .lte("scheduled_date", endDate)
+    .order("scheduled_date", { ascending: true })
+    .order("slot_index", { ascending: true })
+    .returns<RawMonthSlotRow[]>();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (rows ?? []).map((row) => {
+    const asset = Array.isArray(row.media_asset) ? (row.media_asset[0] ?? null) : (row.media_asset ?? null);
+    const posts = row.posts ?? [];
+    return {
+      id: row.id,
+      scheduledDate: row.scheduled_date,
+      slotIndex: row.slot_index,
+      triggerType: row.trigger_type,
+      postCategory: row.post_category,
+      status: row.status,
+      entityId: row.entity_id,
+      publicUrl: asset?.public_url ?? null,
+      pendingCount: posts.filter((post) => post.status === "pending_review").length,
+      scheduledCount: posts.filter((post) => post.status === "scheduled").length,
+      failedCount: posts.filter((post) => post.status === "failed" || post.status === "needs_reconciliation").length,
+    };
+  });
+}
