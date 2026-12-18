@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 
 import { MediaPoolView } from "@/components/admin/social-planner/MediaPoolView";
 import { PlannerCalendarView } from "@/components/admin/social-planner/PlannerCalendarView";
+import { PlannerSettingsView } from "@/components/admin/social-planner/PlannerSettingsView";
+import { ReviewQueueView } from "@/components/admin/social-planner/ReviewQueueView";
 import type { PlannerSnapshot, PlannerTabId, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
 import { getSyncRunStatusAction, triggerSyncAction } from "@/lib/social-planner/actions/sync";
 
@@ -104,40 +106,19 @@ function renderOverviewTab(
     );
   }
 
+  if (activeTab === "review") {
+    return <ReviewQueueView slots={snapshot.slots} channels={snapshot.channels} mediaAssets={snapshot.mediaAssets} onToast={onToast} onMutated={onMutated} />;
+  }
+
   if (activeTab === "settings") {
-    return (
-      <div className="planner-panel-card">
-        <h3>Channel &amp; Schedule Defaults</h3>
-        <p className="panel-subtitle">
-          Weekday publishing slots ({snapshot.settings.weekdaySlotTimes.join(", ")} Europe/Madrid) · Flickr year {snapshot.settings.flickrSourceYear} · Card TTL{" "}
-          {snapshot.settings.cardExpirationDays}d
-        </p>
-        <div className="channel-grid">
-          {snapshot.channels.map((channel) => (
-            <article key={channel.network} className="channel-summary-card">
-              <div className="channel-card-header">
-                <strong>{channel.network}</strong>
-                <span className={`status-pill ${channel.enabled ? "status-pill--active" : "status-pill--muted"}`}>
-                  {channel.enabled ? "Enabled" : "Disabled"}
-                </span>
-              </div>
-              <p>
-                {channel.bufferChannelName ? `Buffer: ${channel.bufferChannelName}` : "Buffer channel not linked yet"} · Max {channel.maxChars} chars
-              </p>
-            </article>
-          ))}
-        </div>
-      </div>
-    );
+    return <PlannerSettingsView settings={snapshot.settings} channels={snapshot.channels} onToast={onToast} onMutated={onMutated} />;
   }
 
   return (
     <div className="planner-panel-card">
       <h3>{PLANNER_TABS.find((tab) => tab.id === activeTab)?.label}</h3>
       <p className="panel-subtitle">
-        {activeTab === "review" && "Manual review queue for pending, failed, and reconciliation Buffer posts (Phase 4)."}
-        {activeTab === "metrics" &&
-          `Comparing Groq copy generation against ${snapshot.fallbackAiProvider} fallback and ${snapshot.imageProvider} composites (Phase 5).`}
+        Comparing Groq copy generation against {snapshot.fallbackAiProvider} fallback and {snapshot.imageProvider} composites (Phase 5).
       </p>
     </div>
   );

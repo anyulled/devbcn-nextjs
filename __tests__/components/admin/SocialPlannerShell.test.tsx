@@ -30,6 +30,24 @@ jest.mock("@/lib/social-planner/actions/sync", () => ({
   getMonthSlotsAction: jest.fn(async () => ({ ok: true, value: [] })),
 }));
 
+jest.mock("@/lib/social-planner/actions/posts", () => ({
+  __esModule: true,
+  updatePostAction: jest.fn(),
+  discardPostAction: jest.fn(),
+  discardSlotAction: jest.fn(),
+  swapSlotMediaAction: jest.fn(),
+  regeneratePostAction: jest.fn(),
+  approvePostAction: jest.fn(),
+  approveSlotAction: jest.fn(),
+  reconcilePostAction: jest.fn(),
+}));
+
+jest.mock("@/lib/social-planner/actions/settings", () => ({
+  __esModule: true,
+  updateSettingsAction: jest.fn(),
+  syncBufferDirectoryAndHistoryAction: jest.fn(),
+}));
+
 const BASE_SNAPSHOT: PlannerSnapshot = {
   edition: "2027",
   fallbackAiProvider: "openai",
@@ -85,8 +103,8 @@ describe("SocialPlannerShell", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Apply pending migrations");
 
     fireEvent.click(screen.getByRole("tab", { name: /settings/i }));
-    expect(screen.getByText("Channel & Schedule Defaults")).toBeInTheDocument();
-    expect(screen.getByText(/Buffer: DevBcn LinkedIn/)).toBeInTheDocument();
+    expect(screen.getByText("Buffer Integration & Category Tags")).toBeInTheDocument();
+    expect(screen.getByText("Global System Prompt & Per-Channel Settings")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /ai metrics/i }));
     expect(screen.getByRole("heading", { name: "AI Metrics" })).toBeInTheDocument();
