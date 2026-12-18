@@ -59,19 +59,19 @@ describe("tspl-printer", () => {
   });
 
   it("persists label preset and transport selections in sessionStorage with safe fallbacks", () => {
-    expect(readStoredLabelPreset()).toBe("4x6");
+    expect(readStoredLabelPreset()).toBe("50x100");
     expect(readStoredPrinterTransport()).toBeNull();
 
-    writeStoredLabelPreset("50x100");
+    writeStoredLabelPreset("4x6");
     writeStoredPrinterTransport("usb");
-    expect(window.sessionStorage.getItem(SCANNER_LABEL_PRESET_STORAGE_KEY)).toBe("50x100");
+    expect(window.sessionStorage.getItem(SCANNER_LABEL_PRESET_STORAGE_KEY)).toBe("4x6");
     expect(window.sessionStorage.getItem(SCANNER_PRINTER_TRANSPORT_STORAGE_KEY)).toBe("usb");
-    expect(readStoredLabelPreset()).toBe("50x100");
+    expect(readStoredLabelPreset()).toBe("4x6");
     expect(readStoredPrinterTransport()).toBe("usb");
 
     window.sessionStorage.setItem(SCANNER_LABEL_PRESET_STORAGE_KEY, "invalid");
     window.sessionStorage.setItem(SCANNER_PRINTER_TRANSPORT_STORAGE_KEY, "invalid");
-    expect(readStoredLabelPreset()).toBe("4x6");
+    expect(readStoredLabelPreset()).toBe("50x100");
     expect(readStoredPrinterTransport()).toBeNull();
   });
 

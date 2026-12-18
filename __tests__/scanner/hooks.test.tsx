@@ -17,7 +17,7 @@ const mockStoredState: {
   preset: LabelPresetId;
   transport: PrinterTransportType | null;
 } = {
-  preset: "4x6",
+  preset: "50x100",
   transport: null,
 };
 
@@ -65,7 +65,7 @@ const mockDownloadBadge = jest.fn<(badge: BadgeContent, preset: LabelPreset) => 
 
 jest.mock("@/lib/scanner/label-renderer", () => ({
   __esModule: true,
-  DEFAULT_LABEL_PRESET_ID: "4x6",
+  DEFAULT_LABEL_PRESET_ID: "50x100",
   getLabelPreset: (presetId: LabelPresetId) =>
     presetId === "50x100"
       ? { id: "50x100", label: "50×100 mm", widthPx: 400, heightPx: 800, widthMm: 50, heightMm: 100, gapMm: 2, dpi: 203, printRotation: 90 }
@@ -86,7 +86,7 @@ jest.mock("@/lib/scanner/qr-decoder", () => ({
 describe("Scanner hooks", () => {
   afterEach(() => {
     mockAdapter.isConnected.mockReturnValue(true);
-    mockStoredState.preset = "4x6";
+    mockStoredState.preset = "50x100";
     mockStoredState.transport = null;
     decodeVideoFrameMock.mockResolvedValue(null);
     jest.useRealTimers();
@@ -110,7 +110,7 @@ describe("Scanner hooks", () => {
     const { result } = renderHook(() => useTsplPrinter(), { wrapper });
 
     expect(result.current.transportsDetected).toBe(true);
-    expect(result.current.labelPresetId).toBe("4x6");
+    expect(result.current.labelPresetId).toBe("50x100");
     expect(result.current.selectedTransport).toBe("bluetooth");
 
     await act(async () => {
@@ -118,11 +118,11 @@ describe("Scanner hooks", () => {
     });
 
     act(() => {
-      result.current.setLabelPresetId("50x100");
+      result.current.setLabelPresetId("4x6");
       result.current.setSelectedTransport("usb");
     });
-    expect(result.current.labelPresetId).toBe("50x100");
-    expect(mockStoredState.preset).toBe("50x100");
+    expect(result.current.labelPresetId).toBe("4x6");
+    expect(mockStoredState.preset).toBe("4x6");
     expect(result.current.selectedTransport).toBe("usb");
     expect(mockStoredState.transport).toBe("usb");
 
@@ -141,8 +141,8 @@ describe("Scanner hooks", () => {
     expect(mockAdapter.printCanvas).toHaveBeenCalledWith(
       expect.any(HTMLCanvasElement),
       expect.objectContaining({
-        gapMm: 2,
-        dimensions: expect.objectContaining({ id: "50x100", widthMm: 50, heightMm: 100 }),
+        gapMm: 3,
+        dimensions: expect.objectContaining({ id: "4x6", widthMm: 102, heightMm: 152 }),
       })
     );
 
@@ -180,7 +180,7 @@ describe("Scanner hooks", () => {
     const badge = { fullName: "Ada Lovelace", categoryName: "Attendee", qrPayload: "fixture" };
 
     await act(() => result.current.badgeOutput.outputBadge(badge, "print"));
-    expect(mockSystemPrint).toHaveBeenCalledWith(badge, expect.objectContaining({ id: "4x6" }));
+    expect(mockSystemPrint).toHaveBeenCalledWith(badge, expect.objectContaining({ id: "50x100" }));
 
     await act(() => result.current.printer.connect());
     await act(() => result.current.badgeOutput.outputBadge(badge, "print"));
@@ -188,7 +188,7 @@ describe("Scanner hooks", () => {
     expect(mockSystemPrint).toHaveBeenCalledTimes(1);
 
     await act(() => result.current.badgeOutput.outputBadge(badge, "download"));
-    expect(mockDownloadBadge).toHaveBeenCalledWith(badge, expect.objectContaining({ id: "4x6" }));
+    expect(mockDownloadBadge).toHaveBeenCalledWith(badge, expect.objectContaining({ id: "50x100" }));
   });
 
   it("useTsplPrinter disconnects late connection if provider unmounts during connect()", async () => {
