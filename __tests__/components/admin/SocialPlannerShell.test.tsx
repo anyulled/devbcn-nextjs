@@ -23,6 +23,13 @@ jest.mock("@/lib/social-planner/actions/media", () => ({
   generateCompositeImageAction: jest.fn(),
 }));
 
+jest.mock("@/lib/social-planner/actions/sync", () => ({
+  __esModule: true,
+  triggerSyncAction: jest.fn(async () => ({ ok: true, value: { runId: "run-new", status: "running" } })),
+  getSyncRunStatusAction: jest.fn(),
+  getMonthSlotsAction: jest.fn(async () => ({ ok: true, value: [] })),
+}));
+
 const BASE_SNAPSHOT: PlannerSnapshot = {
   edition: "2027",
   fallbackAiProvider: "openai",
