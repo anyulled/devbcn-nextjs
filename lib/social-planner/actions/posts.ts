@@ -24,6 +24,7 @@ const BLOCKED_DISCARD_STATUSES = new Set<PostStatus>(["scheduled", "scheduling",
 const approvePostInputSchema = z.object({
   postId: z.uuid(),
   content: z.string().trim().min(1).max(3200).optional(),
+  dueAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 function formatError(error: unknown, fallback: string): string {
@@ -318,7 +319,7 @@ export async function regeneratePostAction(rawInput: {
   }
 }
 
-export async function approvePostAction(rawInput: { postId: string; content?: string }): Promise<ActionResult<ApprovePostOutcome>> {
+export async function approvePostAction(rawInput: { postId: string; content?: string; dueAt?: string }): Promise<ActionResult<ApprovePostOutcome>> {
   const parsed = approvePostInputSchema.safeParse(rawInput);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid post approval payload" };
@@ -335,6 +336,7 @@ export async function approvePostAction(rawInput: { postId: string; content?: st
       postId: parsed.data.postId,
       approvedBy: auth.access.user?.id ?? null,
       contentOverride: parsed.data.content,
+      dueAtOverride: parsed.data.dueAt,
     });
     revalidatePath("/admin/social-planner");
     const notice = result.dueAtAdvanced ? " Scheduled for next open weekday slot because original time had passed." : "";

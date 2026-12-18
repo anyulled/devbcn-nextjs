@@ -205,11 +205,17 @@ function assertPostApprovalPrereqs(context: Awaited<ReturnType<typeof loadPostDi
   return { organizationId: context.settings.bufferOrganizationId, channelId: context.channel.bufferChannelId, finalContent };
 }
 
-async function resolveScheduleTiming(supabase: SupabaseClient, context: Awaited<ReturnType<typeof loadPostDispatchContext>>, now: Date) {
-  const dueMs = new Date(context.post.due_at).getTime();
+async function resolveScheduleTiming(
+  supabase: SupabaseClient,
+  context: Awaited<ReturnType<typeof loadPostDispatchContext>>,
+  now: Date,
+  dueAtOverride?: string
+) {
+  const targetDueAt = dueAtOverride ?? context.post.due_at;
+  const dueMs = new Date(targetDueAt).getTime();
   const staleOrInvalid = Number.isNaN(dueMs) || dueMs <= now.getTime() + STALE_LEASE_MS;
   const occupiedKeys = staleOrInvalid ? await loadOccupiedSlotKeys(supabase, context.slot.edition, toMadridCalendarDate(now)) : undefined;
-  return computeEffectiveDueAt(context.post.due_at, context.settings.weekdaySlotTimes, now, occupiedKeys);
+  return computeEffectiveDueAt(targetDueAt, context.settings.weekdaySlotTimes, now, occupiedKeys);
 }
 
 async function maybeAdvanceParentSlot(
@@ -229,12 +235,12 @@ async function maybeAdvanceParentSlot(
 
 export async function approveAndSchedulePost(
   supabase: SupabaseClient,
-  input: { postId: string; approvedBy: string | null; contentOverride?: string; sharedBufferAssetId?: string; now?: Date }
+  input: { postId: string; approvedBy: string | null; contentOverride?: string; dueAtOverride?: string; sharedBufferAssetId?: string; now?: Date }
 ): Promise<ApprovePostOutcome> {
   const now = input.now ?? new Date();
   const context = await loadPostDispatchContext(supabase, input.postId);
   const { organizationId, channelId, finalContent } = assertPostApprovalPrereqs(context, input.contentOverride);
-  const effectiveDue = await resolveScheduleTiming(supabase, context, now);
+  const effectiveDue = await resolveScheduleTiming(supabase, context, now, input.dueAtOverride);
 
   const attemptId = crypto.randomUUID();
   const tagId = new Map(Object.entries(context.settings.bufferTagMappings)).get(context.slot.post_category) ?? null;
