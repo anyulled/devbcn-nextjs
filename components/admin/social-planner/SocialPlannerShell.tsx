@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { MediaPoolView } from "@/components/admin/social-planner/MediaPoolView";
 import { PlannerCalendarView } from "@/components/admin/social-planner/PlannerCalendarView";
 import { PlannerSettingsView } from "@/components/admin/social-planner/PlannerSettingsView";
+import { ProviderMetricsView } from "@/components/admin/social-planner/ProviderMetricsView";
 import { ReviewQueueView } from "@/components/admin/social-planner/ReviewQueueView";
 import type { PlannerSnapshot, PlannerTabId, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
 import { getSyncRunStatusAction, triggerSyncAction } from "@/lib/social-planner/actions/sync";
@@ -114,14 +115,7 @@ function renderOverviewTab(
     return <PlannerSettingsView settings={snapshot.settings} channels={snapshot.channels} onToast={onToast} onMutated={onMutated} />;
   }
 
-  return (
-    <div className="planner-panel-card">
-      <h3>{PLANNER_TABS.find((tab) => tab.id === activeTab)?.label}</h3>
-      <p className="panel-subtitle">
-        Comparing Groq copy generation against {snapshot.fallbackAiProvider} fallback and {snapshot.imageProvider} composites (Phase 5).
-      </p>
-    </div>
-  );
+  return <ProviderMetricsView fallbackAiProvider={snapshot.fallbackAiProvider} imageProvider={snapshot.imageProvider} metrics={snapshot.metrics} />;
 }
 
 export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerShellProps>) {

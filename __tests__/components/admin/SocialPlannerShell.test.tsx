@@ -107,7 +107,7 @@ describe("SocialPlannerShell", () => {
     expect(screen.getByText("Global System Prompt & Per-Channel Settings")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /ai metrics/i }));
-    expect(screen.getByRole("heading", { name: "AI Metrics" })).toBeInTheDocument();
+    expect(screen.getByText(/AI Provider Cost & Approval Telemetry/i)).toBeInTheDocument();
   });
 
   it("requests browser notification permission and renders dismissible toast", async () => {
