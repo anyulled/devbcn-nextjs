@@ -1,0 +1,164 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
+
+const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+const DEFAULT_VISION_MODEL = "qwen/qwen3.8-27b";
+const VISION_TIMEOUT_MS = 15_000;
+
+const visionOutputSchema = z.object({
+  keep: z.boolean(),
+  has_sponsor_logo_warning: z.boolean(),
+  description: z.string().trim().min(1).max(600),
+  tags: z.array(z.string().trim().min(1).max(50)).max(10),
+});
+
+export type VisionAssessment = z.infer<typeof visionOutputSchema>;
+
+const groqChoiceSchema = z.object({
+  choices: z
+    .array(
+      z.object({
+        message: z.object({
+          content: z.string(),
+        }),
+      })
+    )
+    .min(1),
+  usage: z
+    .object({
+      prompt_tokens: z.number().optional(),
+      completion_tokens: z.number().optional(),
+      total_tokens: z.number().optional(),
+    })
+    .optional(),
+});
+
+async function insertVisionLog(
+  supabase: SupabaseClient,
+  entry: {
+    mediaAssetId: string;
+    model: string;
+    status: "success" | "error";
+    errorCode: string | null;
+    latencyMs: number;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  }
+): Promise<void> {
+  const { error } = await supabase.from("social_llm_generation_logs").insert({
+    media_asset_id: entry.mediaAssetId,
+    task_type: "vision",
+    provider: "groq",
+    model: entry.model,
+    status: entry.status,
+    error_code: entry.errorCode,
+    latency_ms: entry.latencyMs,
+    prompt_tokens: entry.promptTokens,
+    completion_tokens: entry.completionTokens,
+    total_tokens: entry.totalTokens,
+    estimated_cost_usd: estimateTokenCostUsd(entry.model, entry.promptTokens, entry.completionTokens),
+  });
+
+  if (error) {
+    console.error("[AI Vision] Failed to insert generation log:", error);
+  }
+}
+
+function extractUsageCounts(parsed: z.infer<typeof groqChoiceSchema>): { promptTokens: number; completionTokens: number; totalTokens: number } {
+  const promptTokens = parsed.usage?.prompt_tokens ?? 0;
+  const completionTokens = parsed.usage?.completion_tokens ?? 0;
+  const totalTokens = parsed.usage?.total_tokens ?? promptTokens + completionTokens;
+  return { promptTokens, completionTokens, totalTokens };
+}
+
+async function requestGroqVision(apiKey: string, model: string, input: { previewUrl: string; title: string }): Promise<Response> {
+  return fetch(GROQ_CHAT_URL, {
+    method: "POST",
+    signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content:
+            "You curate event photography for DevBcn software conference social posts. Return strict JSON with keys: keep (boolean), has_sponsor_logo_warning (boolean, true if a third-party sponsor booth/logo from an older year is prominent), description (neutral 1-sentence scene summary), tags (up to 6 lowercase keywords).",
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `Evaluate this conference photo titled "${input.title}" for general promotional posts.` },
+            { type: "image_url", image_url: { url: input.previewUrl } },
+          ],
+        },
+      ],
+    }),
+  });
+}
+
+export async function screenFlickrCandidate(
+  supabase: SupabaseClient,
+  input: { mediaAssetId: string; previewUrl: string; title: string }
+): Promise<VisionAssessment> {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new Error("Missing GROQ_API_KEY configuration");
+  }
+
+  const model = process.env.GROQ_VISION_MODEL ?? DEFAULT_VISION_MODEL;
+  const startedAt = Date.now();
+
+  try {
+    const response = await requestGroqVision(apiKey, model, input);
+
+    if (!response.ok) {
+      await insertVisionLog(supabase, {
+        mediaAssetId: input.mediaAssetId,
+        model,
+        status: "error",
+        errorCode: `HTTP_${response.status}`,
+        latencyMs: Date.now() - startedAt,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+      });
+      throw new Error(`Groq Vision API returned HTTP ${response.status}`);
+    }
+
+    const parsedResponse = groqChoiceSchema.parse(await response.json());
+    const assessment = visionOutputSchema.parse(JSON.parse(parsedResponse.choices[0].message.content));
+    const usage = extractUsageCounts(parsedResponse);
+
+    await insertVisionLog(supabase, {
+      mediaAssetId: input.mediaAssetId,
+      model,
+      status: "success",
+      errorCode: null,
+      latencyMs: Date.now() - startedAt,
+      ...usage,
+    });
+
+    return assessment;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof z.ZodError) {
+      await insertVisionLog(supabase, {
+        mediaAssetId: input.mediaAssetId,
+        model,
+        status: "error",
+        errorCode: "INVALID_JSON",
+        latencyMs: Date.now() - startedAt,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+      });
+    }
+    throw error;
+  }
+}

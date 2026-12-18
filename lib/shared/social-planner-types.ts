@@ -141,6 +141,25 @@ export interface MissingAssetAlert {
   label: string;
 }
 
+export interface FlickrCandidatePhoto {
+  id: string;
+  title: string;
+  dateTaken: string | null;
+  previewUrl: string;
+  tags: string[];
+  description: string;
+}
+
+export interface FlickrGalleryPage {
+  year: number;
+  page: number;
+  pages: number;
+  total: number;
+  source: "search" | "photoset";
+  photosetTitle: string | null;
+  photos: FlickrCandidatePhoto[];
+}
+
 export interface ProviderMetricRow {
   provider: AiProvider;
   model: string;
