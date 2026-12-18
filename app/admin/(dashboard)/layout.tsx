@@ -50,6 +50,11 @@ export default async function AdminLayout({
                 <i className="fas fa-briefcase"></i> Job Offers
               </Link>
             </li>
+            <li>
+              <Link href="/admin/social-planner">
+                <i className="fas fa-calendar-alt"></i> Social Planner
+              </Link>
+            </li>
           </ul>
         </nav>
 
