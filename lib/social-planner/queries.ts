@@ -15,6 +15,7 @@ import {
   type RawSettingsRow,
   type RawSyncRunRow,
 } from "@/lib/social-planner/mappers";
+import { computeProviderMetrics, type RawLlmLogRow, type RawPostOutcomeRow } from "@/lib/social-planner/metrics";
 
 interface RawMonthSlotRow {
   id: string;
@@ -37,8 +38,31 @@ async function resolveFlagProvider(reader: () => Promise<AiProviderChoice>, flag
   }
 }
 
+async function loadProviderMetrics(supabase: SupabaseClient) {
+  const [logsRes, decidedPostsRes] = await Promise.all([
+    supabase
+      .from("social_llm_generation_logs")
+      .select("task_type, provider, model, status, latency_ms, total_tokens, estimated_cost_usd, superseded_by_log_id, post_id")
+      .order("created_at", { ascending: false })
+      .limit(2000)
+      .returns<RawLlmLogRow[]>(),
+    supabase
+      .from("social_posts")
+      .select("id, status, was_edited, generation_provider, generation_model")
+      .in("status", ["scheduled", "discarded"])
+      .limit(2000)
+      .returns<RawPostOutcomeRow[]>(),
+  ]);
+
+  if (logsRes.error || decidedPostsRes.error) {
+    return [];
+  }
+
+  return computeProviderMetrics(logsRes.data ?? [], decidedPostsRes.data ?? []);
+}
+
 export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition: string): Promise<PlannerSnapshot> {
-  const [fallbackAiProvider, imageProvider, settingsRes, channelsRes, slotsRes, mediaRes, sponsorsRes, syncRunRes] = await Promise.all([
+  const [fallbackAiProvider, imageProvider, settingsRes, channelsRes, slotsRes, mediaRes, sponsorsRes, syncRunRes, metrics] = await Promise.all([
     resolveFlagProvider(socialPlannerFallbackAiProvider, "socialPlannerFallbackAiProvider"),
     resolveFlagProvider(socialPlannerImageProvider, "socialPlannerImageProvider"),
     supabase.from("social_planner_settings").select("*").eq("id", 1).maybeSingle<RawSettingsRow>(),
@@ -60,6 +84,7 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
       .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle<RawSyncRunRow>(),
+    loadProviderMetrics(supabase),
   ]);
 
   const errors = [settingsRes.error, channelsRes.error, slotsRes.error, mediaRes.error, sponsorsRes.error, syncRunRes.error].filter(Boolean);
@@ -91,7 +116,7 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
     slots: (slotsRes.data ?? []).map(mapCampaignSlotRow),
     mediaAssets,
     missingAssets,
-    metrics: [],
+    metrics,
     latestSyncRun: mapSyncRunRow(syncRunRes.data ?? null),
     loadWarning: errors.length > 0 ? "Social planner database tables returned a query warning. Apply pending Supabase migrations before syncing." : null,
   };
