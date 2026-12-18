@@ -14,6 +14,7 @@ jest.mock("@/flags", () => ({
 
 describe("Google Drive Shared Drive & AI composite image generation", () => {
   const originalFetch = globalThis.fetch;
+  const originalImageModel = process.env.OPENAI_IMAGE_MODEL;
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const encodedServiceAccount = Buffer.from(
     JSON.stringify({
@@ -26,12 +27,18 @@ describe("Google Drive Shared Drive & AI composite image generation", () => {
     process.env.GOOGLE_SERVICE_ACCOUNT_JSON = encodedServiceAccount;
     process.env.GDRIVE_SOCIAL_ARCHIVE_FOLDER_ID = "shared-drive-root";
     process.env.OPENAI_API_KEY = "openai-key";
+    process.env.OPENAI_IMAGE_MODEL = "gpt-image-2.6-sunburst";
     process.env.GEMINI_API_KEY = "gemini-key";
     mockImageFlag.mockReset();
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    if (originalImageModel === undefined) {
+      delete process.env.OPENAI_IMAGE_MODEL;
+    } else {
+      process.env.OPENAI_IMAGE_MODEL = originalImageModel;
+    }
     jest.restoreAllMocks();
   });
 

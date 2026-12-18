@@ -1,11 +1,20 @@
 const MODEL_TOKEN_RATES = new Map<string, { inputPerMillion: number; outputPerMillion: number }>([
   ["llama-3.3-70b-versatile", { inputPerMillion: 0.59, outputPerMillion: 0.79 }],
   ["qwen/qwen3.8-27b", { inputPerMillion: 0.2, outputPerMillion: 0.6 }],
+  ["gpt-6.1-terra", { inputPerMillion: 0.25, outputPerMillion: 1.5 }],
+  ["gpt-6-luna", { inputPerMillion: 0.1, outputPerMillion: 0.5 }],
+  ["gpt-6-sol", { inputPerMillion: 2, outputPerMillion: 10 }],
+  ["gpt-6.2-sol", { inputPerMillion: 2, outputPerMillion: 10 }],
+  ["gpt-6.3-astra", { inputPerMillion: 3, outputPerMillion: 15 }],
   ["gpt-4.1-mini", { inputPerMillion: 0.4, outputPerMillion: 1.6 }],
   ["gemini-2.5-flash", { inputPerMillion: 0.3, outputPerMillion: 2.5 }],
 ]);
 
 const MODEL_IMAGE_RATES = new Map<string, number>([
+  ["gpt-image-2.6-sunburst", 0.08],
+  ["gpt-image-2.5-sunburst", 0.08],
+  ["gpt-image-2.6-flare", 0.08],
+  ["gpt-image-1.5", 0.08],
   ["gpt-image-1", 0.167],
   ["gemini-2.5-flash-image", 0.039],
 ]);
