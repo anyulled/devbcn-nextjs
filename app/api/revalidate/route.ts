@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { CURRENT_EDITION, isValidEditionYear } from "@/config/editions";
 import { getSessionizeTag, getSponsorsTag, isArchivedEditionYear } from "@/lib/revalidate";
+import { checkBearerAuth } from "@/lib/server/bearer-auth";
 
 const VALID_SCOPES = new Set(["sessionize", "sponsors", "all"] as const);
 type RevalidateScope = "sessionize" | "sponsors" | "all";
@@ -36,11 +37,13 @@ async function parseRevalidatePayload(req: NextRequest): Promise<{ year: string;
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const authHeader = req.headers.get("authorization");
-  const expectedToken = process.env.REVALIDATE_SECRET;
-
-  if (!expectedToken || authHeader !== `Bearer ${expectedToken}`) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const authError = checkBearerAuth(req.headers.get("authorization"), process.env.REVALIDATE_SECRET, {
+    allowBareToken: false,
+    errorField: "message",
+    missingSecretStatus: 401,
+  });
+  if (authError) {
+    return authError;
   }
 
   const parsedPayload = await parseRevalidatePayload(req);

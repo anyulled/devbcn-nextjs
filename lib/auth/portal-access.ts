@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
 
 export type PortalRole = "global_admin" | "contact" | null;
 
@@ -10,12 +11,28 @@ export interface PortalAccess {
   sponsorIds: string[];
 }
 
+export type GlobalAdminAssertionResult = { ok: true; access: PortalAccess } | { ok: false; error: "Unauthorized" | "Forbidden" };
+
+export type GlobalAdminRouteResult = { access: PortalAccess; errorResponse: null } | { access: null; errorResponse: NextResponse };
+
 function normalizeRole(role: string | null | undefined): PortalRole {
   if (role === "global_admin" || role === "contact") {
     return role;
   }
 
   return null;
+}
+
+export function isSafeRelativePath(path: string | null | undefined): path is string {
+  return typeof path === "string" && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\");
+}
+
+function matchesPortalPrefix(path: string | null, prefix: "/admin" | "/sponsor"): path is string {
+  if (!path) {
+    return false;
+  }
+
+  return path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`);
 }
 
 export async function getPortalAccess(supabase: SupabaseClient): Promise<PortalAccess> {
@@ -50,13 +67,47 @@ export async function getPortalAccess(supabase: SupabaseClient): Promise<PortalA
   };
 }
 
-export function resolvePostLoginDestination(access: PortalAccess): "/admin" | "/sponsor" | "/sponsor/login?error=unauthorized" {
+export async function assertGlobalAdmin(supabase: SupabaseClient): Promise<GlobalAdminAssertionResult> {
+  const access = await getPortalAccess(supabase);
+
+  if (!access.user) {
+    return { ok: false, error: "Unauthorized" };
+  }
+
+  if (!access.isGlobalAdmin) {
+    return { ok: false, error: "Forbidden" };
+  }
+
+  return { ok: true, access };
+}
+
+export async function requireGlobalAdminRoute(supabase: SupabaseClient): Promise<GlobalAdminRouteResult> {
+  const assertion = await assertGlobalAdmin(supabase);
+
+  if (!assertion.ok) {
+    const status = assertion.error === "Unauthorized" ? 401 : 403;
+    return {
+      access: null,
+      errorResponse: NextResponse.json({ error: assertion.error }, { status }),
+    };
+  }
+
+  return { access: assertion.access, errorResponse: null };
+}
+
+export function resolvePostLoginDestination(access: PortalAccess, nextPath?: string | null): string {
+  const safeNext = isSafeRelativePath(nextPath) ? nextPath : null;
+
   if (access.isGlobalAdmin) {
-    return "/admin";
+    return matchesPortalPrefix(safeNext, "/admin") ? safeNext : "/admin";
   }
 
   if (access.isSponsorContact) {
-    return "/sponsor";
+    return matchesPortalPrefix(safeNext, "/sponsor") ? safeNext : "/sponsor";
+  }
+
+  if (matchesPortalPrefix(safeNext, "/admin")) {
+    return "/admin/login?error=unauthorized";
   }
 
   return "/sponsor/login?error=unauthorized";
