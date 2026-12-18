@@ -11,8 +11,8 @@ const mockPrinterContext: TsplPrinterContextValue = {
   selectedTransport: "bluetooth",
   availableTransports: { bluetooth: true, usb: true },
   transportsDetected: true,
-  labelPresetId: "4x6",
-  labelDimensions: getLabelPreset("4x6"),
+  labelPresetId: "50x100",
+  labelDimensions: getLabelPreset("50x100"),
   queueLength: 0,
   lastError: null,
   iosDevice: false,
@@ -45,8 +45,8 @@ describe("Scanner UI components", () => {
     mockPrinterContext.selectedTransport = "bluetooth";
     mockPrinterContext.availableTransports = { bluetooth: true, usb: true };
     mockPrinterContext.transportsDetected = true;
-    mockPrinterContext.labelPresetId = "4x6";
-    mockPrinterContext.labelDimensions = getLabelPreset("4x6");
+    mockPrinterContext.labelPresetId = "50x100";
+    mockPrinterContext.labelDimensions = getLabelPreset("50x100");
     mockPrinterContext.queueLength = 0;
     mockPrinterContext.lastError = null;
     mockPrinterContext.iosDevice = false;
@@ -168,9 +168,9 @@ describe("Scanner UI components", () => {
       within(labelSelector)
         .getAllByRole("option")
         .map((option) => option.textContent)
-    ).toEqual(["4×6 in (102×152 mm)", "50×100 mm"]);
-    fireEvent.change(labelSelector, { target: { value: "50x100" } });
-    expect(mockPrinterContext.setLabelPresetId).toHaveBeenLastCalledWith("50x100");
+    ).toEqual(["50×100 mm", "4×6 in (102×152 mm)"]);
+    fireEvent.change(labelSelector, { target: { value: "4x6" } });
+    expect(mockPrinterContext.setLabelPresetId).toHaveBeenLastCalledWith("4x6");
 
     fireEvent.change(screen.getByTestId("printer-transport-select"), { target: { value: "usb" } });
     expect(mockPrinterContext.setSelectedTransport).toHaveBeenCalledWith("usb");

@@ -48,19 +48,21 @@ describe("label-renderer", () => {
     jest.restoreAllMocks();
   });
 
-  it("defaults to 4x6 portrait dimensions", async () => {
+  it("defaults to 50x100 landscape dimensions", async () => {
     const context = buildMockContext();
     jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as never);
 
-    expect(DEFAULT_LABEL_PRESET_ID).toBe("4x6");
+    expect(DEFAULT_LABEL_PRESET_ID).toBe("50x100");
     expect(LABEL_PRESET_LIST).toHaveLength(2);
+    expect(LABEL_PRESET_LIST.map(({ id }) => id)).toEqual(["50x100", "4x6"]);
     expect(DEFAULT_LABEL_DIMENSIONS).toMatchObject({
-      widthPx: 816,
-      heightPx: 1216,
-      widthMm: 102,
-      heightMm: 152,
-      gapMm: 3,
+      widthPx: 400,
+      heightPx: 800,
+      widthMm: 50,
+      heightMm: 100,
+      gapMm: 2,
       dpi: 203,
+      printRotation: 90,
     });
 
     const canvas = await renderDevBcnBadgeToCanvas({
@@ -72,10 +74,10 @@ describe("label-renderer", () => {
       qrPayload: "devbcn-101-ready/valid-hmac-101",
     });
 
-    expect(canvas.width).toBe(816);
-    expect(canvas.height).toBe(1216);
+    expect(canvas.width).toBe(800);
+    expect(canvas.height).toBe(400);
     expect(context.fillRect).toHaveBeenCalledTimes(1);
-    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 816, 1216);
+    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 800, 400);
 
     const drawnTexts = context.fillText.mock.calls.map((call) => call.at(0));
     expect(drawnTexts).toEqual(["Anyul Rivas", "Architect", "Ingram Micro", "STAFF · X-LARGE", "#devbcn27"]);

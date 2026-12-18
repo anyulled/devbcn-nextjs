@@ -48,7 +48,7 @@ describe("DevBcn Scanner Flow", () => {
       .should("have.class", "scanner-btn--primary")
       .click();
     cy.get("@systemPrint").should("have.been.calledOnce");
-    cy.get("body.scanner-badge-printing > canvas.scanner-badge-print-sheet--4x6").should("have.attr", "width", "816");
+    cy.get("body.scanner-badge-printing > canvas.scanner-badge-print-sheet--50x100").should("have.attr", "width", "400");
     cy.window().then((win) => {
       win.dispatchEvent(new Event("afterprint"));
     });

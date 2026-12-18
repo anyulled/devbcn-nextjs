@@ -1,6 +1,6 @@
 import type { BadgeContent, LabelDimensions, LabelPreset, LabelPresetId } from "@/types/scanner";
 
-export const DEFAULT_LABEL_PRESET_ID: LabelPresetId = "4x6";
+export const DEFAULT_LABEL_PRESET_ID: LabelPresetId = "50x100";
 
 const PRESET_4X6: LabelPreset = {
   id: "4x6",
@@ -25,16 +25,16 @@ const PRESET_50X100: LabelPreset = {
   printRotation: 90,
 };
 
-export const LABEL_PRESET_LIST: readonly LabelPreset[] = [PRESET_4X6, PRESET_50X100];
+export const LABEL_PRESET_LIST: readonly LabelPreset[] = [PRESET_50X100, PRESET_4X6];
 
-export const DEFAULT_LABEL_DIMENSIONS: LabelDimensions = PRESET_4X6;
+export const DEFAULT_LABEL_DIMENSIONS: LabelDimensions = PRESET_50X100;
 
 export function isLabelPresetId(value: unknown): value is LabelPresetId {
   return LABEL_PRESET_LIST.some(({ id }) => id === value);
 }
 
 export function getLabelPreset(presetId: LabelPresetId): LabelPreset {
-  return LABEL_PRESET_LIST.find(({ id }) => id === presetId) ?? PRESET_4X6;
+  return LABEL_PRESET_LIST.find(({ id }) => id === presetId) ?? PRESET_50X100;
 }
 
 function wrapTextLines(context: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): readonly string[] {
