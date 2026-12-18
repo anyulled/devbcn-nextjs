@@ -1,0 +1,269 @@
+"use server";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
+
+import { assertGlobalAdmin } from "@/lib/auth/portal-access";
+import type { ActionResult, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import { fetchBufferCategoryHistory, fetchBufferDirectoryAndTags, type BufferOrganization, type BufferTagSummary } from "@/lib/social-planner/buffer";
+import type { RawChannelRow } from "@/lib/social-planner/mappers";
+import { updateSettingsSchema } from "@/lib/social-planner/schemas";
+import { createClient } from "@/lib/supabase/server";
+
+export interface SyncBufferDirectoryResult {
+  organizationId: string;
+  organizations: BufferOrganization[];
+  tags: BufferTagSummary[];
+  importedExamplesCount: number;
+  disconnectedChannelNames: string[];
+}
+
+function resolveTargetOrganization(organizations: BufferOrganization[], configuredOrgId: string | null, dbChannels: RawChannelRow[]): BufferOrganization {
+  if (organizations.length === 0) {
+    throw new Error("No Buffer organizations found for the configured BUFFER_API_KEY");
+  }
+
+  if (configuredOrgId) {
+    const matched = organizations.find((org) => org.id === configuredOrgId);
+    if (matched) {
+      return matched;
+    }
+  }
+
+  const configuredIds = new Set(dbChannels.map((ch) => ch.buffer_channel_id).filter((id): id is string => Boolean(id)));
+  if (configuredIds.size > 0) {
+    const matchingOrgs = organizations.filter((org) => org.channels.some((ch) => configuredIds.has(ch.id)));
+    if (matchingOrgs.length > 1) {
+      throw new Error("Configured Buffer channels span multiple organizations. Link channels from a single Buffer organization.");
+    }
+
+    if (matchingOrgs[0]) {
+      return matchingOrgs[0];
+    }
+  }
+
+  if (organizations.length > 1) {
+    throw new Error("Multiple Buffer organizations found. Enter or select a Buffer Organization ID before syncing.");
+  }
+
+  return organizations[0];
+}
+
+async function importHistoryExamplesForCategory(
+  supabase: SupabaseClient,
+  organizationId: string,
+  channelMap: Map<string, SocialNetwork>,
+  category: PostCategory,
+  tagId: string
+): Promise<number> {
+  const channelIds = Array.from(channelMap.keys());
+  const posts = await fetchBufferCategoryHistory(organizationId, channelIds, tagId);
+  const candidates = posts.flatMap((post) => {
+    const network = channelMap.get(post.channelId);
+    return network ? [{ post, network }] : [];
+  });
+
+  if (candidates.length === 0) {
+    return 0;
+  }
+
+  const externalIds = candidates.map((item) => item.post.id);
+  const { data: existingRows } = await supabase
+    .from("social_style_examples")
+    .select("external_id")
+    .eq("post_category", category)
+    .in("external_id", externalIds)
+    .returns<Array<{ external_id: string | null }>>();
+
+  const existingSet = new Set((existingRows ?? []).map((row) => row.external_id).filter((id): id is string => Boolean(id)));
+  const newRows = candidates
+    .filter((item) => !existingSet.has(item.post.id))
+    .map((item) => ({
+      network: item.network,
+      post_category: category,
+      source: "buffer_history",
+      external_id: item.post.id,
+      content: item.post.text.trim(),
+      posted_at: item.post.dueAt || null,
+    }));
+
+  if (newRows.length === 0) {
+    return 0;
+  }
+
+  const { error } = await supabase.from("social_style_examples").insert(newRows);
+  if (error && error.code !== "23505") {
+    console.error(`[Settings Action] Failed inserting history examples for ${category}:`, error.message);
+    return 0;
+  }
+
+  return newRows.length;
+}
+
+export async function updateSettingsAction(rawInput: {
+  bufferOrganizationId?: string | null;
+  globalSystemPrompt: string;
+  weekdaySlotTimes: [string, string];
+  bufferTagMappings: Partial<Record<PostCategory, string>>;
+  flickrSourceYear: number;
+  flickrReuseCooldownDays: number;
+  cardExpirationDays: number;
+  generalExpirationDays: number;
+  channels: Array<{
+    network: SocialNetwork;
+    enabled: boolean;
+    bufferChannelId: string | null;
+    bufferChannelName: string | null;
+    channelPrompt: string;
+    maxChars: number;
+  }>;
+}): Promise<ActionResult<{ updatedAt: string }>> {
+  const parsed = updateSettingsSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid settings payload" };
+  }
+
+  const supabase = await createClient();
+  const auth = await assertGlobalAdmin(supabase);
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error: settingsError } = await supabase
+    .from("social_planner_settings")
+    .update({
+      buffer_organization_id: parsed.data.bufferOrganizationId ?? null,
+      global_system_prompt: parsed.data.globalSystemPrompt,
+      weekday_slot_times: parsed.data.weekdaySlotTimes,
+      buffer_tag_mappings: parsed.data.bufferTagMappings,
+      flickr_source_year: parsed.data.flickrSourceYear,
+      flickr_reuse_cooldown_days: parsed.data.flickrReuseCooldownDays,
+      card_expiration_days: parsed.data.cardExpirationDays,
+      general_expiration_days: parsed.data.generalExpirationDays,
+      updated_at: nowIso,
+    })
+    .eq("id", 1);
+
+  if (settingsError) {
+    return { ok: false, error: settingsError.message };
+  }
+
+  const channelUpdates = await Promise.all(
+    parsed.data.channels.map((channel) =>
+      supabase
+        .from("social_channel_settings")
+        .update({
+          enabled: channel.enabled,
+          buffer_channel_id: channel.bufferChannelId,
+          buffer_channel_name: channel.bufferChannelName,
+          channel_prompt: channel.channelPrompt,
+          max_chars: channel.maxChars,
+        })
+        .eq("network", channel.network)
+    )
+  );
+
+  const channelError = channelUpdates.find((res) => res.error)?.error;
+  if (channelError) {
+    return { ok: false, error: channelError.message };
+  }
+
+  revalidatePath("/admin/social-planner");
+  return { ok: true, value: { updatedAt: nowIso }, message: "Social planner settings saved." };
+}
+
+async function syncChannelDirectoryAndHistory(
+  supabase: SupabaseClient,
+  targetOrg: BufferOrganization,
+  dbChannels: RawChannelRow[],
+  rawMappings: Partial<Record<PostCategory, string>> | null,
+  nowIso: string
+) {
+  const orgChannelById = new Map(targetOrg.channels.map((ch) => [ch.id, ch]));
+  const disconnectedChannelNames = targetOrg.channels.filter((ch) => ch.isDisconnected).map((ch) => ch.name || ch.service);
+
+  await Promise.all(
+    dbChannels.map((dbCh) => {
+      const matched = dbCh.buffer_channel_id ? orgChannelById.get(dbCh.buffer_channel_id) : undefined;
+      if (!matched || matched.isDisconnected) {
+        return Promise.resolve();
+      }
+
+      return supabase
+        .from("social_channel_settings")
+        .update({ buffer_channel_name: matched.name || matched.service, verified_at: nowIso })
+        .eq("network", dbCh.network);
+    })
+  );
+
+  const activeNetworkMap = new Map<string, SocialNetwork>();
+  for (const orgCh of targetOrg.channels) {
+    if (!orgCh.isDisconnected && orgCh.normalizedNetwork) {
+      activeNetworkMap.set(orgCh.id, orgCh.normalizedNetwork);
+    }
+  }
+
+  const tagMappings = Object.entries(rawMappings ?? {}) as Array<[PostCategory, string]>;
+  const importedCounts = await Promise.all(
+    tagMappings
+      .filter(([, tagId]) => Boolean(tagId))
+      .map(([category, tagId]) => importHistoryExamplesForCategory(supabase, targetOrg.id, activeNetworkMap, category, tagId))
+  );
+
+  return {
+    importedExamplesCount: importedCounts.reduce((acc, count) => acc + count, 0),
+    disconnectedChannelNames,
+  };
+}
+
+export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResult<SyncBufferDirectoryResult>> {
+  const supabase = await createClient();
+  const auth = await assertGlobalAdmin(supabase);
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+
+  try {
+    const [settingsRes, channelsRes] = await Promise.all([
+      supabase
+        .from("social_planner_settings")
+        .select("buffer_organization_id, buffer_tag_mappings")
+        .eq("id", 1)
+        .maybeSingle<{ buffer_organization_id: string | null; buffer_tag_mappings: Partial<Record<PostCategory, string>> | null }>(),
+      supabase.from("social_channel_settings").select("*").returns<RawChannelRow[]>(),
+    ]);
+
+    const dbChannels = channelsRes.data ?? [];
+    const { organizations, tagsByOrgId } = await fetchBufferDirectoryAndTags(settingsRes.data?.buffer_organization_id);
+    const targetOrg = resolveTargetOrganization(organizations, settingsRes.data?.buffer_organization_id ?? null, dbChannels);
+    const tags = tagsByOrgId.get(targetOrg.id) ?? [];
+
+    const nowIso = new Date().toISOString();
+    await supabase.from("social_planner_settings").update({ buffer_organization_id: targetOrg.id, updated_at: nowIso }).eq("id", 1);
+
+    const { importedExamplesCount, disconnectedChannelNames } = await syncChannelDirectoryAndHistory(
+      supabase,
+      targetOrg,
+      dbChannels,
+      settingsRes.data?.buffer_tag_mappings ?? null,
+      nowIso
+    );
+
+    revalidatePath("/admin/social-planner");
+    return {
+      ok: true,
+      value: {
+        organizationId: targetOrg.id,
+        organizations,
+        tags,
+        importedExamplesCount,
+        disconnectedChannelNames,
+      },
+      message: `Synced Buffer organization ${targetOrg.id} (${targetOrg.channels.length} channels, ${tags.length} tags, ${importedExamplesCount} style examples).`,
+    };
+  } catch (error) {
+    console.error("[Settings Action] syncBufferDirectoryAndHistoryAction failed:", error);
+    return { ok: false, error: error instanceof Error ? error.message : "Failed to sync Buffer directory" };
+  }
+}
