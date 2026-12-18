@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { isoToMadridLocalInput, madridLocalInputToUtcIso } from "@/lib/shared/madrid-time";
 import type { CampaignSlotDto, ChannelSettingDto, MediaAssetDto, PostStatus, SocialNetwork, SocialPostDto } from "@/lib/shared/social-planner-types";
 import {
   approvePostAction,
@@ -30,6 +31,7 @@ const LOCKED_POST_STATUSES = new Set<PostStatus>(["scheduled", "scheduling", "ne
 interface PostRowActionsProps {
   post: SocialPostDto;
   draft: string;
+  dueAtUtc?: string;
   provider: ProviderChoice;
   isLocked: boolean;
   isBusy: boolean;
@@ -44,6 +46,7 @@ interface PostRowActionsProps {
 function PostRowActions({
   post,
   draft,
+  dueAtUtc,
   provider,
   isLocked,
   isBusy,
@@ -96,7 +99,7 @@ function PostRowActions({
         disabled={actionsDisabled}
         onClick={() =>
           void onRunBusy(`save-${post.id}`, async () => {
-            const res = await updatePostAction({ postId: post.id, content: draft });
+            const res = await updatePostAction({ postId: post.id, content: draft, dueAt: dueAtUtc });
             onToast(res.ok ? (res.message ?? "Draft saved.") : res.error);
             if (res.ok) onMutated();
           })
@@ -111,7 +114,7 @@ function PostRowActions({
         disabled={actionsDisabled || draft.trim().length === 0}
         onClick={() =>
           void onRunBusy(`approve-${post.id}`, async () => {
-            const res = await approvePostAction({ postId: post.id, content: draft });
+            const res = await approvePostAction({ postId: post.id, content: draft, dueAt: dueAtUtc });
             onToast(res.ok ? (res.message ?? "Scheduled in Buffer.") : res.error);
             onMutated();
           })
@@ -166,10 +169,12 @@ function PostEditorRow({
   onInspectReconcile: (post: SocialPostDto) => void;
 }>) {
   const [draft, setDraft] = useState(post.content);
+  const [dueAtLocal, setDueAtLocal] = useState(() => isoToMadridLocalInput(post.dueAt));
   const [provider, setProvider] = useState<ProviderChoice>(() => resolveInitialProvider(post.generationProvider));
   const isLocked = LOCKED_POST_STATUSES.has(post.status) || post.status === "discarded";
   const isEdited = draft.trim() !== post.generatedContent.trim() || post.wasEdited;
   const charCount = draft.length;
+  const dueAtUtc = madridLocalInputToUtcIso(dueAtLocal);
 
   return (
     <article className="review-post-row">
@@ -185,6 +190,18 @@ function PostEditorRow({
         <span className={`char-counter ${charCount > maxChars ? "char-counter--over" : ""}`}>
           {charCount} / {maxChars}
         </span>
+      </div>
+
+      <div className="review-due-row">
+        <label htmlFor={`due-at-${post.id}`}>Publish time (Europe/Madrid)</label>
+        <input
+          id={`due-at-${post.id}`}
+          type="datetime-local"
+          aria-label={`Scheduled time for ${post.network}`}
+          value={dueAtLocal}
+          disabled={isLocked}
+          onChange={(event) => setDueAtLocal(event.target.value)}
+        />
       </div>
 
       <textarea
@@ -205,6 +222,7 @@ function PostEditorRow({
       <PostRowActions
         post={post}
         draft={draft}
+        dueAtUtc={dueAtUtc}
         provider={provider}
         isLocked={isLocked}
         isBusy={busyKey !== null}

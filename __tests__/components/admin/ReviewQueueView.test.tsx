@@ -8,18 +8,19 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import type { CampaignSlotDto, ChannelSettingDto, MediaAssetDto } from "@/lib/shared/social-planner-types";
 
-const mockUpdatePostAction = jest.fn<() => Promise<{ ok: true; value: { postId: string; wasEdited: boolean }; message: string }>>();
-const mockApprovePostAction = jest.fn<() => Promise<{ ok: true; value: { postId: string }; message: string }>>();
+const mockUpdatePostAction =
+  jest.fn<(input: Record<string, unknown>) => Promise<{ ok: true; value: { postId: string; wasEdited: boolean }; message: string }>>();
+const mockApprovePostAction = jest.fn<(input: Record<string, unknown>) => Promise<{ ok: true; value: { postId: string }; message: string }>>();
 const mockReconcilePostAction = jest.fn<() => Promise<{ ok: true; value: { outcome: "scheduled" }; message: string }>>();
 
 jest.mock("@/lib/social-planner/actions/posts", () => ({
   __esModule: true,
-  updatePostAction: () => mockUpdatePostAction(),
+  updatePostAction: (input: Record<string, unknown>) => mockUpdatePostAction(input),
   discardPostAction: jest.fn(async () => ({ ok: true, value: { postId: "p-1" } })),
   discardSlotAction: jest.fn(async () => ({ ok: true, value: { slotId: "s-1" } })),
   swapSlotMediaAction: jest.fn(async () => ({ ok: true, value: { slotId: "s-1", mediaAssetId: "a-2" } })),
   regeneratePostAction: jest.fn(async () => ({ ok: true, value: { postId: "p-1", content: "New copy", provider: "openai", model: "gpt-4.1-mini" } })),
-  approvePostAction: () => mockApprovePostAction(),
+  approvePostAction: (input: Record<string, unknown>) => mockApprovePostAction(input),
   approveSlotAction: jest.fn(async () => ({ ok: true, value: { scheduledIds: ["p-1"], failedErrors: [], needsReconciliationIds: [] } })),
   reconcilePostAction: () => mockReconcilePostAction(),
 }));
@@ -167,11 +168,24 @@ describe("ReviewQueueView", () => {
     expect(screen.getByText("26 / 280")).toBeInTheDocument();
     expect(screen.getByText("Edited")).toBeInTheDocument();
 
+    const dueAtInput = screen.getByLabelText("Scheduled time for twitter");
+    fireEvent.change(dueAtInput, { target: { value: "2027-03-03T11:30" } });
+
     fireEvent.click(screen.getAllByRole("button", { name: "Save Draft" })[0]);
     await waitFor(() => expect(onToast).toHaveBeenCalledWith("Draft saved."));
+    expect(mockUpdatePostAction).toHaveBeenCalledWith({
+      postId: "post-1",
+      content: "Updated tweet for sponsor!",
+      dueAt: "2027-03-03T10:30:00.000Z",
+    });
 
     fireEvent.click(screen.getAllByRole("button", { name: /Approve & Schedule/i })[0]);
     await waitFor(() => expect(onToast).toHaveBeenCalledWith("Scheduled in Buffer."));
+    expect(mockApprovePostAction).toHaveBeenCalledWith({
+      postId: "post-1",
+      content: "Updated tweet for sponsor!",
+      dueAt: "2027-03-03T10:30:00.000Z",
+    });
   });
 
   it("disables Discard Slot and opens Buffer reconciliation modal for Needs Attention posts", async () => {
