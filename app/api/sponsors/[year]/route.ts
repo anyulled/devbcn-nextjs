@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { isValidEditionYear } from "@/config/editions";
 import { Sponsor } from "@/config/editions/types";
+import { checkBearerAuth } from "@/lib/server/bearer-auth";
 import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
 
 const BASE_URL = "https://www.devbcn.com";
@@ -25,35 +25,6 @@ function mapSponsorCategory(key: string): string {
     default:
       return "Sponsor";
   }
-}
-
-function isAuthorizedToken(token: string | null, expectedToken: string): boolean {
-  const safeToken = token ?? "";
-  const safeExpectedToken = expectedToken ?? "";
-  const tokenBuffer = Buffer.from(safeToken);
-  const expectedBuffer = Buffer.from(safeExpectedToken);
-
-  if (tokenBuffer.length !== expectedBuffer.length) {
-    return false;
-  }
-
-  return timingSafeEqual(tokenBuffer, expectedBuffer);
-}
-
-function checkAuthentication(authHeader: string | null): NextResponse | null {
-  const expectedToken = process.env.API_AUTH_TOKEN;
-
-  if (!expectedToken) {
-    return NextResponse.json({ error: "Server configuration error: Authentication token not set" }, { status: 500 });
-  }
-
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : authHeader;
-
-  if (!isAuthorizedToken(token, expectedToken)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  return null;
 }
 
 function processSponsorLists(sponsorsData: Record<string, Sponsor[] | null>): Array<{ name: string; category: string; image: string }> {
@@ -83,7 +54,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const resolvedParams = await params;
   const { year } = resolvedParams;
 
-  const authError = checkAuthentication(request.headers.get("authorization"));
+  const authError = checkBearerAuth(request.headers.get("authorization"), process.env.API_AUTH_TOKEN, {
+    allowBareToken: true,
+    errorField: "error",
+    missingSecretStatus: 500,
+  });
   if (authError) return authError;
 
   if (!isValidEditionYear(year)) {
