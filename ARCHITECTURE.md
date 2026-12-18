@@ -26,7 +26,7 @@ Next.js App Router routes. Three routing areas:
 - **Top-level** (`app/(global)/`, `app/about-devbcn/`, `app/kcd/`, …): year-independent pages.
 - **`app/[year]/`** (plus `app/<CURRENT_EDITION>/` when needed for current-edition caching): year-scoped pages (speakers, talks, schedule, sponsors, etc.).
   Contains its own `layout.tsx` that resolves the edition navigation and uses `app/[year]/@modal/` parallel routes for modal intercepts.
-- **Portals & APIs** (`app/admin/`, `app/sponsor/`, `app/auth/`, `app/api/revalidate/`): Supabase-authenticated admin and sponsor portals, auth callbacks, and on-demand Sessionize cache revalidation.
+- **Portals & APIs** (`app/admin/`, `app/sponsor/`, `app/auth/`, `app/api/revalidate/`, `app/api/cron/social-planner/`): Supabase-authenticated admin and sponsor portals, the `/admin/social-planner` community manager workspace, auth callbacks, on-demand Sessionize cache revalidation, and `CRON_SECRET` / `API_AUTH_TOKEN`-gated social planner automation routes (`route.ts`, `assets/register/route.ts`, `archive/route.ts`).
 
 `app/layout.tsx` is the root layout: fonts, global CSS imports, analytics, PWA meta.
 
@@ -73,7 +73,7 @@ React components, organized by purpose:
   video player, track badges, `Markdown` renderer.
 - **`sections/`**: Full page sections composed for home page variants (`home8/`),
   AMA/mentoring, FAQ, and venue.
-- **`admin/`**, **`job-offers/`**, **`speakers/`**, **`talks/`**, **`schedule/`**, **`slider/`**, **`skeletons/`**:
+- **`admin/`** (including `social-planner/` for calendar, review queue, media pool, settings, and provider metrics views), **`job-offers/`**, **`speakers/`**, **`talks/`**, **`schedule/`**, **`slider/`**, **`skeletons/`**:
   Domain-specific component groups.
 
 **Constraint**: components must not import from `app/`. Data flows down from route
@@ -91,11 +91,12 @@ unnecessary re-renders.
 
 Application utilities, split by runtime boundary:
 
-- **`lib/shared/`**: Pure utility functions (JSON-LD generation, analytics helpers,
+- **`lib/shared/`**: Pure utility functions and client-safe DTOs (`social-planner-types.ts`, JSON-LD generation, analytics helpers,
   slugification, speaker/talk filter & talk metadata helpers, job-offer slug lookup (`talk-metadata.ts`, `job-offers.ts`, etc.)).
   **Constraint**: no React imports, no server-only imports, no state, no side effects. Must be importable from both server and client code.
-- **`lib/server/`**: Server-only helpers (`navigation.ts` for `getEditionNavigation`, `sessionize.ts` for `fetchSessionizeEndpoint`).
+- **`lib/server/`**: Server-only helpers (`navigation.ts` for `getEditionNavigation`, `sessionize.ts` for `fetchSessionizeEndpoint`, `bearer-auth.ts` for timing-safe token validation).
 - **`lib/supabase/`**, **`lib/auth/`**, **`lib/admin/`**: Supabase SSR/admin/browser clients, public queries, storage helpers, and portal access control.
+- **`lib/social-planner/`** (including **`lib/social-planner/actions/`**): Server-only social planner orchestration (7-day weekday planner, multi-provider AI copy/vision/image modules, Buffer GraphQL/dispatch state machine, metrics aggregation, Flickr/Shared Drive clients, storage archival sweep, and `"use server"` actions).
 - **`lib/revalidate.ts`**, **`lib/og-logo.ts`**: Cache revalidation tag/TTL helpers (derived from `CURRENT_EDITION`) and OpenGraph logo utilities.
 
 ### `styles/`
