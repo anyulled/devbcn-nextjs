@@ -1,10 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { addDays, addMonths, format, getDay, getDaysInMonth, parseISO, subMonths } from "date-fns";
+import { useEffect, useMemo, useState } from "react";
 
+import { CalendarSlotDrawer } from "@/components/admin/social-planner/CalendarSlotDrawer";
+import {
+  CALENDAR_WEEKDAYS,
+  type CalendarRange,
+  buildCalendarGridDates,
+  formatCalendarPeriodLabel,
+  getVisibleYearMonths,
+  isWeekendDate,
+  shiftCalendarAnchor,
+} from "@/lib/shared/calendar-dates";
 import { isoToMadridLocalInput } from "@/lib/shared/madrid-time";
-import type { CampaignSlotDto, MissingAssetAlert, MonthCalendarSlot } from "@/lib/shared/social-planner-types";
+import type { CampaignSlotDto, MissingAssetAlert, MonthCalendarSlot, PostCategory, SlotStatus } from "@/lib/shared/social-planner-types";
 import { getMonthSlotsAction } from "@/lib/social-planner/actions/sync";
 
 interface PlannerCalendarViewProps {
@@ -16,164 +25,216 @@ interface PlannerCalendarViewProps {
   onJumpToReview: () => void;
 }
 
-function getInitialMonth(): string {
-  return new Date().toISOString().slice(0, 7);
+interface CalendarDisplayItem {
+  id: string;
+  scheduledDate: string;
+  slotIndex: 1 | 2;
+  postCategory: PostCategory;
+  status: Exclude<SlotStatus, "discarded">;
+  label: string;
+  title: string;
 }
 
-function buildWeekdayDatesOfMonth(yearMonth: string): string[] {
-  const firstDay = parseISO(`${yearMonth}-01T12:00:00Z`);
-  const totalDays = getDaysInMonth(firstDay);
-  return Array.from({ length: totalDays }, (_, index) => {
-    const dayStr = String(index + 1).padStart(2, "0");
-    return `${yearMonth}-${dayStr}`;
-  }).filter((dateStr) => {
-    const day = getDay(parseISO(`${dateStr}T12:00:00Z`));
-    return day >= 1 && day <= 5;
-  });
+interface MonthCacheState {
+  slotsRef: CampaignSlotDto[];
+  byMonth: Map<string, MonthCalendarSlot[]>;
 }
 
-function shiftYearMonth(yearMonth: string, deltaMonths: number): string {
-  const anchor = parseISO(`${yearMonth}-01T12:00:00Z`);
-  const shifted = deltaMonths >= 0 ? addMonths(anchor, deltaMonths) : subMonths(anchor, Math.abs(deltaMonths));
-  return format(shifted, "yyyy-MM");
+const RANGE_OPTIONS: ReadonlyArray<{ id: CalendarRange; label: string }> = [
+  { id: "weekly", label: "Weekly" },
+  { id: "biweekly", label: "Bi-Weekly" },
+  { id: "monthly", label: "Monthly" },
+];
+
+const MAX_VISIBLE_PILLS = 3;
+
+function toDisplayItemFromSlot(slot: CampaignSlotDto): CalendarDisplayItem | null {
+  if (slot.status === "discarded") {
+    return null;
+  }
+  return {
+    id: slot.id,
+    scheduledDate: slot.scheduledDate,
+    slotIndex: slot.slotIndex,
+    postCategory: slot.postCategory,
+    status: slot.status,
+    label: `S${slot.slotIndex} · ${slot.postCategory}`,
+    title: `${slot.triggerKey} (${slot.status})`,
+  };
 }
 
-function SlotInspectionDrawer({ slot, onClose, onJumpToReview }: Readonly<{ slot: CampaignSlotDto; onClose: () => void; onJumpToReview: () => void }>) {
-  const thumbUrl = slot.mediaAsset?.publicUrl ?? slot.mediaAsset?.remotePreviewUrl ?? null;
+function toDisplayItemFromMonthSlot(slot: MonthCalendarSlot): CalendarDisplayItem | null {
+  if (slot.status === "discarded") {
+    return null;
+  }
+  return {
+    id: slot.id,
+    scheduledDate: slot.scheduledDate,
+    slotIndex: slot.slotIndex,
+    postCategory: slot.postCategory,
+    status: slot.status,
+    label: `S${slot.slotIndex} · ${slot.postCategory}`,
+    title: `${slot.triggerType} (${slot.status})`,
+  };
+}
+
+function mergeCalendarItemsByDate(activeSlots: readonly CampaignSlotDto[], cachedMonthSlots: readonly MonthCalendarSlot[]): Map<string, CalendarDisplayItem[]> {
+  const byId = new Map<string, CalendarDisplayItem>();
+  for (const monthSlot of cachedMonthSlots) {
+    const item = toDisplayItemFromMonthSlot(monthSlot);
+    if (item) {
+      byId.set(item.id, item);
+    }
+  }
+  for (const slot of activeSlots) {
+    const item = toDisplayItemFromSlot(slot);
+    if (item) {
+      byId.set(item.id, item);
+    }
+  }
+
+  const byDate = new Map<string, CalendarDisplayItem[]>();
+  for (const item of byId.values()) {
+    const list = byDate.get(item.scheduledDate) ?? [];
+    list.push(item);
+    byDate.set(item.scheduledDate, list);
+  }
+  for (const list of byDate.values()) {
+    list.sort((a, b) => a.slotIndex - b.slotIndex || a.label.localeCompare(b.label));
+  }
+  return byDate;
+}
+
+function countVisibleSlots(gridDates: readonly string[], byDate: Map<string, CalendarDisplayItem[]>): { total: number; pending: number } {
+  const counters = gridDates.reduce(
+    (acc, dateStr) => {
+      const items = byDate.get(dateStr) ?? [];
+      const pendingInDay = items.filter((item) => item.status === "pending_review").length;
+      return { total: acc.total + items.length, pending: acc.pending + pendingInDay };
+    },
+    { total: 0, pending: 0 }
+  );
+  return counters;
+}
+
+interface CalendarDayCellProps {
+  dateStr: string;
+  isToday: boolean;
+  isOffMonth: boolean;
+  isWeekend: boolean;
+  items: readonly CalendarDisplayItem[];
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onSelectSlot: (slotId: string) => void;
+}
+
+function CalendarDayCell({ dateStr, isToday, isOffMonth, isWeekend, items, expanded, onToggleExpand, onSelectSlot }: Readonly<CalendarDayCellProps>) {
+  const dayNumber = Number(dateStr.slice(8, 10));
+  const visibleItems = expanded ? items : items.slice(0, MAX_VISIBLE_PILLS);
+  const hiddenCount = items.length - MAX_VISIBLE_PILLS;
+  const cellClasses = [
+    "planner-calendar-day",
+    isToday ? "planner-calendar-day--today" : "",
+    isOffMonth ? "planner-calendar-day--off-month" : "",
+    isWeekend ? "planner-calendar-day--weekend" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <aside className="planner-slot-drawer" aria-label="Slot Inspection Drawer">
-      <div className="drawer-header">
-        <div>
-          <span className="status-pill status-pill--active">{slot.postCategory}</span>
-          <h4>
-            {slot.scheduledDate} · Slot {slot.slotIndex}
-          </h4>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close slot drawer">
-          &times;
-        </button>
+    <div className={cellClasses} data-testid="calendar-day" data-calendar-date={dateStr}>
+      <div className="planner-day-header">
+        <span className="planner-day-number">{dayNumber}</span>
+        {items.length > 0 && <small className="planner-day-count">{items.length}</small>}
       </div>
 
-      {thumbUrl && <img className="drawer-preview-image" src={thumbUrl} alt={slot.triggerKey} />}
-
-      <p className="drawer-meta">
-        Trigger: <code>{slot.triggerKey}</code> · Status: <strong>{slot.status}</strong>
-      </p>
-
-      <ul className="drawer-posts-list">
-        {slot.posts.map((post) => (
-          <li key={post.id} className="drawer-post-item">
-            <div className="drawer-post-head">
-              <strong>{post.network}</strong>
-              <span className="status-pill status-pill--muted">{post.status}</span>
-            </div>
-            <p>{post.content}</p>
-          </li>
+      <div className="planner-day-pills" id={`planner-day-posts-${dateStr}`}>
+        {visibleItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`calendar-slot-pill calendar-slot-pill--${item.status}`}
+            onClick={() => onSelectSlot(item.id)}
+            title={item.title}
+            aria-label={`${dateStr} ${item.title}`}
+          >
+            <span className="calendar-pill-label">{item.label}</span>
+          </button>
         ))}
-      </ul>
-
-      <button type="button" className="planner-primary-button" onClick={onJumpToReview}>
-        Open in Review Queue
-      </button>
-    </aside>
-  );
-}
-
-function MonthSlotSummaryDrawer({ slot, onClose, onJumpToReview }: Readonly<{ slot: MonthCalendarSlot; onClose: () => void; onJumpToReview: () => void }>) {
-  return (
-    <aside className="planner-slot-drawer" aria-label="Slot Inspection Drawer">
-      <div className="drawer-header">
-        <div>
-          <span className="status-pill status-pill--active">{slot.postCategory}</span>
-          <h4>
-            {slot.scheduledDate} · Slot {slot.slotIndex}
-          </h4>
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close slot drawer">
-          &times;
-        </button>
       </div>
 
-      {slot.publicUrl && <img className="drawer-preview-image" src={slot.publicUrl} alt={`${slot.postCategory} slot ${slot.scheduledDate}`} />}
-
-      <p className="drawer-meta">
-        Trigger: <code>{slot.triggerType}</code> · Status: <strong>{slot.status}</strong>
-      </p>
-      <p className="drawer-meta">
-        Pending: <strong>{slot.pendingCount}</strong> · Scheduled: <strong>{slot.scheduledCount}</strong> · Failed: <strong>{slot.failedCount}</strong>
-      </p>
-
-      <button type="button" className="planner-primary-button" onClick={onJumpToReview}>
-        Open in Review Queue
-      </button>
-    </aside>
+      {hiddenCount > 0 && (
+        <button type="button" className="calendar-more-button" aria-controls={`planner-day-posts-${dateStr}`} aria-expanded={expanded} onClick={onToggleExpand}>
+          {expanded ? "Show less" : `+${hiddenCount} more`}
+        </button>
+      )}
+    </div>
   );
-}
-
-function resolveWeeklySlots(activeSlots: CampaignSlotDto[], todayDate?: string): CampaignSlotDto[] {
-  const todayStr = todayDate ?? isoToMadridLocalInput(new Date().toISOString()).slice(0, 10);
-  const windowEndStr = format(addDays(parseISO(`${todayStr}T12:00:00Z`), 7), "yyyy-MM-dd");
-  return activeSlots.filter((slot) => slot.scheduledDate >= todayStr && slot.scheduledDate <= windowEndStr);
-}
-
-function renderCalendarDrawer(
-  selectedSlotId: string | null,
-  activeSlots: CampaignSlotDto[],
-  monthSlots: MonthCalendarSlot[] | null,
-  onClose: () => void,
-  onJumpToReview: () => void
-) {
-  if (!selectedSlotId) return null;
-  const fullSlot = activeSlots.find((slot) => slot.id === selectedSlotId);
-  if (fullSlot) {
-    return <SlotInspectionDrawer slot={fullSlot} onClose={onClose} onJumpToReview={onJumpToReview} />;
-  }
-  const monthSlot = (monthSlots ?? []).find((slot) => slot.id === selectedSlotId);
-  if (monthSlot) {
-    return <MonthSlotSummaryDrawer slot={monthSlot} onClose={onClose} onJumpToReview={onJumpToReview} />;
-  }
-  return null;
 }
 
 export function PlannerCalendarView({ edition, slots, missingAssets, todayDate, onToast, onJumpToReview }: Readonly<PlannerCalendarViewProps>) {
-  const [viewMode, setViewMode] = useState<"weekly" | "monthly">("weekly");
-  const [yearMonth, setYearMonth] = useState<string>(getInitialMonth);
-  const [monthSlots, setMonthSlots] = useState<MonthCalendarSlot[] | null>(null);
-  const [loadingMonth, setLoadingMonth] = useState(false);
+  const todayStr = useMemo(() => todayDate ?? isoToMadridLocalInput(new Date().toISOString()).slice(0, 10), [todayDate]);
+  const [range, setRange] = useState<CalendarRange>("weekly");
+  const [anchorStr, setAnchorStr] = useState<string>(todayStr);
+  const [cacheState, setCacheState] = useState<MonthCacheState>({ slotsRef: slots, byMonth: new Map() });
+  const [loadingMonths, setLoadingMonths] = useState(false);
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [expandedDay, setExpandedDay] = useState<string | null>(null);
 
-  const activeSlots = slots.filter((slot) => slot.status !== "discarded");
-  const weeklySlots = resolveWeeklySlots(activeSlots, todayDate);
+  const activeSlots = useMemo(() => slots.filter((slot) => slot.status !== "discarded"), [slots]);
+  const gridDates = useMemo(() => buildCalendarGridDates(anchorStr, range), [anchorStr, range]);
+  const visibleMonths = useMemo(() => getVisibleYearMonths(gridDates), [gridDates]);
+  const periodLabel = useMemo(() => formatCalendarPeriodLabel(anchorStr, range, gridDates), [anchorStr, range, gridDates]);
+  const anchorMonth = anchorStr.slice(0, 7);
 
-  const loadMonth = useCallback(
-    async (targetMonth: string) => {
-      setLoadingMonth(true);
-      const result = await getMonthSlotsAction({ edition, yearMonth: targetMonth });
-      setLoadingMonth(false);
-
-      if (!result.ok) {
-        onToast(result.error);
-        return;
-      }
-
-      setYearMonth(targetMonth);
-      setMonthSlots(result.value);
-    },
-    [edition, onToast]
-  );
+  const effectiveByMonth = useMemo(() => (cacheState.slotsRef === slots ? cacheState.byMonth : new Map<string, MonthCalendarSlot[]>()), [cacheState, slots]);
+  const monthsToFetch = useMemo(() => visibleMonths.filter((ym) => !effectiveByMonth.has(ym)), [effectiveByMonth, visibleMonths]);
 
   useEffect(() => {
-    if (viewMode === "monthly") {
-      void loadMonth(yearMonth);
+    if (monthsToFetch.length === 0) {
+      return;
     }
-  }, [loadMonth, slots, viewMode, yearMonth]);
+    const fetchState = { cancelled: false };
 
-  const handleToggleMode = (mode: "weekly" | "monthly") => {
-    setViewMode(mode);
-  };
+    const loadMissingMonths = async () => {
+      setLoadingMonths(true);
+      const responses = await Promise.all(monthsToFetch.map(async (yearMonth) => ({ yearMonth, result: await getMonthSlotsAction({ edition, yearMonth }) })));
+      if (fetchState.cancelled) {
+        return;
+      }
+      setLoadingMonths(false);
 
-  const weekdayGridDates = buildWeekdayDatesOfMonth(yearMonth);
+      const loadedEntries: Array<[string, MonthCalendarSlot[]]> = [];
+      for (const { yearMonth, result } of responses) {
+        if (!result.ok) {
+          onToast(result.error);
+        } else {
+          loadedEntries.push([yearMonth, result.value]);
+        }
+      }
+
+      if (loadedEntries.length === 0) {
+        return;
+      }
+      setCacheState((prev) => {
+        const nextMap = new Map(prev.slotsRef === slots ? prev.byMonth : []);
+        for (const [yearMonth, entries] of loadedEntries) {
+          nextMap.set(yearMonth, entries);
+        }
+        return { slotsRef: slots, byMonth: nextMap };
+      });
+    };
+
+    void loadMissingMonths();
+
+    return () => {
+      fetchState.cancelled = true;
+    };
+  }, [edition, monthsToFetch, onToast, slots]);
+
+  const cachedMonthSlots = useMemo(() => visibleMonths.flatMap((ym) => effectiveByMonth.get(ym) ?? []), [effectiveByMonth, visibleMonths]);
+  const itemsByDate = useMemo(() => mergeCalendarItemsByDate(activeSlots, cachedMonthSlots), [activeSlots, cachedMonthSlots]);
+  const visibleCounts = useMemo(() => countVisibleSlots(gridDates, itemsByDate), [gridDates, itemsByDate]);
 
   return (
     <div className="planner-calendar-view">
@@ -187,75 +248,93 @@ export function PlannerCalendarView({ edition, slots, missingAssets, todayDate, 
       )}
 
       <div className="calendar-toolbar">
-        <fieldset className="view-mode-switch" aria-label="Calendar view mode">
-          <button type="button" className={`filter-pill ${viewMode === "weekly" ? "filter-pill--active" : ""}`} onClick={() => handleToggleMode("weekly")}>
-            Weekly (7-Day)
+        <div className="calendar-period-nav">
+          <button
+            type="button"
+            className="calendar-nav-button"
+            onClick={() => setAnchorStr((prev) => shiftCalendarAnchor(prev, range, -1))}
+            aria-label="Previous period"
+          >
+            <i className="fas fa-chevron-left" aria-hidden="true"></i>
           </button>
-          <button type="button" className={`filter-pill ${viewMode === "monthly" ? "filter-pill--active" : ""}`} onClick={() => handleToggleMode("monthly")}>
-            Monthly Grid
+          <button type="button" className="calendar-nav-button calendar-nav-today" onClick={() => setAnchorStr(todayStr)}>
+            Today
           </button>
-        </fieldset>
+          <button
+            type="button"
+            className="calendar-nav-button"
+            onClick={() => setAnchorStr((prev) => shiftCalendarAnchor(prev, range, 1))}
+            aria-label="Next period"
+          >
+            <i className="fas fa-chevron-right" aria-hidden="true"></i>
+          </button>
+          <h3 className="calendar-period-heading">{periodLabel}</h3>
+        </div>
 
-        {viewMode === "monthly" && (
-          <div className="month-nav-controls">
-            <button type="button" onClick={() => loadMonth(shiftYearMonth(yearMonth, -1))} disabled={loadingMonth}>
-              Prev Month
+        <fieldset className="view-mode-switch" aria-label="Calendar view mode">
+          {RANGE_OPTIONS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={`filter-pill ${range === option.id ? "filter-pill--active" : ""}`}
+              aria-pressed={range === option.id}
+              onClick={() => setRange(option.id)}
+            >
+              {option.label}
             </button>
-            <strong>{yearMonth}</strong>
-            <button type="button" onClick={() => loadMonth(shiftYearMonth(yearMonth, 1))} disabled={loadingMonth}>
-              Next Month
-            </button>
-          </div>
-        )}
+          ))}
+        </fieldset>
       </div>
 
       <div className="calendar-content-layout">
-        {viewMode === "weekly" ? (
-          <div className="weekly-slots-grid">
-            {weeklySlots.length === 0 ? (
-              <div className="planner-panel-card">
-                <p className="panel-subtitle">No generated Monday–Friday campaign slots yet. Click &quot;Sync Now&quot; to build the 7-day rolling schedule.</p>
-              </div>
-            ) : (
-              weeklySlots.map((slot) => {
-                const thumbUrl = slot.mediaAsset?.publicUrl ?? slot.mediaAsset?.remotePreviewUrl ?? null;
-                return (
-                  <button key={slot.id} type="button" className="weekly-slot-card" onClick={() => setSelectedSlotId(slot.id)}>
-                    <div className="slot-card-top">
-                      <span className="status-pill status-pill--active">{slot.postCategory}</span>
-                      <span className="status-pill status-pill--muted">{slot.status}</span>
-                    </div>
-                    <strong>
-                      {slot.scheduledDate} · Slot {slot.slotIndex}
-                    </strong>
-                    {thumbUrl && <img className="slot-thumb" src={thumbUrl} alt={slot.triggerKey} />}
-                    <span className="slot-trigger-label">{slot.triggerKey}</span>
-                  </button>
-                );
-              })
-            )}
+        <div className="calendar-grid-shell" aria-busy={loadingMonths}>
+          <div className="calendar-weekdays-row" aria-hidden="true">
+            {CALENDAR_WEEKDAYS.map((weekday) => (
+              <div key={weekday}>{weekday}</div>
+            ))}
           </div>
-        ) : (
-          <div className="monthly-weekday-grid" aria-busy={loadingMonth}>
-            {weekdayGridDates.map((dateStr) => {
-              const dayItems = (monthSlots ?? []).filter((slot) => slot.scheduledDate === dateStr);
-              return (
-                <div key={dateStr} className="monthly-day-cell">
-                  <span className="monthly-day-label">{dateStr}</span>
-                  <div className="monthly-day-pills">
-                    {dayItems.map((slot) => (
-                      <button key={slot.id} type="button" className="monthly-slot-pill" onClick={() => setSelectedSlotId(slot.id)}>
-                        S{slot.slotIndex}: {slot.postCategory} ({slot.status})
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
 
-        {renderCalendarDrawer(selectedSlotId, activeSlots, monthSlots, () => setSelectedSlotId(null), onJumpToReview)}
+          <div className="calendar-days-grid" data-testid="calendar-days">
+            {gridDates.map((dateStr) => (
+              <CalendarDayCell
+                key={dateStr}
+                dateStr={dateStr}
+                isToday={dateStr === todayStr}
+                isOffMonth={range === "monthly" && dateStr.slice(0, 7) !== anchorMonth}
+                isWeekend={isWeekendDate(dateStr)}
+                items={itemsByDate.get(dateStr) ?? []}
+                expanded={expandedDay === dateStr}
+                onToggleExpand={() => setExpandedDay((prev) => (prev === dateStr ? null : dateStr))}
+                onSelectSlot={setSelectedSlotId}
+              />
+            ))}
+          </div>
+        </div>
+
+        <CalendarSlotDrawer
+          selectedSlotId={selectedSlotId}
+          activeSlots={activeSlots}
+          cachedMonthSlots={cachedMonthSlots}
+          onClose={() => setSelectedSlotId(null)}
+          onJumpToReview={onJumpToReview}
+        />
+      </div>
+
+      <div className="calendar-legend">
+        <span className="calendar-legend-item">
+          <i className="calendar-legend-dot calendar-legend-dot--pending_review" aria-hidden="true"></i>
+          Pending review
+        </span>
+        <span className="calendar-legend-item">
+          <i className="calendar-legend-dot calendar-legend-dot--partially_scheduled" aria-hidden="true"></i>
+          Partially scheduled
+        </span>
+        <span className="calendar-legend-item">
+          <i className="calendar-legend-dot calendar-legend-dot--scheduled" aria-hidden="true"></i>
+          Scheduled
+        </span>
+        {visibleCounts.total === 0 && <span className="calendar-empty-hint">No slots in this range yet — click &quot;Sync Now&quot; to generate drafts.</span>}
+        <span className="calendar-legend-count">{visibleCounts.pending} pending review</span>
       </div>
     </div>
   );
