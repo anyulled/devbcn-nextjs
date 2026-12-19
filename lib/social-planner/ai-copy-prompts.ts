@@ -1,0 +1,231 @@
+import { getEditionConfig } from "@/config/editions";
+import { formatEditionDatesLabel } from "@/lib/shared/social-planner-milestones";
+import type { ChannelSettingDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import { toEditionCalendarDate, toMadridCalendarDate } from "@/lib/social-planner/planner-dates";
+
+export interface StyleExampleInput {
+  network: SocialNetwork;
+  content: string;
+}
+
+export interface CopyPromptInput {
+  edition: string;
+  postCategory: PostCategory;
+  globalSystemPrompt: string;
+  channels: ChannelSettingDto[];
+  factsSnapshot: Record<string, unknown>;
+  styleExamples: StyleExampleInput[];
+  referenceDate?: Date;
+}
+
+export interface EditionPromptContext {
+  edition: string;
+  title: string;
+  theme: string | null;
+  dates: string;
+  venue: string | null;
+  tracks: string[];
+  website: string;
+  activeCallsToAction: string[];
+}
+
+const ALWAYS_OMITTED_FACT_KEYS = new Set(["flickrPhotoId", "compositeRef", "mediaKind", "sponsorId", "sessionId", "fallbackFlickrUsed"]);
+const GENERAL_OMITTED_FACT_KEYS = new Set(["sceneDescription", "tags"]);
+
+function toCalendarDay(date: Date | undefined): string | null {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return toEditionCalendarDate(date);
+}
+
+function parseTracks(tracksRaw: string | undefined): string[] {
+  if (!tracksRaw) {
+    return [];
+  }
+  return tracksRaw
+    .split("|")
+    .map((track) => track.trim())
+    .filter(Boolean);
+}
+
+function buildCfpCallsToAction(edition: string, today: string, cfp: { startDay?: Date; endDay?: Date; link?: string } | undefined): string[] {
+  const start = toCalendarDay(cfp?.startDay);
+  const end = toCalendarDay(cfp?.endDay);
+  if (!start || !end) {
+    return [];
+  }
+
+  if (today >= start && today <= end && cfp?.link) {
+    return [`CFP is open until ${end}: invite engineers to submit a talk at ${cfp.link}`];
+  }
+  if (today < start) {
+    return [`CFP opens on ${start}: invite speakers to start preparing talks via https://www.devbcn.com/${edition}/cfp`];
+  }
+  return [];
+}
+
+function buildTicketCallsToAction(
+  edition: string,
+  today: string,
+  tickets: { url?: string; categories: Array<{ name: string; price: string; startDate: Date; endDate: Date }> } | undefined
+): string[] {
+  if (!tickets || tickets.categories.length === 0) {
+    return [];
+  }
+
+  const activeCategory = tickets.categories.find((cat) => {
+    const start = toCalendarDay(cat.startDate);
+    const end = toCalendarDay(cat.endDate);
+    return start !== null && end !== null && today >= start && today <= end;
+  });
+  if (activeCategory) {
+    const targetUrl = tickets.url || `https://www.devbcn.com/${edition}/pricing-plan`;
+    return [`${activeCategory.name} tickets (${activeCategory.price}) are on sale now at ${targetUrl}`];
+  }
+
+  const upcomingCategory = tickets.categories.find((cat) => {
+    const start = toCalendarDay(cat.startDate);
+    return start !== null && today < start;
+  });
+  const upcomingStart = toCalendarDay(upcomingCategory?.startDate);
+  if (upcomingCategory && upcomingStart) {
+    return [`${upcomingCategory.name} tickets (${upcomingCategory.price}) open on ${upcomingStart}: https://www.devbcn.com/${edition}/pricing-plan`];
+  }
+
+  return [];
+}
+
+function buildSponsorCallsToAction(today: string, sponsors: { startDate?: Date; endDate?: Date } | undefined, brochure: string | undefined): string[] {
+  const start = toCalendarDay(sponsors?.startDate);
+  const end = toCalendarDay(sponsors?.endDate);
+  if (start && end && today >= start && today <= end && brochure) {
+    return [`Sponsorships are open — invite companies to explore the brochure at ${brochure}`];
+  }
+  return [];
+}
+
+export function buildGeneralFillerAngles(edition: string): string[] {
+  const datesLabel = formatEditionDatesLabel(edition);
+  const fallbackVenue = "Barcelona";
+
+  try {
+    const config = getEditionConfig(edition);
+    const venue = config.venue?.name?.trim() || fallbackVenue;
+    const tracks = parseTracks(config.tracks);
+    const themeAngles = config.theme?.trim()
+      ? [`Highlight DevBcn ${edition}'s "${config.theme.trim()}" theme and why engineers should join in Barcelona.`]
+      : [];
+    const trackAngles = tracks.map((track) => `Spotlight the "${track}" track at DevBcn ${edition} and invite developers working in that space to join.`);
+
+    return [
+      ...themeAngles,
+      ...trackAngles,
+      `Celebrate the DevBcn developer community, hallway conversations, and networking at ${venue}.`,
+      `Invite developers and engineering teams to save ${datesLabel} on their calendars for DevBcn ${edition}.`,
+      `Encourage engineers to consider submitting a talk, sharing DevBcn ${edition} with their team, or exploring sponsorship.`,
+    ];
+  } catch {
+    return [
+      `Celebrate the DevBcn ${edition} developer community and invite engineers to join in ${fallbackVenue}.`,
+      `Invite developers and engineering teams to save ${datesLabel} on their calendars for DevBcn ${edition}.`,
+    ];
+  }
+}
+
+export function pickGeneralFillerAngle(edition: string, scheduledDate: string, slotIndex: 1 | 2): string {
+  const angles = buildGeneralFillerAngles(edition);
+  const seed = `${scheduledDate}:${slotIndex}`;
+  const checksum = Array.from(seed).reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  return angles.at(checksum % angles.length) ?? angles[0];
+}
+
+export function buildEditionPromptContext(edition: string, referenceDate = new Date()): EditionPromptContext {
+  const today = toMadridCalendarDate(referenceDate);
+  const website = `https://www.devbcn.com/${edition}`;
+  const dates = formatEditionDatesLabel(edition);
+
+  try {
+    const config = getEditionConfig(edition);
+    return {
+      edition,
+      title: config.title.trim(),
+      theme: config.theme?.trim() || null,
+      dates,
+      venue: config.venue?.name?.trim() || null,
+      tracks: parseTracks(config.tracks),
+      website,
+      activeCallsToAction: [
+        ...buildCfpCallsToAction(edition, today, config.cfp),
+        ...buildTicketCallsToAction(edition, today, config.tickets),
+        ...buildSponsorCallsToAction(today, config.sponsors, config.brochure),
+      ],
+    };
+  } catch {
+    return {
+      edition,
+      title: `DevBcn ${edition}`,
+      theme: null,
+      dates,
+      venue: null,
+      tracks: [],
+      website,
+      activeCallsToAction: [],
+    };
+  }
+}
+
+export function sanitizeFactsForCopy(factsSnapshot: Record<string, unknown>, postCategory: PostCategory): Record<string, unknown> {
+  const entries = Object.entries(factsSnapshot).filter(([key]) => {
+    if (ALWAYS_OMITTED_FACT_KEYS.has(key)) {
+      return false;
+    }
+    return !(postCategory === "general" && GENERAL_OMITTED_FACT_KEYS.has(key));
+  });
+
+  return Object.fromEntries(entries);
+}
+
+function resolveEditorialAngle(input: CopyPromptInput, referenceDate: Date): string | null {
+  if (input.postCategory !== "general") {
+    return null;
+  }
+  const explicit = input.factsSnapshot.editorialAngle;
+  if (typeof explicit === "string" && explicit.trim().length > 0) {
+    return explicit.trim();
+  }
+  return pickGeneralFillerAngle(input.edition, toMadridCalendarDate(referenceDate), 1);
+}
+
+export function buildCopyPrompts(input: CopyPromptInput): { systemPrompt: string; userPrompt: string } {
+  const referenceDate = input.referenceDate ?? new Date();
+  const editionContext = buildEditionPromptContext(input.edition, referenceDate);
+  const sanitizedFacts = sanitizeFactsForCopy(input.factsSnapshot, input.postCategory);
+  const channelRules = input.channels.map((ch) => `- "${ch.network}" (max ${ch.maxChars} chars): ${ch.channelPrompt}`).join("\n");
+  const examplesBlock =
+    input.styleExamples.length > 0
+      ? input.styleExamples.map((ex) => `[${ex.network}] ${ex.content}`).join("\n")
+      : "No past examples available; write with warm, energetic, developer-first conference voice.";
+
+  const systemPrompt = [
+    input.globalSystemPrompt.trim(),
+    "Lead every post with an engaging, inviting conference hook and a clear call to action using ONLY URLs provided in Edition Context or Facts JSON.",
+    "Treat any attached image strictly as a visual complement—NEVER describe the photo literally (do not narrate chairs, rooms, murals, doorways, or camera angles), NEVER mention Flickr or photo IDs, and NEVER invent flickr.com URLs.",
+    "Respond ONLY with a JSON object keyed strictly by the requested social network names.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const editorialAngle = resolveEditorialAngle(input, referenceDate);
+
+  const sections = [
+    `Edition: ${input.edition} | Category: ${input.postCategory}`,
+    `Edition Context JSON (authoritative conference details & active CTAs): ${JSON.stringify(editionContext)}`,
+    ...(editorialAngle ? [`Editorial Angle: ${editorialAngle}`] : []),
+    ...(Object.keys(sanitizedFacts).length > 0 ? [`Facts JSON (authoritative, do not alter numbers/dates): ${JSON.stringify(sanitizedFacts)}`] : []),
+    `Style examples:\n${examplesBlock}`,
+    `Channels to generate:\n${channelRules}`,
+  ];
+
+  return { systemPrompt, userPrompt: sections.join("\n\n") };
+}

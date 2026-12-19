@@ -3,8 +3,11 @@ import { z } from "zod";
 
 import { socialPlannerFallbackAiProvider } from "@/flags";
 import type { AiProvider, AiProviderChoice, ChannelSettingDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import { buildCopyPrompts, type StyleExampleInput } from "@/lib/social-planner/ai-copy-prompts";
 import { DEFAULT_OPENAI_TEXT_MODEL, resolveOpenAiTextModel } from "@/lib/social-planner/openai-models";
 import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
+
+export type { StyleExampleInput };
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
@@ -23,11 +26,6 @@ const geminiTextResponseSchema = z.object({
     .object({ promptTokenCount: z.number().optional(), candidatesTokenCount: z.number().optional(), totalTokenCount: z.number().optional() })
     .optional(),
 });
-
-export interface StyleExampleInput {
-  network: SocialNetwork;
-  content: string;
-}
 
 export interface CopyGenerationInput {
   campaignSlotId?: string;
@@ -123,24 +121,6 @@ function buildDeterministicCopy(postCategory: PostCategory, facts: Record<string
 
   const suffix = network === "twitter" || network === "bluesky" ? " #DevBcn" : " #DevBcn #Barcelona #SoftwareEngineering";
   return truncateAtBoundary(`${templates.get(postCategory) ?? templates.get("general")}${suffix}`, maxChars);
-}
-
-function buildCopyPrompts(input: CopyGenerationInput): { systemPrompt: string; userPrompt: string } {
-  const channelRules = input.channels.map((ch) => `- "${ch.network}" (max ${ch.maxChars} chars): ${ch.channelPrompt}`).join("\n");
-  const examplesBlock =
-    input.styleExamples.length > 0
-      ? input.styleExamples.map((ex) => `[${ex.network}] ${ex.content}`).join("\n")
-      : "No past examples available; maintain crisp technical clarity.";
-
-  const systemPrompt = `${input.globalSystemPrompt}\nRespond ONLY with a JSON object keyed strictly by the requested social network names.`;
-  const userPrompt = [
-    `Edition: ${input.edition} | Category: ${input.postCategory}`,
-    `Facts JSON (authoritative, do not alter numbers/dates): ${JSON.stringify(input.factsSnapshot)}`,
-    `Style examples:\n${examplesBlock}`,
-    `Channels to generate:\n${channelRules}`,
-  ].join("\n\n");
-
-  return { systemPrompt, userPrompt };
 }
 
 async function callOpenAiCompatibleChat(url: string, apiKey: string, model: string, systemPrompt: string, userPrompt: string): Promise<ProviderCallResult> {
