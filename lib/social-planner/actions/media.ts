@@ -224,9 +224,9 @@ export async function generateCompositeImageAction(rawInput: {
   edition: string;
   baseAssetId: string;
   milestoneSlug: string;
-  headline: string;
+  headline?: string;
   datesLabel?: string;
-  ctaText: string;
+  ctaText?: string;
 }): Promise<ActionResult<{ asset: MediaAssetDto; driveWarning: string | null }>> {
   const parsed = generateCompositeImageSchema.safeParse(rawInput);
   if (!parsed.success) {

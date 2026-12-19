@@ -136,4 +136,39 @@ describe("MediaPoolView", () => {
       expect(onMutated).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("submits General / Filler AI composite with blank headline and call to action", async () => {
+    mockGenerateComposite.mockResolvedValue({
+      ok: true,
+      value: { asset: ACTIVE_FLICKR, driveWarning: null },
+      message: "AI composite saved and backed up to Google Drive.",
+    });
+
+    const onToast = jest.fn();
+    const onMutated = jest.fn();
+    const { MediaPoolView } = await import("@/components/admin/social-planner/MediaPoolView");
+
+    render(
+      <MediaPoolView edition="2027" defaultFlickrYear={2026} imageProvider="openai" mediaAssets={[ACTIVE_FLICKR]} onToast={onToast} onMutated={onMutated} />
+    );
+
+    const milestoneSelect = screen.getByLabelText("Target Milestone");
+    expect(milestoneSelect).toHaveValue("2027:general");
+    expect(screen.getByLabelText(/headline/i)).not.toBeRequired();
+    expect(screen.getByLabelText(/call to action/i)).not.toBeRequired();
+
+    fireEvent.click(screen.getByRole("button", { name: /generate ai composite/i }));
+
+    await waitFor(() => {
+      expect(mockGenerateComposite).toHaveBeenCalledWith({
+        edition: "2027",
+        baseAssetId: "asset-flickr-1",
+        milestoneSlug: "2027:general",
+        headline: "",
+        ctaText: "",
+      });
+      expect(onToast).toHaveBeenCalledWith("AI composite saved and backed up to Google Drive.");
+      expect(onMutated).toHaveBeenCalledTimes(1);
+    });
+  });
 });

@@ -41,13 +41,38 @@ function readDevBcnLogoPng(): Promise<Buffer> {
   return readFile("public/assets/img/logo/logo.png");
 }
 
-function buildCompositionPrompt(input: { headline: string; datesLabel: string; ctaText: string }): string {
+function getOmissionInstruction(headline: string, ctaText: string): string | null {
+  if (!headline && !ctaText) {
+    return "Do not add any headline, slogan, or call-to-action text—render ONLY the DevBcn logo and the exact dates/venue text.";
+  }
+  if (!headline) {
+    return "Do not add a headline—render only the exact dates/venue and call-to-action text.";
+  }
+  if (!ctaText) {
+    return "Do not add a call-to-action line—render only the exact headline and dates/venue text.";
+  }
+  return null;
+}
+
+export function buildCompositionPrompt(input: { headline?: string; datesLabel: string; ctaText?: string }): string {
+  const headline = (input.headline ?? "").trim();
+  const ctaText = (input.ctaText ?? "").trim();
+  const textParts = [...(headline ? [`Headline: "${headline}"`] : []), `Dates: "${input.datesLabel}"`, ...(ctaText ? [`Call to action: "${ctaText}"`] : [])];
+  const omissionInstruction = getOmissionInstruction(headline, ctaText);
+
   return [
     "Create a crisp, modern 1024x1536 conference promotional graphic combining the provided DevBcn conference photograph and official DevBcn logo.",
     "Apply a clean dark translucent gradient overlay for high contrast readability.",
-    `Render exact legible typography: Headline: "${input.headline}" | Dates: "${input.datesLabel}" | Call to action: "${input.ctaText}".`,
+    `Render exact legible typography: ${textParts.join(" | ")}.`,
+    ...(omissionInstruction ? [omissionInstruction] : []),
     "Place the DevBcn logo cleanly at top-left without distorting it. Do not invent extra dates, prices, or third-party logos.",
   ].join(" ");
+}
+
+function formatCompositeDescription(edition: string, headline: string, datesLabel: string, ctaText: string): string {
+  const lead = headline || `DevBcn ${edition}`;
+  const suffix = ctaText ? ` (${ctaText})` : "";
+  return `${lead} — ${datesLabel}${suffix}`;
 }
 
 async function generateWithOpenAi(baseImage: Buffer, baseMime: "image/jpeg" | "image/png", logoPng: Buffer, prompt: string, model: string): Promise<Buffer> {
@@ -192,17 +217,19 @@ export async function generateMilestoneComposite(
     edition: string;
     baseSourceUrl: string;
     milestoneSlug: string;
-    headline: string;
+    headline?: string;
     datesLabel: string;
-    ctaText: string;
+    ctaText?: string;
   }
 ): Promise<{ asset: MediaAssetDto; driveWarning: string | null }> {
+  const headline = (input.headline ?? "").trim();
+  const ctaText = (input.ctaText ?? "").trim();
   const provider = await resolveImageProviderChoice();
   const model =
     provider === "gemini" ? (process.env.GEMINI_IMAGE_MODEL ?? DEFAULT_GEMINI_IMAGE_MODEL) : await resolveOpenAiImageModel(process.env.OPENAI_API_KEY ?? "");
 
   const [baseImage, logoPng] = await Promise.all([downloadImageWithinLimit(input.baseSourceUrl), readDevBcnLogoPng()]);
-  const prompt = buildCompositionPrompt(input);
+  const prompt = buildCompositionPrompt({ headline, datesLabel: input.datesLabel, ctaText });
   const startedAt = Date.now();
 
   const jpegBuffer = await renderCompositeBuffer(provider, model, baseImage, logoPng, prompt).catch(async (error: unknown) => {
@@ -245,7 +272,7 @@ export async function generateMilestoneComposite(
       storage_status: "active",
       storage_path: storagePath,
       public_url: publicUrl,
-      vision_description: `${input.headline} — ${input.datesLabel} (${input.ctaText})`,
+      vision_description: formatCompositeDescription(input.edition, headline, input.datesLabel, ctaText),
     })
     .select("*")
     .single<RawMediaAssetRow>();

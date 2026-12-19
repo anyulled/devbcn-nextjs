@@ -14,12 +14,12 @@ interface CompositeGeneratorPanelProps {
   onMutated: () => void;
 }
 
-function getInitialCompositeDefaults(edition: string, options: MilestoneCompositeOption[]) {
+function getInitialCompositeDefaults(options: MilestoneCompositeOption[]) {
   const first = options[0];
   return {
     milestoneKey: first?.key ?? "",
-    headline: first?.defaultHeadline ?? `DevBcn ${edition}`,
-    ctaText: first?.defaultCta ?? "Learn more at devbcn.com",
+    headline: first?.defaultHeadline ?? "",
+    ctaText: first?.defaultCta ?? "",
   };
 }
 
@@ -41,7 +41,7 @@ function renderBasePhotoOptions(assets: MediaAssetDto[]) {
 
 export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAssets, onToast, onMutated }: Readonly<CompositeGeneratorPanelProps>) {
   const milestoneOptions = buildEditionMilestoneOptions(edition);
-  const initialDefaults = getInitialCompositeDefaults(edition, milestoneOptions);
+  const initialDefaults = getInitialCompositeDefaults(milestoneOptions);
 
   const [baseAssetId, setBaseAssetId] = useState<string>(activeFlickrAssets[0]?.id ?? "");
   const [selectedMilestoneKey, setSelectedMilestoneKey] = useState<string>(initialDefaults.milestoneKey);
@@ -90,9 +90,9 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
 
   return (
     <section className="planner-panel-card" aria-label="AI Composite Image Generator">
-      <h3>AI Milestone Composite ({imageProvider})</h3>
+      <h3>AI Branded Composite ({imageProvider})</h3>
       <p className="panel-subtitle">
-        Upcoming ticket and CFP milestones auto-generate composites during sync. Use this form to pre-generate or customize one manually.
+        Upcoming ticket and CFP milestones auto-generate composites during sync. Use this form to create general filler banners or customize milestone graphics.
       </p>
 
       <form className="composite-form" onSubmit={handleGenerateComposite}>
@@ -115,8 +115,14 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
         </div>
 
         <div className="form-row">
-          <label htmlFor="composite-headline-input">Headline</label>
-          <input id="composite-headline-input" type="text" value={headline} onChange={(event) => setHeadline(event.target.value)} required />
+          <label htmlFor="composite-headline-input">Headline (optional)</label>
+          <input
+            id="composite-headline-input"
+            type="text"
+            value={headline}
+            onChange={(event) => setHeadline(event.target.value)}
+            placeholder="Leave blank for photo + logo + dates only"
+          />
         </div>
 
         <div className="form-row">
@@ -125,8 +131,14 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
         </div>
 
         <div className="form-row">
-          <label htmlFor="composite-cta-input">Call to Action</label>
-          <input id="composite-cta-input" type="text" value={ctaText} onChange={(event) => setCtaText(event.target.value)} required />
+          <label htmlFor="composite-cta-input">Call to Action (optional)</label>
+          <input
+            id="composite-cta-input"
+            type="text"
+            value={ctaText}
+            onChange={(event) => setCtaText(event.target.value)}
+            placeholder="Leave blank to omit call to action"
+          />
         </div>
 
         <button type="submit" className="planner-primary-button" disabled={!canSubmit}>
