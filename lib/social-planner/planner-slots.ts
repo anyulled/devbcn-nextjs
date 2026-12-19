@@ -1,5 +1,6 @@
 import { resolveMilestonePhaseKey } from "@/lib/shared/social-planner-milestones";
 import type { MediaAssetDto, PostCategory, TriggerType } from "@/lib/shared/social-planner-types";
+import { pickGeneralFillerAngle } from "@/lib/social-planner/ai-copy-prompts";
 import { collectEditionMilestones } from "@/lib/social-planner/planner-dates";
 import type { ConfirmedSessionCandidate } from "@/lib/social-planner/sessionize-all";
 
@@ -214,6 +215,7 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
       slotIndex,
       mediaAssetId: nextAsset.id,
       factsSnapshot: {
+        editorialAngle: pickGeneralFillerAngle(ctx.edition, dateStr, slotIndex),
         mediaKind: nextAsset.assetKind,
         flickrPhotoId: nextAsset.assetKind === "general_flickr" ? nextAsset.sourceRef : null,
         compositeRef: nextAsset.assetKind === "ai_composite" ? nextAsset.sourceRef : null,

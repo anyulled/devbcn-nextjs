@@ -69,18 +69,21 @@ describe("planner-slots general filler selection", () => {
         postCategory: "general",
         mediaAssetId: "asset-gen-comp-1",
         factsSnapshot: expect.objectContaining({
+          editorialAngle: expect.any(String),
           mediaKind: "ai_composite",
           compositeRef: "2027:general-1797680129833",
           flickrPhotoId: null,
         }),
       })
     );
+    expect((planned[0].factsSnapshot.editorialAngle as string).length).toBeGreaterThan(10);
     expect(planned[1]).toEqual(
       expect.objectContaining({
         triggerType: "general",
         postCategory: "general",
         mediaAssetId: "asset-flickr-2",
         factsSnapshot: expect.objectContaining({
+          editorialAngle: expect.any(String),
           mediaKind: "general_flickr",
           flickrPhotoId: "55349428958",
           compositeRef: null,
