@@ -132,13 +132,13 @@ async function listFlickrPhotosets(apiKey: string, userId: string): Promise<Flic
   }));
 }
 
-async function fetchPublicPhotosFallback(apiKey: string, userId: string, year: number, page: number): Promise<FlickrGalleryPage> {
+async function fetchPublicPhotosFallback(apiKey: string, userId: string, year: number, page: number, perPage: number): Promise<FlickrGalleryPage> {
   const publicJson = await callFlickrMethod({
     method: "flickr.people.getPublicPhotos",
     api_key: apiKey,
     user_id: userId,
     extras: "date_taken,url_l,url_c,url_m,tags,description",
-    per_page: "100",
+    per_page: String(perPage),
     page: String(page),
   });
 
@@ -157,6 +157,7 @@ async function fetchPublicPhotosFallback(apiKey: string, userId: string, year: n
     page: parsedPublic.photos.page,
     pages: parsedPublic.photos.pages,
     total: photos.length,
+    perPage,
     source: "public_photos",
     photosetId: null,
     photosetTitle: null,
@@ -170,6 +171,7 @@ async function fetchPhotosetPage(
   userId: string,
   year: number,
   page: number,
+  perPage: number,
   selectedSet: FlickrPhotosetSummary,
   availablePhotosets: FlickrPhotosetSummary[]
 ): Promise<FlickrGalleryPage> {
@@ -179,7 +181,7 @@ async function fetchPhotosetPage(
     user_id: userId,
     photoset_id: selectedSet.id,
     extras: "date_taken,url_l,url_c,url_m,tags,description",
-    per_page: "50",
+    per_page: String(perPage),
     page: String(page),
   });
 
@@ -195,6 +197,7 @@ async function fetchPhotosetPage(
     page: parsedPhotos.photoset.page,
     pages: parsedPhotos.photoset.pages,
     total: parsedPhotos.photoset.total,
+    perPage,
     source: "photoset",
     photosetId: selectedSet.id,
     photosetTitle: selectedSet.title,
@@ -203,9 +206,10 @@ async function fetchPhotosetPage(
   };
 }
 
-export async function listFlickrPhotosForYear(options: { year: number; page?: number; photosetId?: string }): Promise<FlickrGalleryPage> {
+export async function listFlickrPhotosForYear(options: { year: number; page?: number; perPage?: number; photosetId?: string }): Promise<FlickrGalleryPage> {
   const { apiKey, userId } = getFlickrCredentials();
   const page = options.page ?? 1;
+  const perPage = options.perPage ?? 50;
   const allSets = await listFlickrPhotosets(apiKey, userId);
   const yearToken = String(options.year);
   const yearSets = allSets.filter((set) => set.title.includes(yearToken)).sort((a, b) => b.photoCount - a.photoCount);
@@ -220,6 +224,7 @@ export async function listFlickrPhotosForYear(options: { year: number; page?: nu
         page,
         pages: 0,
         total: 0,
+        perPage,
         source: "photoset",
         photosetId: null,
         photosetTitle: null,
@@ -228,10 +233,10 @@ export async function listFlickrPhotosForYear(options: { year: number; page?: nu
       };
     }
 
-    return fetchPublicPhotosFallback(apiKey, userId, options.year, page);
+    return fetchPublicPhotosFallback(apiKey, userId, options.year, page, perPage);
   }
 
-  return fetchPhotosetPage(apiKey, userId, options.year, page, selectedSet, yearSets);
+  return fetchPhotosetPage(apiKey, userId, options.year, page, perPage, selectedSet, yearSets);
 }
 
 export async function downloadImageWithinLimit(

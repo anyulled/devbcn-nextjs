@@ -16,7 +16,12 @@ function formatError(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export async function listFlickrGalleryAction(rawInput: { year?: number; page?: number; photosetId?: string }): Promise<ActionResult<FlickrGalleryPage>> {
+export async function listFlickrGalleryAction(rawInput: {
+  year?: number;
+  page?: number;
+  perPage?: number;
+  photosetId?: string;
+}): Promise<ActionResult<FlickrGalleryPage>> {
   const parsed = flickrGalleryQuerySchema.safeParse(rawInput);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid Flickr query parameters" };
@@ -34,6 +39,7 @@ export async function listFlickrGalleryAction(rawInput: { year?: number; page?: 
     const pageData = await listFlickrPhotosForYear({
       year: targetYear,
       page: parsed.data.page,
+      perPage: parsed.data.perPage,
       photosetId: parsed.data.photosetId,
     });
     return { ok: true, value: pageData };
