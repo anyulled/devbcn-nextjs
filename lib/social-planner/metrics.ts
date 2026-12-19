@@ -1,7 +1,9 @@
 import type { AiProvider, PostStatus, ProviderMetricRow } from "@/lib/shared/social-planner-types";
 
+export type LlmTaskType = "copy" | "vision" | "image";
+
 export interface RawLlmLogRow {
-  task_type: "copy" | "vision" | "image";
+  task_type: LlmTaskType;
   provider: AiProvider;
   model: string;
   status: "success" | "error";
@@ -23,7 +25,7 @@ export interface RawPostOutcomeRow {
 interface LogBucket {
   provider: AiProvider;
   model: string;
-  taskType: "copy" | "vision" | "image";
+  taskType: LlmTaskType;
   draftsGenerated: number;
   supersededCopyLogs: number;
   latencySum: number;
@@ -68,7 +70,7 @@ function buildOutcomeMap(posts: RawPostOutcomeRow[]): Map<string, PostOutcomeCou
   return outcomes;
 }
 
-function createEmptyBucket(provider: AiProvider, model: string, taskType: "copy" | "vision" | "image"): LogBucket {
+function createEmptyBucket(provider: AiProvider, model: string, taskType: LlmTaskType): LogBucket {
   return {
     provider,
     model,

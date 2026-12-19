@@ -1,16 +1,10 @@
 import { z } from "zod";
 
 import type { SocialNetwork } from "@/lib/shared/social-planner-types";
-import {
-  BufferRejectedError,
-  BufferUncertainResultError,
-  fetchBufferJson,
-  getBufferApiKey,
-  isAssetFailureMessage,
-  uploadBufferMediaFromUrl,
-} from "@/lib/social-planner/buffer-upload";
+import { BufferRejectedError, fetchBufferJson, getBufferApiKey, isAssetFailureMessage } from "@/lib/social-planner/buffer-upload";
 
-export { BufferRejectedError, BufferUncertainResultError, uploadBufferMediaFromUrl };
+export { BufferRejectedError };
+export { BufferUncertainResultError, uploadBufferMediaFromUrl } from "@/lib/social-planner/buffer-upload";
 
 const BUFFER_GRAPHQL_URL = "https://api.buffer.com";
 const DUE_AT_TOLERANCE_MS = 5 * 60_000;

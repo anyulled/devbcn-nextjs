@@ -68,13 +68,32 @@ export function truncateAtBoundary(text: string, maxChars: number): string {
   return `${boundary.trimEnd()}…`;
 }
 
+function pickFirstString(values: unknown[], fallback: string): string {
+  for (const value of values) {
+    if (typeof value === "string") {
+      return value;
+    }
+  }
+  return fallback;
+}
+
+function formatFactValue(value: unknown, fallback: string): string {
+  if (typeof value === "string" || typeof value === "number") {
+    return String(value);
+  }
+  return fallback;
+}
+
 function buildDeterministicCopy(postCategory: PostCategory, facts: Record<string, unknown>, network: SocialNetwork, maxChars: number): string {
-  const title = typeof facts.talkTitle === "string" ? facts.talkTitle : typeof facts.sponsorName === "string" ? facts.sponsorName : "DevBcn";
-  const link = typeof facts.ticketUrl === "string" ? facts.ticketUrl : typeof facts.cfpLink === "string" ? facts.cfpLink : "https://www.devbcn.com/2027";
+  const title = pickFirstString([facts.talkTitle, facts.sponsorName], "DevBcn");
+  const link = pickFirstString([facts.ticketUrl, facts.cfpLink], "https://www.devbcn.com/2027");
 
   const templates = new Map<PostCategory, string>([
-    ["ticket", `Tickets update for DevBcn: ${String(facts.categoryName ?? "Conference passes")} (${String(facts.price ?? "")}). Details: ${link}`],
-    ["cfp", `DevBcn Call for Papers milestone! Submit your talk before ${String(facts.cfpEndDate ?? "the deadline")}: ${link}`],
+    [
+      "ticket",
+      `Tickets update for DevBcn: ${formatFactValue(facts.categoryName, "Conference passes")} (${formatFactValue(facts.price, "")}). Details: ${link}`,
+    ],
+    ["cfp", `DevBcn Call for Papers milestone! Submit your talk before ${formatFactValue(facts.cfpEndDate, "the deadline")}: ${link}`],
     ["sponsor", `Thank you ${title} for supporting DevBcn! Meet them in Barcelona: ${link}`],
     ["speaker", `Meet our confirmed speaker session "${title}" at DevBcn! Explore the agenda: ${link}`],
     ["general", `Join developers in Barcelona at DevBcn! Check sessions, tickets, and community news: ${link}`],
@@ -290,47 +309,65 @@ export async function linkSupersededCopyLog(supabase: SupabaseClient, postId: st
   }
 }
 
+function resolveErrorFallbackModel(provider: "groq" | AiProviderChoice): string {
+  if (provider === "groq") {
+    return process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
+  }
+  if (provider === "gemini") {
+    return process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+  }
+  if (process.env.OPENAI_MODEL && process.env.OPENAI_MODEL !== "auto") {
+    return process.env.OPENAI_MODEL;
+  }
+  return DEFAULT_OPENAI_TEXT_MODEL;
+}
+
+async function attemptProviderCopyGeneration(
+  supabase: SupabaseClient,
+  provider: "groq" | AiProviderChoice,
+  input: CopyGenerationInput,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<CopyGenerationOutput | null> {
+  const startedAt = Date.now();
+  try {
+    const { model, result } = await executeProviderCall(provider, systemPrompt, userPrompt);
+    const copies = parseNetworkCopies(result.rawJson, input.channels, input.postCategory, input.factsSnapshot);
+    const logIds = await persistCopyLogs(supabase, input.channels, input, {
+      provider,
+      model,
+      status: "success",
+      errorCode: null,
+      latencyMs: Date.now() - startedAt,
+      promptTokens: result.promptTokens,
+      completionTokens: result.completionTokens,
+      totalTokens: result.totalTokens,
+    });
+    return { provider, model, copies, logIds };
+  } catch (error) {
+    await persistCopyLogs(supabase, input.channels, input, {
+      provider,
+      model: resolveErrorFallbackModel(provider),
+      status: "error",
+      errorCode: error instanceof Error ? error.message.slice(0, 60) : "PROVIDER_ERROR",
+      latencyMs: Date.now() - startedAt,
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+    });
+    return null;
+  }
+}
+
 export async function generateChannelCopy(supabase: SupabaseClient, input: CopyGenerationInput): Promise<CopyGenerationOutput> {
   const fallbackChoice = await resolveFallbackChoice();
   const chain: Array<"groq" | AiProviderChoice> = input.explicitProvider ? [input.explicitProvider] : ["groq", fallbackChoice];
   const { systemPrompt, userPrompt } = buildCopyPrompts(input);
 
   for (const provider of chain) {
-    const startedAt = Date.now();
-    try {
-      const { model, result } = await executeProviderCall(provider, systemPrompt, userPrompt);
-      const copies = parseNetworkCopies(result.rawJson, input.channels, input.postCategory, input.factsSnapshot);
-      const logIds = await persistCopyLogs(supabase, input.channels, input, {
-        provider,
-        model,
-        status: "success",
-        errorCode: null,
-        latencyMs: Date.now() - startedAt,
-        promptTokens: result.promptTokens,
-        completionTokens: result.completionTokens,
-        totalTokens: result.totalTokens,
-      });
-      return { provider, model, copies, logIds };
-    } catch (error) {
-      const model =
-        provider === "groq"
-          ? (process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL)
-          : provider === "gemini"
-            ? (process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL)
-            : process.env.OPENAI_MODEL && process.env.OPENAI_MODEL !== "auto"
-              ? process.env.OPENAI_MODEL
-              : DEFAULT_OPENAI_TEXT_MODEL;
-
-      await persistCopyLogs(supabase, input.channels, input, {
-        provider,
-        model,
-        status: "error",
-        errorCode: error instanceof Error ? error.message.slice(0, 60) : "PROVIDER_ERROR",
-        latencyMs: Date.now() - startedAt,
-        promptTokens: 0,
-        completionTokens: 0,
-        totalTokens: 0,
-      });
+    const attempt = await attemptProviderCopyGeneration(supabase, provider, input, systemPrompt, userPrompt);
+    if (attempt) {
+      return attempt;
     }
   }
 

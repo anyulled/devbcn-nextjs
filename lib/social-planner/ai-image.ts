@@ -37,7 +37,7 @@ const geminiImageSchema = z.object({
     .min(1),
 });
 
-async function readDevBcnLogoPng(): Promise<Buffer> {
+function readDevBcnLogoPng(): Promise<Buffer> {
   return readFile("public/assets/img/logo/logo.png");
 }
 

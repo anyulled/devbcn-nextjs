@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildActiveArchiveAsset } from "@/__mocks__/social-planner-test-helpers";
 import { NextRequest } from "next/server";
 
 const mockUploadToSharedDrive = jest.fn<() => Promise<{ fileId: string; webViewLink: string | null }>>();
@@ -48,54 +49,38 @@ describe("storage lifecycle archive worker and cron route", () => {
     const assetUpdates: Array<Record<string, unknown>> = [];
 
     const activeAssets = [
-      {
+      buildActiveArchiveAsset({
         id: "card-announced-expired",
-        edition: "2027",
         asset_kind: "speaker_card",
         source_ref: "spk-1",
         variant: "cutout",
-        storage_status: "active",
         storage_path: "2027/speakers/spk-1-cutout.png",
         public_url: "https://cdn.example.com/spk-1.png",
-        gdrive_file_id: null,
         created_at: "2027-01-01T00:00:00Z",
-      },
-      {
+      }),
+      buildActiveArchiveAsset({
         id: "card-unannounced-expired",
         edition: "2026",
         asset_kind: "sponsor_card",
         source_ref: "sp-2",
         variant: "sponsor",
-        storage_status: "active",
         storage_path: "2026/sponsors/sp-2.png",
         public_url: "https://cdn.example.com/sp-2.png",
-        gdrive_file_id: null,
         created_at: "2026-06-01T00:00:00Z",
-      },
-      {
+      }),
+      buildActiveArchiveAsset({
         id: "flickr-180d",
-        edition: "2027",
-        asset_kind: "general_flickr",
         source_ref: "fl-1",
-        variant: "flickr",
-        storage_status: "active",
         storage_path: "2027/flickr/fl-1.jpg",
         public_url: "https://cdn.example.com/fl-1.jpg",
-        gdrive_file_id: null,
-        created_at: "2026-09-01T00:00:00Z",
-      },
-      {
+      }),
+      buildActiveArchiveAsset({
         id: "protected-active-post",
-        edition: "2027",
-        asset_kind: "general_flickr",
         source_ref: "fl-2",
-        variant: "flickr",
-        storage_status: "active",
         storage_path: "2027/flickr/fl-2.jpg",
         public_url: "https://cdn.example.com/fl-2.jpg",
-        gdrive_file_id: null,
         created_at: "2026-08-01T00:00:00Z",
-      },
+      }),
     ];
 
     const supabaseStub = {
