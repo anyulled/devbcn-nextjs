@@ -5,7 +5,13 @@ import { revalidatePath } from "next/cache";
 
 import { assertGlobalAdmin } from "@/lib/auth/portal-access";
 import type { ActionResult, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
-import { fetchBufferCategoryHistory, fetchBufferDirectoryAndTags, type BufferOrganization, type BufferTagSummary } from "@/lib/social-planner/buffer";
+import {
+  fetchBufferCategoryHistory,
+  fetchBufferDirectoryAndTags,
+  type BufferChannelSummary,
+  type BufferOrganization,
+  type BufferTagSummary,
+} from "@/lib/social-planner/buffer";
 import type { RawChannelRow } from "@/lib/social-planner/mappers";
 import { updateSettingsSchema } from "@/lib/social-planner/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -14,8 +20,38 @@ export interface SyncBufferDirectoryResult {
   organizationId: string;
   organizations: BufferOrganization[];
   tags: BufferTagSummary[];
+  tagMappings: Partial<Record<PostCategory, string>>;
   importedExamplesCount: number;
   disconnectedChannelNames: string[];
+}
+
+const CATEGORY_TAG_PATTERNS: ReadonlyArray<readonly [PostCategory, RegExp]> = [
+  ["ticket", /^tickets?$/i],
+  ["cfp", /^cfp$/i],
+  ["sponsor", /^sponsors?$/i],
+  ["speaker", /^speakers?$/i],
+  ["general", /^(general|conference\s+day)$/i],
+];
+
+function matchChannelForNetwork(channels: BufferChannelSummary[], network: SocialNetwork): BufferChannelSummary | undefined {
+  return channels.find((ch) => !ch.isDisconnected && ch.normalizedNetwork === network) ?? channels.find((ch) => ch.normalizedNetwork === network);
+}
+
+function mergeAutoDetectedTagMappings(existing: Partial<Record<PostCategory, string>> | null, tags: BufferTagSummary[]): Partial<Record<PostCategory, string>> {
+  const entries = new Map<PostCategory, string>(Object.entries(existing ?? {}).filter((entry): entry is [PostCategory, string] => Boolean(entry[1])));
+
+  for (const [category, pattern] of CATEGORY_TAG_PATTERNS) {
+    if (entries.has(category)) {
+      continue;
+    }
+
+    const matchedTag = tags.find((tag) => pattern.test(tag.name.trim()));
+    if (matchedTag) {
+      entries.set(category, matchedTag.id);
+    }
+  }
+
+  return Object.fromEntries(entries) as Partial<Record<PostCategory, string>>;
 }
 
 function resolveTargetOrganization(organizations: BufferOrganization[], configuredOrgId: string | null, dbChannels: RawChannelRow[]): BufferOrganization {
@@ -180,19 +216,24 @@ async function syncChannelDirectoryAndHistory(
   rawMappings: Partial<Record<PostCategory, string>> | null,
   nowIso: string
 ) {
-  const orgChannelById = new Map(targetOrg.channels.map((ch) => [ch.id, ch]));
   const disconnectedChannelNames = targetOrg.channels.filter((ch) => ch.isDisconnected).map((ch) => ch.name || ch.service);
 
   const channelUpdates = await Promise.all(
     dbChannels.map((dbCh) => {
-      const matched = dbCh.buffer_channel_id ? orgChannelById.get(dbCh.buffer_channel_id) : undefined;
-      if (!matched || matched.isDisconnected) {
-        return Promise.resolve({ error: null });
+      const matched = matchChannelForNetwork(targetOrg.channels, dbCh.network);
+      if (!matched) {
+        return dbCh.verified_at
+          ? supabase.from("social_channel_settings").update({ verified_at: null }).eq("network", dbCh.network)
+          : Promise.resolve({ error: null });
       }
 
       return supabase
         .from("social_channel_settings")
-        .update({ buffer_channel_name: matched.name || matched.service, verified_at: nowIso })
+        .update({
+          buffer_channel_id: matched.id,
+          buffer_channel_name: matched.name || matched.service,
+          verified_at: matched.isDisconnected ? null : nowIso,
+        })
         .eq("network", dbCh.network);
     })
   );
@@ -243,11 +284,16 @@ export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResul
     const { organizations, tagsByOrgId } = await fetchBufferDirectoryAndTags(settingsRes.data?.buffer_organization_id);
     const targetOrg = resolveTargetOrganization(organizations, settingsRes.data?.buffer_organization_id ?? null, dbChannels);
     const tags = tagsByOrgId.get(targetOrg.id) ?? [];
+    const mergedTagMappings = mergeAutoDetectedTagMappings(settingsRes.data?.buffer_tag_mappings ?? null, tags);
 
     const nowIso = new Date().toISOString();
     const { error: orgUpdateError } = await supabase
       .from("social_planner_settings")
-      .update({ buffer_organization_id: targetOrg.id, updated_at: nowIso })
+      .update({
+        buffer_organization_id: targetOrg.id,
+        buffer_tag_mappings: mergedTagMappings,
+        updated_at: nowIso,
+      })
       .eq("id", 1);
 
     if (orgUpdateError) {
@@ -258,7 +304,7 @@ export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResul
       supabase,
       targetOrg,
       dbChannels,
-      settingsRes.data?.buffer_tag_mappings ?? null,
+      mergedTagMappings,
       nowIso
     );
 
@@ -269,6 +315,7 @@ export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResul
         organizationId: targetOrg.id,
         organizations,
         tags,
+        tagMappings: mergedTagMappings,
         importedExamplesCount,
         disconnectedChannelNames,
       },
