@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
-import { syncBufferDirectoryAndHistoryAction, updateSettingsAction } from "@/lib/social-planner/actions/settings";
+import { listBufferTagsAction, syncBufferDirectoryAndHistoryAction, updateSettingsAction } from "@/lib/social-planner/actions/settings";
 import type { BufferChannelSummary, BufferTagSummary } from "@/lib/social-planner/buffer";
 
 interface PlannerSettingsViewProps {
@@ -14,6 +14,10 @@ interface PlannerSettingsViewProps {
 }
 
 const POST_CATEGORIES: readonly PostCategory[] = ["ticket", "cfp", "sponsor", "speaker", "general"];
+
+function sortTagsByName(tags: readonly BufferTagSummary[]): BufferTagSummary[] {
+  return [...tags].sort((a, b) => a.name.localeCompare(b.name));
+}
 
 function matchDiscoveredChannel(channels: BufferChannelSummary[], network: SocialNetwork): BufferChannelSummary | undefined {
   return channels.find((item) => !item.isDisconnected && item.normalizedNetwork === network) ?? channels.find((item) => item.normalizedNetwork === network);
@@ -42,6 +46,55 @@ function renderChannelAutoStatus(channel: ChannelSettingDto) {
   );
 }
 
+interface TagCategorySelectorProps {
+  category: PostCategory;
+  currentValue: string;
+  discoveredTags: readonly BufferTagSummary[];
+  loadingTags: boolean;
+  tagsLoadError: string | null;
+  onChange: (value: string) => void;
+}
+
+function TagCategorySelector({ category, currentValue, discoveredTags, loadingTags, tagsLoadError, onChange }: Readonly<TagCategorySelectorProps>) {
+  const fieldId = `tag-map-${category}`;
+  const hasSavedMissingTag = Boolean(currentValue) && !discoveredTags.some((tag) => tag.id === currentValue);
+
+  if (loadingTags && discoveredTags.length === 0) {
+    return (
+      <div className="settings-field">
+        <label htmlFor={fieldId}>Buffer Tag ({category})</label>
+        <select id={fieldId} disabled value={currentValue}>
+          <option value={currentValue}>Loading Buffer tags...</option>
+        </select>
+      </div>
+    );
+  }
+
+  if (tagsLoadError && discoveredTags.length === 0) {
+    return (
+      <div className="settings-field">
+        <label htmlFor={fieldId}>Buffer Tag ({category})</label>
+        <input id={fieldId} value={currentValue} placeholder="Buffer tag ID" onChange={(event) => onChange(event.target.value.trim())} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="settings-field">
+      <label htmlFor={fieldId}>Buffer Tag ({category})</label>
+      <select id={fieldId} value={currentValue} onChange={(event) => onChange(event.target.value)}>
+        <option value="">-- Unmapped --</option>
+        {hasSavedMissingTag && <option value={currentValue}>Saved tag ({currentValue})</option>}
+        {discoveredTags.map((tag) => (
+          <option key={tag.id} value={tag.id}>
+            {tag.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function PlannerSettingsView({ settings, channels, onToast, onMutated }: Readonly<PlannerSettingsViewProps>) {
   const [bufferOrgId, setBufferOrgId] = useState(settings.bufferOrganizationId ?? "");
   const [globalPrompt, setGlobalPrompt] = useState(settings.globalSystemPrompt);
@@ -56,14 +109,50 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
   );
   const [channelDrafts, setChannelDrafts] = useState<ChannelSettingDto[]>(channels);
   const [discoveredTags, setDiscoveredTags] = useState<BufferTagSummary[]>([]);
+  const [loadingTags, setLoadingTags] = useState(true);
+  const [tagsLoadError, setTagsLoadError] = useState<string | null>(null);
   const [disconnectedNames, setDisconnectedNames] = useState<string[]>([]);
   const [syncingBuffer, setSyncingBuffer] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const missingTagCategories = POST_CATEGORIES.filter((cat) => !tagMappings.get(cat));
 
+  useEffect(() => {
+    const state = { cancelled: false };
+
+    const loadBufferTags = async () => {
+      const res = await listBufferTagsAction();
+      if (state.cancelled) {
+        return;
+      }
+
+      if (res.ok) {
+        setDiscoveredTags(sortTagsByName(res.value.tags));
+        setTagsLoadError(null);
+        setBufferOrgId((prev) => prev || res.value.organizationId);
+      } else {
+        setTagsLoadError(res.error);
+      }
+      setLoadingTags(false);
+    };
+
+    void loadBufferTags();
+    return () => {
+      state.cancelled = true;
+    };
+  }, []);
+
   const updateChannelField = <K extends keyof ChannelSettingDto>(index: number, field: K, value: ChannelSettingDto[K]) => {
     setChannelDrafts((prev) => prev.map((ch, idx) => (idx === index ? { ...ch, [field]: value } : ch)));
+  };
+
+  const handleTagMappingChange = (category: PostCategory, value: string) => {
+    setTagMappings((prev) => {
+      const next = new Map(prev);
+      if (value) next.set(category, value);
+      else next.delete(category);
+      return next;
+    });
   };
 
   const handleSyncBuffer = async () => {
@@ -95,7 +184,9 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
         })
       );
       setTagMappings(new Map(Object.entries(res.value.tagMappings) as Array<[PostCategory, string]>));
-      setDiscoveredTags(res.value.tags);
+      setDiscoveredTags(sortTagsByName(res.value.tags));
+      setTagsLoadError(null);
+      setLoadingTags(false);
       setDisconnectedNames(res.value.disconnectedChannelNames);
       onToast(res.message ?? "Synced Buffer directory & history.");
       onMutated();
@@ -218,46 +309,25 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
           </div>
         </div>
 
+        {tagsLoadError && discoveredTags.length === 0 && (
+          <div className="planner-warning-banner" role="alert">
+            <i className="fas fa-exclamation-triangle" aria-hidden="true"></i>
+            <span>Could not load Buffer tags ({tagsLoadError}). You can enter tag IDs manually or retry sync.</span>
+          </div>
+        )}
+
         <div className="tag-mappings-grid">
-          {POST_CATEGORIES.map((category) => {
-            const currentValue = tagMappings.get(category) ?? "";
-            return (
-              <div key={category} className="settings-field">
-                <label htmlFor={`tag-map-${category}`}>Buffer Tag ({category})</label>
-                {discoveredTags.length > 0 ? (
-                  <select
-                    id={`tag-map-${category}`}
-                    value={currentValue}
-                    onChange={(event) => {
-                      const next = new Map(tagMappings);
-                      if (event.target.value) next.set(category, event.target.value);
-                      else next.delete(category);
-                      setTagMappings(next);
-                    }}
-                  >
-                    <option value="">-- Unmapped --</option>
-                    {discoveredTags.map((tag) => (
-                      <option key={tag.id} value={tag.id}>
-                        {tag.name} ({tag.id})
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    id={`tag-map-${category}`}
-                    value={currentValue}
-                    placeholder="Buffer tag ID"
-                    onChange={(event) => {
-                      const next = new Map(tagMappings);
-                      if (event.target.value.trim()) next.set(category, event.target.value.trim());
-                      else next.delete(category);
-                      setTagMappings(next);
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })}
+          {POST_CATEGORIES.map((category) => (
+            <TagCategorySelector
+              key={category}
+              category={category}
+              currentValue={tagMappings.get(category) ?? ""}
+              discoveredTags={discoveredTags}
+              loadingTags={loadingTags}
+              tagsLoadError={tagsLoadError}
+              onChange={(value) => handleTagMappingChange(category, value)}
+            />
+          ))}
         </div>
       </div>
 

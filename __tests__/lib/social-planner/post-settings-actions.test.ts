@@ -290,6 +290,39 @@ describe("post and settings Server Actions", () => {
     expect(insertedExamples).toHaveLength(1);
   });
 
+  it("lists sorted Buffer tags for the resolved organization via listBufferTagsAction", async () => {
+    mockFetchBufferDirectoryAndTags.mockResolvedValueOnce({
+      organizations: [{ id: "org-1", channels: [] }],
+      tagsByOrgId: new Map([
+        [
+          "org-1",
+          [
+            { id: "tag-t", name: "Tickets", color: "#FADE2A", organizationId: "org-1" },
+            { id: "tag-c", name: "CFP", color: "#FF702C", organizationId: "org-1" },
+          ],
+        ],
+      ]),
+    });
+    mockCreateClient.mockResolvedValue({
+      from: jest.fn((table: string) => ({
+        select: () => chainWith(table === "social_planner_settings" ? { buffer_organization_id: "org-1" } : []),
+      })),
+    } as unknown as SupabaseClient);
+
+    const { listBufferTagsAction } = await import("@/lib/social-planner/actions/settings");
+    const result = await listBufferTagsAction();
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        organizationId: "org-1",
+        tags: [
+          { id: "tag-c", name: "CFP", color: "#FF702C", organizationId: "org-1" },
+          { id: "tag-t", name: "Tickets", color: "#FADE2A", organizationId: "org-1" },
+        ],
+      },
+    });
+  });
+
   it("saves planner settings and all 4 channel records via updateSettingsAction", async () => {
     const channelUpdates: Array<unknown> = [];
     mockCreateClient.mockResolvedValue({
