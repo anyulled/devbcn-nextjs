@@ -1,5 +1,6 @@
 const MODEL_TOKEN_RATES = new Map<string, { inputPerMillion: number; outputPerMillion: number }>([
   ["llama-3.3-70b-versatile", { inputPerMillion: 0.59, outputPerMillion: 0.79 }],
+  ["openai/gpt-oss-120b", { inputPerMillion: 0.15, outputPerMillion: 0.6 }],
   ["qwen/qwen3.8-27b", { inputPerMillion: 0.2, outputPerMillion: 0.6 }],
   ["gpt-6.1-terra", { inputPerMillion: 0.25, outputPerMillion: 1.5 }],
   ["gpt-6-luna", { inputPerMillion: 0.1, outputPerMillion: 0.5 }],

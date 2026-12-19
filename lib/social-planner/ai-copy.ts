@@ -8,9 +8,9 @@ import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
-const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-const COPY_TIMEOUT_MS = 8_000;
+const COPY_TIMEOUT_MS = 12_000;
 
 const openAiStyleResponseSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
@@ -388,8 +388,7 @@ async function attemptProviderCopyGeneration(
 }
 
 export async function generateChannelCopy(supabase: SupabaseClient, input: CopyGenerationInput): Promise<CopyGenerationOutput> {
-  const fallbackChoice = await resolveFallbackChoice();
-  const chain: Array<"groq" | AiProviderChoice> = input.explicitProvider ? [input.explicitProvider] : ["groq", fallbackChoice];
+  const chain: Array<"groq" | AiProviderChoice> = input.explicitProvider ? [input.explicitProvider] : ["groq", await resolveFallbackChoice()];
   const { systemPrompt, userPrompt } = buildCopyPrompts(input);
 
   for (const provider of chain) {

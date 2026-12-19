@@ -1,5 +1,55 @@
 import { z } from "zod";
 
+import type { SocialNetwork } from "@/lib/shared/social-planner-types";
+
+export interface BufferChannelSummary {
+  id: string;
+  service: string;
+  normalizedNetwork: SocialNetwork | null;
+  name: string;
+  isDisconnected: boolean;
+  organizationId: string;
+}
+
+export interface BufferOrganization {
+  id: string;
+  channels: BufferChannelSummary[];
+}
+
+export interface BufferTagSummary {
+  id: string;
+  name: string;
+  color: string | null;
+  organizationId: string;
+}
+
+export interface BufferHistoryPost {
+  id: string;
+  text: string;
+  dueAt: string;
+  channelId: string;
+}
+
+export interface BufferQueuePost {
+  id: string;
+  text: string;
+  dueAt: string;
+  channelId: string;
+}
+
+export interface CreateBufferPostInput {
+  text: string;
+  channelId: string;
+  dueAt: string;
+  tagId: string | null;
+  bufferAssetId: string;
+}
+
+export interface CreateBufferPostResult {
+  postId: string;
+  dueAt: string;
+}
+
 const BUFFER_TIMEOUT_MS = 15_000;
 const BUFFER_UPLOADS_URL = "https://uploads.buffer.com/uploads/url";
 const BUFFER_UPLOAD_STATUS_BASE = "https://uploads.buffer.com/uploads";

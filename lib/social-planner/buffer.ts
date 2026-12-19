@@ -1,8 +1,18 @@
 import { z } from "zod";
 
 import type { SocialNetwork } from "@/lib/shared/social-planner-types";
+import type {
+  BufferChannelSummary,
+  BufferHistoryPost,
+  BufferOrganization,
+  BufferQueuePost,
+  BufferTagSummary,
+  CreateBufferPostInput,
+  CreateBufferPostResult,
+} from "@/lib/social-planner/buffer-upload";
 import { BufferRejectedError, BufferUncertainResultError, fetchBufferJson, getBufferApiKey, isAssetFailureMessage } from "@/lib/social-planner/buffer-upload";
 
+export type { BufferChannelSummary, BufferHistoryPost, BufferOrganization, BufferQueuePost, BufferTagSummary, CreateBufferPostInput, CreateBufferPostResult };
 export { BufferRejectedError, BufferUncertainResultError };
 export { uploadBufferMediaFromUrl } from "@/lib/social-planner/buffer-upload";
 
@@ -10,54 +20,6 @@ const BUFFER_GRAPHQL_URL = "https://api.buffer.com";
 const DUE_AT_TOLERANCE_MS = 5 * 60_000;
 const MIN_MATCH_OVERLAP = 0.85;
 const MAX_QUEUE_PAGES = 10;
-
-export interface BufferChannelSummary {
-  id: string;
-  service: string;
-  normalizedNetwork: SocialNetwork | null;
-  name: string;
-  isDisconnected: boolean;
-  organizationId: string;
-}
-
-export interface BufferOrganization {
-  id: string;
-  channels: BufferChannelSummary[];
-}
-
-export interface BufferTagSummary {
-  id: string;
-  name: string;
-  color: string | null;
-  organizationId: string;
-}
-
-export interface BufferHistoryPost {
-  id: string;
-  text: string;
-  dueAt: string;
-  channelId: string;
-}
-
-export interface BufferQueuePost {
-  id: string;
-  text: string;
-  dueAt: string;
-  channelId: string;
-}
-
-export interface CreateBufferPostInput {
-  text: string;
-  channelId: string;
-  dueAt: string;
-  tagId: string | null;
-  bufferAssetId: string;
-}
-
-export interface CreateBufferPostResult {
-  postId: string;
-  dueAt: string;
-}
 
 const graphQlChannelSchema = z.object({
   id: z.string(),
@@ -69,13 +31,14 @@ const graphQlChannelSchema = z.object({
 const directoryResponseSchema = z.object({
   data: z.object({
     account: z.object({
-      organizations: z.array(
-        z.object({
-          id: z.string(),
-          channels: z.array(graphQlChannelSchema).default([]),
-        })
-      ),
+      organizations: z.array(z.object({ id: z.string() })),
     }),
+  }),
+});
+
+const channelsResponseSchema = z.object({
+  data: z.object({
+    channels: z.array(graphQlChannelSchema).default([]),
   }),
 });
 
@@ -180,41 +143,47 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
   const rawDirectory = await executeBufferGraphQl(
     `query BufferAccountDirectory {
       account {
-        organizations {
-          id
-          channels { id service name isDisconnected }
-        }
+        organizations { id }
       }
     }`
   );
 
   const parsedDirectory = directoryResponseSchema.parse(rawDirectory);
-  const organizations: BufferOrganization[] = parsedDirectory.data.account.organizations.map((org) => ({
-    id: org.id,
-    channels: org.channels.map((ch) => ({
-      id: ch.id,
-      service: ch.service,
-      normalizedNetwork: mapServiceToNetwork(ch.service),
-      name: ch.name,
-      isDisconnected: ch.isDisconnected,
-      organizationId: org.id,
-    })),
-  }));
+  const allOrgIds = parsedDirectory.data.account.organizations.map((org) => org.id);
+  const matchingOrgIds = preferredOrgId ? allOrgIds.filter((id) => id === preferredOrgId) : [];
+  const targetOrgIds = matchingOrgIds.length > 0 ? matchingOrgIds : allOrgIds;
 
-  const matchingOrgIds = preferredOrgId ? organizations.filter((org) => org.id === preferredOrgId).map((org) => org.id) : [];
-  const targetOrgIds = matchingOrgIds.length > 0 ? matchingOrgIds : organizations.map((org) => org.id);
-
+  const channelsByOrgId = new Map<string, BufferChannelSummary[]>();
   const tagsByOrgId = new Map<string, BufferTagSummary[]>();
-  const tagEntries = await Promise.all(
+
+  const fetchedEntries = await Promise.all(
     targetOrgIds.map(async (organizationId) => {
-      const rawTags = await executeBufferGraphQl(
-        `query BufferTags($organizationId: OrganizationId!) {
-          tagsV2(first: 50, input: { organizationId: $organizationId }) {
-            edges { node { id name color } }
-          }
-        }`,
-        { organizationId }
-      );
+      const [rawChannels, rawTags] = await Promise.all([
+        executeBufferGraphQl(
+          `query BufferChannels($organizationId: OrganizationId!) {
+            channels(input: { organizationId: $organizationId }) { id service name isDisconnected }
+          }`,
+          { organizationId }
+        ),
+        executeBufferGraphQl(
+          `query BufferTags($organizationId: OrganizationId!) {
+            tagsV2(first: 50, input: { organizationId: $organizationId }) {
+              edges { node { id name color } }
+            }
+          }`,
+          { organizationId }
+        ),
+      ]);
+
+      const parsedChannels = channelsResponseSchema.parse(rawChannels);
+      const channels: BufferChannelSummary[] = parsedChannels.data.channels.map((ch) => ({
+        id: ch.id,
+        service: ch.service,
+        normalizedNetwork: mapServiceToNetwork(ch.service),
+        name: ch.name,
+        isDisconnected: ch.isDisconnected,
+        organizationId,
+      }));
       const parsedTags = tagsResponseSchema.parse(rawTags);
       const tags: BufferTagSummary[] = parsedTags.data.tagsV2.edges.map((edge) => ({
         id: edge.node.id,
@@ -222,13 +191,19 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
         color: edge.node.color ?? null,
         organizationId,
       }));
-      return [organizationId, tags] as const;
+      return { organizationId, channels, tags };
     })
   );
 
-  for (const [orgId, tags] of tagEntries) {
-    tagsByOrgId.set(orgId, tags);
+  for (const entry of fetchedEntries) {
+    channelsByOrgId.set(entry.organizationId, entry.channels);
+    tagsByOrgId.set(entry.organizationId, entry.tags);
   }
+
+  const organizations: BufferOrganization[] = allOrgIds.map((id) => ({
+    id,
+    channels: channelsByOrgId.get(id) ?? [],
+  }));
 
   return { organizations, tagsByOrgId };
 }
@@ -266,6 +241,7 @@ export async function createBufferPost(input: CreateBufferPostInput): Promise<Cr
     channelId: input.channelId,
     schedulingType: "automatic",
     mode: "customScheduled",
+    needsApproval: false,
     dueAt: input.dueAt,
     assets: [{ image: { id: input.bufferAssetId } }],
   };

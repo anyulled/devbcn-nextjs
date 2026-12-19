@@ -23,9 +23,9 @@ const flickrPublicPhotosSchema = z.object({
   message: z.string().optional(),
   photos: z
     .object({
-      page: z.number(),
-      pages: z.number(),
-      total: z.union([z.number(), z.string()]),
+      page: z.coerce.number(),
+      pages: z.coerce.number(),
+      total: z.coerce.number(),
       photo: z.array(flickrPhotoSchema),
     })
     .optional(),
@@ -40,7 +40,7 @@ const flickrPhotosetsListSchema = z.object({
         z.object({
           id: z.string(),
           title: z.object({ _content: z.string() }),
-          photos: z.union([z.number(), z.string()]).optional(),
+          photos: z.coerce.number().optional(),
         })
       ),
     })
@@ -52,9 +52,9 @@ const flickrPhotosetPhotosSchema = z.object({
   message: z.string().optional(),
   photoset: z
     .object({
-      page: z.number(),
-      pages: z.number(),
-      total: z.union([z.number(), z.string()]),
+      page: z.coerce.number(),
+      pages: z.coerce.number(),
+      total: z.coerce.number(),
       title: z.string().optional(),
       photo: z.array(flickrPhotoSchema),
     })
@@ -128,7 +128,7 @@ async function listFlickrPhotosets(apiKey: string, userId: string): Promise<Flic
   return (parsedList.photosets?.photoset ?? []).map((set) => ({
     id: set.id,
     title: set.title._content,
-    photoCount: Number(set.photos ?? 0),
+    photoCount: set.photos ?? 0,
   }));
 }
 
@@ -194,7 +194,7 @@ async function fetchPhotosetPage(
     year,
     page: parsedPhotos.photoset.page,
     pages: parsedPhotos.photoset.pages,
-    total: Number(parsedPhotos.photoset.total),
+    total: parsedPhotos.photoset.total,
     source: "photoset",
     photosetId: selectedSet.id,
     photosetTitle: selectedSet.title,

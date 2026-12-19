@@ -23,6 +23,9 @@ const TEXT_EXCLUDED_SUBSTRINGS = [
   "pro",
   "babbage",
   "davinci",
+  "healthcare",
+  "live",
+  "sora",
 ] as const;
 
 function isExcludedTextModel(id: string): boolean {
