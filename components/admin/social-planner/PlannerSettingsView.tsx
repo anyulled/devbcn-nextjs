@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
-import type { ChannelSettingDto, PlannerSettingsDto, PostCategory } from "@/lib/shared/social-planner-types";
+import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { syncBufferDirectoryAndHistoryAction, updateSettingsAction } from "@/lib/social-planner/actions/settings";
 import type { BufferChannelSummary, BufferTagSummary } from "@/lib/social-planner/buffer";
 
@@ -14,6 +14,33 @@ interface PlannerSettingsViewProps {
 }
 
 const POST_CATEGORIES: readonly PostCategory[] = ["ticket", "cfp", "sponsor", "speaker", "general"];
+
+function matchDiscoveredChannel(channels: BufferChannelSummary[], network: SocialNetwork): BufferChannelSummary | undefined {
+  return channels.find((item) => !item.isDisconnected && item.normalizedNetwork === network) ?? channels.find((item) => item.normalizedNetwork === network);
+}
+
+function renderChannelAutoStatus(channel: ChannelSettingDto) {
+  if (!channel.bufferChannelId) {
+    return (
+      <div className="channel-auto-status channel-auto-status--missing">
+        <span>Not connected in Buffer — click &quot;Sync Buffer Directory &amp; History&quot;</span>
+      </div>
+    );
+  }
+
+  const statusLabel = channel.verifiedAt ? "Connected" : "Disconnected in Buffer";
+  const statusClass = channel.verifiedAt ? "status-pill--active" : "status-pill--muted";
+
+  return (
+    <div className="channel-auto-status">
+      <div className="channel-auto-meta">
+        <strong>{channel.bufferChannelName || channel.network}</strong>
+        <span className={`status-pill ${statusClass}`}>{statusLabel}</span>
+      </div>
+      <span className="channel-auto-id">{channel.bufferChannelId}</span>
+    </div>
+  );
+}
 
 export function PlannerSettingsView({ settings, channels, onToast, onMutated }: Readonly<PlannerSettingsViewProps>) {
   const [bufferOrgId, setBufferOrgId] = useState(settings.bufferOrganizationId ?? "");
@@ -28,7 +55,6 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
     () => new Map(Object.entries(settings.bufferTagMappings) as Array<[PostCategory, string]>)
   );
   const [channelDrafts, setChannelDrafts] = useState<ChannelSettingDto[]>(channels);
-  const [discoveredChannels, setDiscoveredChannels] = useState<BufferChannelSummary[]>([]);
   const [discoveredTags, setDiscoveredTags] = useState<BufferTagSummary[]>([]);
   const [disconnectedNames, setDisconnectedNames] = useState<string[]>([]);
   const [syncingBuffer, setSyncingBuffer] = useState(false);
@@ -51,7 +77,24 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
 
       setBufferOrgId(res.value.organizationId);
       const activeOrg = res.value.organizations.find((org) => org.id === res.value.organizationId);
-      setDiscoveredChannels(activeOrg?.channels ?? []);
+      const orgChannels = activeOrg?.channels ?? [];
+      const syncedAt = new Date().toISOString();
+
+      setChannelDrafts((prev) =>
+        prev.map((ch) => {
+          const matched = matchDiscoveredChannel(orgChannels, ch.network);
+          if (!matched) {
+            return ch;
+          }
+          return {
+            ...ch,
+            bufferChannelId: matched.id,
+            bufferChannelName: matched.name || matched.service,
+            verifiedAt: matched.isDisconnected ? null : syncedAt,
+          };
+        })
+      );
+      setTagMappings(new Map(Object.entries(res.value.tagMappings) as Array<[PostCategory, string]>));
       setDiscoveredTags(res.value.tags);
       setDisconnectedNames(res.value.disconnectedChannelNames);
       onToast(res.message ?? "Synced Buffer directory & history.");
@@ -226,71 +269,44 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
         </div>
 
         <div className="channels-config-grid">
-          {channelDrafts.map((channel, index) => {
-            const matchingChannels = discoveredChannels.filter((item) => item.normalizedNetwork === channel.network);
-            return (
-              <article key={channel.network} className="channel-config-card">
-                <div className="channel-card-header">
-                  <strong>{channel.network}</strong>
-                  <label className="channel-toggle">
-                    <input type="checkbox" checked={channel.enabled} onChange={(event) => updateChannelField(index, "enabled", event.target.checked)} />
-                    <span>Enabled</span>
-                  </label>
-                </div>
+          {channelDrafts.map((channel, index) => (
+            <article key={channel.network} className="channel-config-card">
+              <div className="channel-card-header">
+                <strong>{channel.network}</strong>
+                <label className="channel-toggle">
+                  <input type="checkbox" checked={channel.enabled} onChange={(event) => updateChannelField(index, "enabled", event.target.checked)} />
+                  <span>Enabled</span>
+                </label>
+              </div>
 
-                <div className="settings-field">
-                  <label htmlFor={`channel-id-${channel.network}`}>Buffer Channel ID</label>
-                  {matchingChannels.length > 0 ? (
-                    <select
-                      id={`channel-id-${channel.network}`}
-                      value={channel.bufferChannelId ?? ""}
-                      onChange={(event) => {
-                        const selected = matchingChannels.find((item) => item.id === event.target.value);
-                        updateChannelField(index, "bufferChannelId", event.target.value || null);
-                        updateChannelField(index, "bufferChannelName", selected?.name ?? channel.bufferChannelName);
-                      }}
-                    >
-                      <option value="">-- Select channel --</option>
-                      {matchingChannels.map((item) => (
-                        <option key={item.id} value={item.id} disabled={item.isDisconnected}>
-                          {item.name || item.service} ({item.service}){item.isDisconnected ? " [disconnected]" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      id={`channel-id-${channel.network}`}
-                      value={channel.bufferChannelId ?? ""}
-                      placeholder="Buffer channel ID"
-                      onChange={(event) => updateChannelField(index, "bufferChannelId", event.target.value || null)}
-                    />
-                  )}
-                </div>
+              <div className="settings-field">
+                <span className="field-label">Buffer Account (Auto-Detected)</span>
+                {renderChannelAutoStatus(channel)}
+              </div>
 
-                <div className="settings-field">
-                  <label htmlFor={`channel-max-${channel.network}`}>Max Characters</label>
-                  <input
-                    id={`channel-max-${channel.network}`}
-                    type="number"
-                    min={50}
-                    max={5000}
-                    value={channel.maxChars}
-                    onChange={(event) => updateChannelField(index, "maxChars", Number(event.target.value))}
-                  />
-                </div>
+              <div className="settings-field">
+                <label htmlFor={`channel-max-${channel.network}`}>Max Characters</label>
+                <input
+                  id={`channel-max-${channel.network}`}
+                  type="number"
+                  min={50}
+                  max={5000}
+                  value={channel.maxChars}
+                  onChange={(event) => updateChannelField(index, "maxChars", Number(event.target.value))}
+                />
+              </div>
 
-                <div className="settings-field">
-                  <label htmlFor={`channel-prompt-${channel.network}`}>Channel Prompt</label>
-                  <textarea
-                    id={`channel-prompt-${channel.network}`}
-                    rows={3}
-                    value={channel.channelPrompt}
-                    onChange={(event) => updateChannelField(index, "channelPrompt", event.target.value)}
-                  />
-                </div>
-              </article>
-            );
-          })}
+              <div className="settings-field">
+                <label htmlFor={`channel-prompt-${channel.network}`}>Channel Prompt</label>
+                <textarea
+                  id={`channel-prompt-${channel.network}`}
+                  rows={3}
+                  value={channel.channelPrompt}
+                  onChange={(event) => updateChannelField(index, "channelPrompt", event.target.value)}
+                />
+              </div>
+            </article>
+          ))}
         </div>
 
         <div className="settings-submit-row">

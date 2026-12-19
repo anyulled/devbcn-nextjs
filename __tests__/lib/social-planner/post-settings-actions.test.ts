@@ -202,7 +202,7 @@ describe("post and settings Server Actions", () => {
     expect(slotUpdates[0].media_asset_id).toBe(ASSET_UUID);
   });
 
-  it("syncs Buffer directory, tagsV2, and imports non-duplicate category history", async () => {
+  it("auto-detects Buffer channel IDs, tag mappings, and imports non-duplicate category history", async () => {
     mockFetchBufferDirectoryAndTags.mockResolvedValueOnce({
       organizations: [
         {
@@ -217,13 +217,18 @@ describe("post and settings Server Actions", () => {
     });
     mockFetchBufferCategoryHistory.mockResolvedValueOnce([{ id: "hist-1", text: "CFP closes next week!", dueAt: "2026-03-01T09:00:00Z", channelId: "buf-li" }]);
 
+    const settingsUpdates: Array<Record<string, unknown>> = [];
+    const channelUpdates: Array<Record<string, unknown>> = [];
     const insertedExamples: Array<unknown> = [];
     mockCreateClient.mockResolvedValue({
       from: jest.fn((table: string) => {
         if (table === "social_planner_settings") {
           return {
-            select: () => chainWith({ buffer_organization_id: null, buffer_tag_mappings: { cfp: "tag-cfp" } }),
-            update: () => chainWith({ id: POST_UUID }),
+            select: () => chainWith({ buffer_organization_id: null, buffer_tag_mappings: {} }),
+            update: (payload: Record<string, unknown>) => {
+              settingsUpdates.push(payload);
+              return chainWith({ id: POST_UUID });
+            },
           };
         }
         if (table === "social_channel_settings") {
@@ -234,14 +239,17 @@ describe("post and settings Server Actions", () => {
                   id: "c1",
                   network: "linkedin",
                   enabled: true,
-                  buffer_channel_id: "buf-li",
+                  buffer_channel_id: null,
                   buffer_channel_name: null,
                   channel_prompt: "",
                   max_chars: 3000,
                   verified_at: null,
                 },
               ]),
-            update: () => chainWith({ id: POST_UUID }),
+            update: (payload: Record<string, unknown>) => {
+              channelUpdates.push(payload);
+              return chainWith({ id: POST_UUID });
+            },
           };
         }
         if (table === "social_style_examples") {
@@ -263,9 +271,22 @@ describe("post and settings Server Actions", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.organizationId).toBe("org-1");
+      expect(result.value.tagMappings).toEqual({ cfp: "tag-cfp" });
       expect(result.value.disconnectedChannelNames).toEqual(["DevBcn IG"]);
       expect(result.value.importedExamplesCount).toBe(1);
     }
+    expect(settingsUpdates[0]).toEqual(
+      expect.objectContaining({
+        buffer_organization_id: "org-1",
+        buffer_tag_mappings: { cfp: "tag-cfp" },
+      })
+    );
+    expect(channelUpdates[0]).toEqual(
+      expect.objectContaining({
+        buffer_channel_id: "buf-li",
+        buffer_channel_name: "DevBcn LI",
+      })
+    );
     expect(insertedExamples).toHaveLength(1);
   });
 

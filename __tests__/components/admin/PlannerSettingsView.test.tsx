@@ -77,6 +77,7 @@ describe("PlannerSettingsView", () => {
           },
         ],
         tags: [{ id: "tag-cfp", name: "CFP", color: "#0088ff", organizationId: "org-1" }],
+        tagMappings: { ticket: "tag-t1", cfp: "tag-cfp" },
         importedExamplesCount: 3,
         disconnectedChannelNames: ["DevBcn Old X"],
       },
@@ -97,12 +98,14 @@ describe("PlannerSettingsView", () => {
     render(<PlannerSettingsView settings={SETTINGS} channels={CHANNELS} onToast={onToast} onMutated={onMutated} />);
 
     expect(screen.getByText(/Unmapped Buffer categories.*cfp, sponsor, speaker, general/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/buffer channel id/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Sync Buffer Directory & History/i }));
     await waitFor(() => expect(onToast).toHaveBeenCalledWith("Synced Buffer organization org-1"));
     expect(screen.getByText(/Disconnected Buffer channels skipped.*DevBcn Old X/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Buffer Channel ID", { selector: "#channel-id-linkedin" }).tagName).toBe("SELECT");
-    expect(screen.getByLabelText("Buffer Channel ID", { selector: "#channel-id-instagram" }).tagName).toBe("INPUT");
+    expect(screen.getByText("DevBcn LI")).toBeInTheDocument();
+    expect(screen.getByText("buf-li")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/buffer channel id/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Save Settings" }));
     await waitFor(() => expect(onToast).toHaveBeenCalledWith("Social planner settings saved."));
