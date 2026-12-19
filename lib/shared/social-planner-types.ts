@@ -150,13 +150,21 @@ export interface FlickrCandidatePhoto {
   description: string;
 }
 
+export interface FlickrPhotosetSummary {
+  id: string;
+  title: string;
+  photoCount: number;
+}
+
 export interface FlickrGalleryPage {
   year: number;
   page: number;
   pages: number;
   total: number;
-  source: "search" | "photoset";
+  source: "photoset" | "public_photos";
+  photosetId: string | null;
   photosetTitle: string | null;
+  availablePhotosets: FlickrPhotosetSummary[];
   photos: FlickrCandidatePhoto[];
 }
 

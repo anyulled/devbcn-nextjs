@@ -140,20 +140,33 @@ describe("media Server Actions", () => {
   });
 
   it("loads Flickr gallery using configured flickr_source_year when year is omitted", async () => {
-    globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          stat: "ok",
-          photos: {
-            page: 1,
-            pages: 1,
-            total: 1,
-            photo: [{ id: "321", title: "Session", url_l: "https://live.staticflickr.com/65535/321_b.jpg" }],
-          },
-        }),
-        { status: 200 }
+    globalThis.fetch = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stat: "ok",
+            photosets: {
+              photoset: [{ id: "set-2026", title: { _content: "DevBcn 2026 - Day one" }, photos: 1 }],
+            },
+          }),
+          { status: 200 }
+        )
       )
-    );
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stat: "ok",
+            photoset: {
+              page: 1,
+              pages: 1,
+              total: 1,
+              photo: [{ id: "321", title: "Session", url_l: "https://live.staticflickr.com/65535/321_b.jpg" }],
+            },
+          }),
+          { status: 200 }
+        )
+      );
     process.env.FLICKR_API_KEY = "flickr-key";
     process.env.FLICKR_USER_NSID = "123@N01";
 
@@ -174,6 +187,8 @@ describe("media Server Actions", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.year).toBe(2026);
+      expect(result.value.source).toBe("photoset");
+      expect(result.value.photosetId).toBe("set-2026");
       expect(result.value.photos).toHaveLength(1);
     }
   });
