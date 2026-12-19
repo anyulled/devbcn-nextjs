@@ -44,6 +44,7 @@ jest.mock("@/lib/social-planner/actions/posts", () => ({
 
 jest.mock("@/lib/social-planner/actions/settings", () => ({
   __esModule: true,
+  listBufferTagsAction: jest.fn(async () => ({ ok: true, value: { organizationId: "org-1", tags: [] } })),
   updateSettingsAction: jest.fn(),
   syncBufferDirectoryAndHistoryAction: jest.fn(),
 }));

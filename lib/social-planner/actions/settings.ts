@@ -16,6 +16,11 @@ import type { RawChannelRow } from "@/lib/social-planner/mappers";
 import { updateSettingsSchema } from "@/lib/social-planner/schemas";
 import { createClient } from "@/lib/supabase/server";
 
+export interface BufferTagsDiscoveryResult {
+  organizationId: string;
+  tags: BufferTagSummary[];
+}
+
 export interface SyncBufferDirectoryResult {
   organizationId: string;
   organizations: BufferOrganization[];
@@ -261,6 +266,30 @@ async function syncChannelDirectoryAndHistory(
     importedExamplesCount: importedCounts.reduce((acc, count) => acc + count, 0),
     disconnectedChannelNames,
   };
+}
+
+export async function listBufferTagsAction(): Promise<ActionResult<BufferTagsDiscoveryResult>> {
+  const supabase = await createClient();
+  const auth = await assertGlobalAdmin(supabase);
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+
+  try {
+    const [settingsRes, channelsRes] = await Promise.all([
+      supabase.from("social_planner_settings").select("buffer_organization_id").eq("id", 1).maybeSingle<{ buffer_organization_id: string | null }>(),
+      supabase.from("social_channel_settings").select("*").returns<RawChannelRow[]>(),
+    ]);
+
+    const { organizations, tagsByOrgId } = await fetchBufferDirectoryAndTags(settingsRes.data?.buffer_organization_id);
+    const targetOrg = resolveTargetOrganization(organizations, settingsRes.data?.buffer_organization_id ?? null, channelsRes.data ?? []);
+    const tags = [...(tagsByOrgId.get(targetOrg.id) ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+
+    return { ok: true, value: { organizationId: targetOrg.id, tags } };
+  } catch (error) {
+    console.error("[Settings Action] listBufferTagsAction failed:", error);
+    return { ok: false, error: error instanceof Error ? error.message : "Failed to load Buffer tags" };
+  }
 }
 
 export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResult<SyncBufferDirectoryResult>> {
