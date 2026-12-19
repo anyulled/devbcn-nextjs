@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { socialPlannerFallbackAiProvider } from "@/flags";
 import type { AiProvider, AiProviderChoice, ChannelSettingDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
-import { buildCopyPrompts, type StyleExampleInput } from "@/lib/social-planner/ai-copy-prompts";
+import { buildCopyPrompts, formatEditionHashtag, type StyleExampleInput } from "@/lib/social-planner/ai-copy-prompts";
 import { DEFAULT_OPENAI_TEXT_MODEL, resolveOpenAiTextModel } from "@/lib/social-planner/openai-models";
 import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
 
@@ -104,22 +104,19 @@ function formatFactValue(value: unknown, fallback: string): string {
   return fallback;
 }
 
-function buildDeterministicCopy(postCategory: PostCategory, facts: Record<string, unknown>, network: SocialNetwork, maxChars: number): string {
+function buildDeterministicCopy(edition: string, postCategory: PostCategory, facts: Record<string, unknown>, network: SocialNetwork, maxChars: number): string {
   const title = pickFirstString([facts.talkTitle, facts.sponsorName], "DevBcn");
-  const link = pickFirstString([facts.ticketUrl, facts.cfpLink], "https://www.devbcn.com/2027");
-
+  const link = pickFirstString([facts.ticketUrl, facts.cfpLink], "https://www.devbcn.com");
+  const cta = network === "instagram" ? "Details in our bio." : link;
+  const hashtag = formatEditionHashtag(edition);
   const templates = new Map<PostCategory, string>([
-    [
-      "ticket",
-      `Tickets update for DevBcn: ${formatFactValue(facts.categoryName, "Conference passes")} (${formatFactValue(facts.price, "")}). Details: ${link}`,
-    ],
-    ["cfp", `DevBcn Call for Papers milestone! Submit your talk before ${formatFactValue(facts.cfpEndDate, "the deadline")}: ${link}`],
-    ["sponsor", `Thank you ${title} for supporting DevBcn! Meet them in Barcelona: ${link}`],
-    ["speaker", `Meet our confirmed speaker session "${title}" at DevBcn! Explore the agenda: ${link}`],
-    ["general", `Join developers in Barcelona at DevBcn! Check sessions, tickets, and community news: ${link}`],
+    ["ticket", `Tickets update for DevBcn: ${formatFactValue(facts.categoryName, "Conference passes")} (${formatFactValue(facts.price, "")}). ${cta}`],
+    ["cfp", `DevBcn Call for Papers milestone! Submit your talk before ${formatFactValue(facts.cfpEndDate, "the deadline")}: ${cta}`],
+    ["sponsor", `Thank you ${title} for supporting DevBcn! Meet them in Barcelona: ${cta}`],
+    ["speaker", `Meet our confirmed speaker session "${title}" at DevBcn! Explore the agenda: ${cta}`],
+    ["general", `Join developers in Barcelona at DevBcn! Check sessions, tickets, and community news: ${cta}`],
   ]);
-
-  const suffix = network === "twitter" || network === "bluesky" ? " #DevBcn" : " #DevBcn #Barcelona #SoftwareEngineering";
+  const suffix = network === "twitter" || network === "bluesky" ? ` ${hashtag}` : ` ${hashtag} #Barcelona #SoftwareEngineering`;
   return truncateAtBoundary(`${templates.get(postCategory) ?? templates.get("general")}${suffix}`, maxChars);
 }
 
@@ -208,6 +205,7 @@ async function executeProviderCall(
 }
 
 function parseNetworkCopies(
+  edition: string,
   rawJson: string,
   channels: ChannelSettingDto[],
   postCategory: PostCategory,
@@ -222,7 +220,7 @@ function parseNetworkCopies(
     const resolved =
       candidate && candidate.length > 0
         ? truncateAtBoundary(candidate, channel.maxChars)
-        : buildDeterministicCopy(postCategory, facts, channel.network, channel.maxChars);
+        : buildDeterministicCopy(edition, postCategory, facts, channel.network, channel.maxChars);
     copies.set(channel.network, resolved);
   }
 
@@ -340,7 +338,7 @@ async function attemptProviderCopyGeneration(
   const attemptedModel = await resolveAttemptedModel(provider);
   try {
     const { model, result } = await executeProviderCall(provider, systemPrompt, userPrompt);
-    const copies = parseNetworkCopies(result.rawJson, input.channels, input.postCategory, input.factsSnapshot);
+    const copies = parseNetworkCopies(input.edition, result.rawJson, input.channels, input.postCategory, input.factsSnapshot);
     const logIds = await persistCopyLogs(supabase, input.channels, input, {
       provider,
       model,
@@ -379,7 +377,7 @@ export async function generateChannelCopy(supabase: SupabaseClient, input: CopyG
   }
 
   const fallbackCopies = new Map<SocialNetwork, string>(
-    input.channels.map((ch) => [ch.network, buildDeterministicCopy(input.postCategory, input.factsSnapshot, ch.network, ch.maxChars)])
+    input.channels.map((ch) => [ch.network, buildDeterministicCopy(input.edition, input.postCategory, input.factsSnapshot, ch.network, ch.maxChars)])
   );
   const logIds = await persistCopyLogs(supabase, input.channels, input, {
     provider: "fallback",

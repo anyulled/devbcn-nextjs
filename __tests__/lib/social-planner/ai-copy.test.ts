@@ -152,13 +152,29 @@ describe("AI copy generation and failover", () => {
       edition: "2027",
       postCategory: "cfp",
       globalSystemPrompt: "DevBcn voice",
-      channels: CHANNELS,
+      channels: [
+        ...CHANNELS,
+        {
+          id: "c3",
+          network: "instagram",
+          enabled: true,
+          bufferChannelId: "buf-ig",
+          bufferChannelName: "devbcn.conf",
+          channelPrompt: "Visual caption",
+          maxChars: 2200,
+          verifiedAt: null,
+        },
+      ],
       factsSnapshot: { cfpEndDate: "2027-03-01", cfpLink: "https://sessionize.com/devbcn" },
       styleExamples: [],
     });
 
     expect(result.provider).toBe("fallback");
     expect(result.copies.get("linkedin")).toContain("2027-03-01");
+    expect(result.copies.get("linkedin")).toContain("#devbcn27");
+    expect(result.copies.get("linkedin")).toContain("https://sessionize.com/devbcn");
+    expect(result.copies.get("instagram")).toContain("#devbcn27");
+    expect(result.copies.get("instagram")).not.toMatch(/https?:\/\//);
 
     await linkSupersededCopyLog(supabaseStub, "post-1", "new-log-9");
     expect(updateEqMock).toHaveBeenCalledWith("id", "old-log-1");

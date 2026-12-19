@@ -179,9 +179,12 @@ function planSpeakers(ctx: SlotPlanningContext, sessions: ConfirmedSessionCandid
         factsSnapshot: {
           sessionId: session.sessionId,
           talkTitle: session.title,
+          talkAbstract: session.description,
           speakerNames: session.speakerNames,
           speakerHandles: session.speakerHandles,
+          speakerBios: session.speakerBios,
           track: session.track,
+          sessionFormat: session.sessionFormat,
         },
       },
       ctx.todayStr
