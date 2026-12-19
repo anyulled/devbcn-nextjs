@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 
-import { getEditionConfig } from "@/config/editions";
+import { buildEditionMilestoneOptions, formatEditionDatesLabel, type MilestoneCompositeOption } from "@/lib/shared/social-planner-milestones";
 import type { AiProviderChoice, MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { generateCompositeImageAction } from "@/lib/social-planner/actions/media";
 
@@ -14,43 +14,58 @@ interface CompositeGeneratorPanelProps {
   onMutated: () => void;
 }
 
-function formatDefaultEditionDates(edition: string): string {
-  try {
-    const config = getEditionConfig(edition);
-    const start = config.event?.startDay;
-    const end = config.event?.endDay;
-    if (!(start instanceof Date) || Number.isNaN(start.getTime())) {
-      return `${edition} · Barcelona`;
-    }
-    const monthFmt = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "Europe/Madrid" });
-    const dayFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "Europe/Madrid" });
-    const yearFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Europe/Madrid" });
-    const startMonth = monthFmt.format(start);
-    const startDay = dayFmt.format(start);
-    const year = yearFmt.format(start);
-    if (end instanceof Date && !Number.isNaN(end.getTime()) && monthFmt.format(end) === startMonth && dayFmt.format(end) !== startDay) {
-      return `${startMonth} ${startDay}–${dayFmt.format(end)}, ${year} · Barcelona`;
-    }
-    return `${startMonth} ${startDay}, ${year} · Barcelona`;
-  } catch {
-    return `${edition} · Barcelona`;
+function getInitialCompositeDefaults(edition: string, options: MilestoneCompositeOption[]) {
+  const first = options[0];
+  return {
+    milestoneKey: first?.key ?? "",
+    headline: first?.defaultHeadline ?? `DevBcn ${edition}`,
+    ctaText: first?.defaultCta ?? "Learn more at devbcn.com",
+  };
+}
+
+function getSubmitLabel(generating: boolean): string {
+  return generating ? "Generating Composite..." : "Generate AI Composite";
+}
+
+function renderBasePhotoOptions(assets: MediaAssetDto[]) {
+  if (assets.length === 0) {
+    return <option value="">No approved Flickr photos yet</option>;
   }
+
+  return assets.map((asset) => (
+    <option key={asset.id} value={asset.id}>
+      {asset.sourceRef} — {asset.visionDescription ?? "Curated photo"}
+    </option>
+  ));
 }
 
 export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAssets, onToast, onMutated }: Readonly<CompositeGeneratorPanelProps>) {
+  const milestoneOptions = buildEditionMilestoneOptions(edition);
+  const initialDefaults = getInitialCompositeDefaults(edition, milestoneOptions);
+
   const [baseAssetId, setBaseAssetId] = useState<string>(activeFlickrAssets[0]?.id ?? "");
-  const [milestoneSlug, setMilestoneSlug] = useState(`${edition}:ticket:early-bird:launch`);
-  const [headline, setHeadline] = useState(`DevBcn ${edition} Early Bird Tickets`);
-  const [datesLabel, setDatesLabel] = useState(() => formatDefaultEditionDates(edition));
-  const [ctaText, setCtaText] = useState("Get your ticket at devbcn.com");
+  const [selectedMilestoneKey, setSelectedMilestoneKey] = useState<string>(initialDefaults.milestoneKey);
+  const [headline, setHeadline] = useState<string>(initialDefaults.headline);
+  const [datesLabel, setDatesLabel] = useState<string>(() => formatEditionDatesLabel(edition));
+  const [ctaText, setCtaText] = useState<string>(initialDefaults.ctaText);
   const [generating, setGenerating] = useState(false);
 
   const effectiveBaseId = activeFlickrAssets.some((asset) => asset.id === baseAssetId) ? baseAssetId : (activeFlickrAssets[0]?.id ?? "");
+  const canSubmit = !generating && Boolean(effectiveBaseId) && Boolean(selectedMilestoneKey);
+
+  const handleMilestoneChange = (nextKey: string) => {
+    setSelectedMilestoneKey(nextKey);
+    const matched = milestoneOptions.find((option) => option.key === nextKey);
+    if (matched) {
+      setHeadline(matched.defaultHeadline);
+      setCtaText(matched.defaultCta);
+    }
+  };
 
   const handleGenerateComposite = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!effectiveBaseId) {
-      onToast("Approve at least one Flickr photo into Storage before generating an AI composite.");
+    if (!effectiveBaseId || !selectedMilestoneKey) {
+      onToast("Select an approved Flickr photo and target milestone before generating an AI composite.");
       return;
     }
 
@@ -58,7 +73,7 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
     const result = await generateCompositeImageAction({
       edition,
       baseAssetId: effectiveBaseId,
-      milestoneSlug,
+      milestoneSlug: selectedMilestoneKey,
       headline,
       datesLabel,
       ctaText,
@@ -77,27 +92,27 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
   return (
     <section className="planner-panel-card" aria-label="AI Composite Image Generator">
       <h3>AI Milestone Composite ({imageProvider})</h3>
-      <p className="panel-subtitle">Combine an approved Flickr photo, DevBcn logo, and 2027 milestone text into a JPEG composite backed up to Google Drive.</p>
+      <p className="panel-subtitle">
+        Upcoming ticket and CFP milestones auto-generate composites during sync. Use this form to pre-generate or customize one manually.
+      </p>
 
       <form className="composite-form" onSubmit={handleGenerateComposite}>
         <div className="form-row">
           <label htmlFor="composite-base-select">Base Flickr Photo</label>
           <select id="composite-base-select" value={effectiveBaseId} onChange={(event) => setBaseAssetId(event.target.value)}>
-            {activeFlickrAssets.length === 0 ? (
-              <option value="">No approved Flickr photos yet</option>
-            ) : (
-              activeFlickrAssets.map((asset) => (
-                <option key={asset.id} value={asset.id}>
-                  {asset.sourceRef} — {asset.visionDescription ?? "Curated photo"}
-                </option>
-              ))
-            )}
+            {renderBasePhotoOptions(activeFlickrAssets)}
           </select>
         </div>
 
         <div className="form-row">
-          <label htmlFor="composite-slug-input">Milestone Key</label>
-          <input id="composite-slug-input" type="text" value={milestoneSlug} onChange={(event) => setMilestoneSlug(event.target.value)} required />
+          <label htmlFor="composite-milestone-select">Target Milestone</label>
+          <select id="composite-milestone-select" value={selectedMilestoneKey} onChange={(event) => handleMilestoneChange(event.target.value)}>
+            {milestoneOptions.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="form-row">
@@ -115,8 +130,8 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
           <input id="composite-cta-input" type="text" value={ctaText} onChange={(event) => setCtaText(event.target.value)} required />
         </div>
 
-        <button type="submit" className="planner-primary-button" disabled={generating || !effectiveBaseId}>
-          {generating ? "Generating Composite..." : "Generate AI Composite"}
+        <button type="submit" className="planner-primary-button" disabled={!canSubmit}>
+          {getSubmitLabel(generating)}
         </button>
       </form>
     </section>
