@@ -33,15 +33,9 @@ export function isoToMadridLocalInput(iso: string): string {
   return `${readPart(parts, "year")}-${readPart(parts, "month")}-${readPart(parts, "day")}T${readPart(parts, "hour")}:${readPart(parts, "minute")}`;
 }
 
-export function madridLocalInputToUtcIso(localValue: string): string | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(localValue.trim());
-  if (!match) {
-    return undefined;
-  }
-
-  const desiredUtcWall = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), 0);
-  const parts = madridSecondFormatter.formatToParts(new Date(desiredUtcWall));
-  const madridWallAsUtc = Date.UTC(
+function formatMadridWallAsUtc(epochMs: number): number {
+  const parts = madridSecondFormatter.formatToParts(new Date(epochMs));
+  return Date.UTC(
     Number(readPart(parts, "year")),
     Number(readPart(parts, "month")) - 1,
     Number(readPart(parts, "day")),
@@ -49,6 +43,17 @@ export function madridLocalInputToUtcIso(localValue: string): string | undefined
     Number(readPart(parts, "minute")),
     Number(readPart(parts, "second"))
   );
+}
 
-  return new Date(desiredUtcWall - (madridWallAsUtc - desiredUtcWall)).toISOString();
+export function madridLocalInputToUtcIso(localValue: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(localValue.trim());
+  if (!match) {
+    return undefined;
+  }
+
+  const desiredUtcWall = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), 0);
+  const firstGuess = desiredUtcWall - (formatMadridWallAsUtc(desiredUtcWall) - desiredUtcWall);
+  const refined = firstGuess - (formatMadridWallAsUtc(firstGuess) - desiredUtcWall);
+
+  return new Date(refined).toISOString();
 }

@@ -209,6 +209,10 @@ async function applySlotMediaSwap(supabase: SupabaseClient, input: { slotId: str
       .maybeSingle<{ id: string; curation_status: string; storage_status: string }>(),
   ]);
 
+  if (postsRes.error) {
+    return { ok: false as const, error: postsRes.error.message };
+  }
+
   if ((postsRes.data ?? []).some((post) => post.status === "scheduled" || post.status === "scheduling")) {
     return { ok: false as const, error: "Cannot swap media after a channel post has been scheduled or is dispatching" };
   }

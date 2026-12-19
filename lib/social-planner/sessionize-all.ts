@@ -60,6 +60,7 @@ function isConfirmedTalk(session: SessionizeAllSession): boolean {
 export async function fetchConfirmedSessions(edition: string): Promise<ConfirmedSessionCandidate[]> {
   const payload = await fetchSessionizeEndpoint<SessionizeAllPayload>(edition, "/view/All", "all sessions", {
     cache: "no-store",
+    strict: true,
   });
 
   if (!payload) {

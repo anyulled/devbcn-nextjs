@@ -128,7 +128,14 @@ export async function rollUpSlotStatus(supabase: SupabaseClient, slotId: string)
   const activeRows = rows.filter((row) => row.status !== "discarded");
   const nextStatus: SlotStatus = resolveRolledUpStatus(rows.length, activeRows);
 
-  await supabase.from("social_campaign_slots").update({ status: nextStatus, updated_at: new Date().toISOString() }).eq("id", slotId);
+  const { error: updateError } = await supabase
+    .from("social_campaign_slots")
+    .update({ status: nextStatus, updated_at: new Date().toISOString() })
+    .eq("id", slotId);
+
+  if (updateError) {
+    throw new Error(updateError.message);
+  }
   return nextStatus;
 }
 

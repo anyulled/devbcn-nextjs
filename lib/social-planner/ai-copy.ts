@@ -55,17 +55,39 @@ interface ProviderCallResult {
   totalTokens: number;
 }
 
+function sliceCodePointsAtBoundary(text: string, limit: number): string {
+  const codePoints = Array.from(text);
+  if (codePoints.length <= limit) {
+    return text.trimEnd();
+  }
+
+  const sliced = codePoints.slice(0, Math.max(0, limit)).join("");
+  const lastSpace = sliced.lastIndexOf(" ");
+  const boundary = lastSpace > Math.floor(sliced.length * 0.6) ? sliced.slice(0, lastSpace) : sliced;
+  return boundary.trimEnd();
+}
+
 export function truncateAtBoundary(text: string, maxChars: number): string {
   const clean = text.trim();
-  if (clean.length <= maxChars) {
+  const codePoints = Array.from(clean);
+  if (codePoints.length <= maxChars) {
     return clean;
   }
 
-  const sliceLimit = Math.max(1, maxChars - 1);
-  const sliced = clean.slice(0, sliceLimit);
-  const lastSpace = sliced.lastIndexOf(" ");
-  const boundary = lastSpace > Math.floor(sliceLimit * 0.6) ? sliced.slice(0, lastSpace) : sliced;
-  return `${boundary.trimEnd()}…`;
+  const urlMatch = /https?:\/\/\S+/.exec(clean);
+  if (urlMatch) {
+    const url = urlMatch[0];
+    const urlLen = Array.from(url).length;
+    const prefixLimit = maxChars - urlLen - 2;
+    if (prefixLimit >= 1) {
+      const withoutUrl = clean.replace(url, "").replace(/\s+/g, " ").trim();
+      const prefix = sliceCodePointsAtBoundary(withoutUrl, prefixLimit);
+      return prefix ? `${prefix}… ${url}` : url;
+    }
+  }
+
+  const boundary = sliceCodePointsAtBoundary(clean, Math.max(1, maxChars - 1));
+  return `${boundary}…`;
 }
 
 function pickFirstString(values: unknown[], fallback: string): string {
@@ -298,6 +320,7 @@ export async function linkSupersededCopyLog(supabase: SupabaseClient, postId: st
     .select("id")
     .eq("post_id", postId)
     .eq("task_type", "copy")
+    .eq("status", "success")
     .is("superseded_by_log_id", null)
     .neq("id", newLogId)
     .order("created_at", { ascending: false })
@@ -309,12 +332,16 @@ export async function linkSupersededCopyLog(supabase: SupabaseClient, postId: st
   }
 }
 
-function resolveErrorFallbackModel(provider: "groq" | AiProviderChoice): string {
+async function resolveAttemptedModel(provider: "groq" | AiProviderChoice): Promise<string> {
   if (provider === "groq") {
     return process.env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL;
   }
   if (provider === "gemini") {
     return process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+  }
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (apiKey) {
+    return resolveOpenAiTextModel(apiKey);
   }
   if (process.env.OPENAI_MODEL && process.env.OPENAI_MODEL !== "auto") {
     return process.env.OPENAI_MODEL;
@@ -330,6 +357,7 @@ async function attemptProviderCopyGeneration(
   userPrompt: string
 ): Promise<CopyGenerationOutput | null> {
   const startedAt = Date.now();
+  const attemptedModel = await resolveAttemptedModel(provider);
   try {
     const { model, result } = await executeProviderCall(provider, systemPrompt, userPrompt);
     const copies = parseNetworkCopies(result.rawJson, input.channels, input.postCategory, input.factsSnapshot);
@@ -347,7 +375,7 @@ async function attemptProviderCopyGeneration(
   } catch (error) {
     await persistCopyLogs(supabase, input.channels, input, {
       provider,
-      model: resolveErrorFallbackModel(provider),
+      model: attemptedModel,
       status: "error",
       errorCode: error instanceof Error ? error.message.slice(0, 60) : "PROVIDER_ERROR",
       latencyMs: Date.now() - startedAt,

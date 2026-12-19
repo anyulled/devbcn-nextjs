@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { addMonths, format, getDay, getDaysInMonth, parseISO, subMonths } from "date-fns";
+import { useCallback, useEffect, useState } from "react";
+import { addDays, addMonths, format, getDay, getDaysInMonth, parseISO, subMonths } from "date-fns";
 
+import { isoToMadridLocalInput } from "@/lib/shared/madrid-time";
 import type { CampaignSlotDto, MissingAssetAlert, MonthCalendarSlot } from "@/lib/shared/social-planner-types";
 import { getMonthSlotsAction } from "@/lib/social-planner/actions/sync";
 
@@ -10,6 +11,7 @@ interface PlannerCalendarViewProps {
   edition: string;
   slots: CampaignSlotDto[];
   missingAssets: MissingAssetAlert[];
+  todayDate?: string;
   onToast: (message: string) => void;
   onJumpToReview: () => void;
 }
@@ -78,7 +80,63 @@ function SlotInspectionDrawer({ slot, onClose, onJumpToReview }: Readonly<{ slot
   );
 }
 
-export function PlannerCalendarView({ edition, slots, missingAssets, onToast, onJumpToReview }: Readonly<PlannerCalendarViewProps>) {
+function MonthSlotSummaryDrawer({ slot, onClose, onJumpToReview }: Readonly<{ slot: MonthCalendarSlot; onClose: () => void; onJumpToReview: () => void }>) {
+  return (
+    <aside className="planner-slot-drawer" aria-label="Slot Inspection Drawer">
+      <div className="drawer-header">
+        <div>
+          <span className="status-pill status-pill--active">{slot.postCategory}</span>
+          <h4>
+            {slot.scheduledDate} · Slot {slot.slotIndex}
+          </h4>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close slot drawer">
+          &times;
+        </button>
+      </div>
+
+      {slot.publicUrl && <img className="drawer-preview-image" src={slot.publicUrl} alt={`${slot.postCategory} slot ${slot.scheduledDate}`} />}
+
+      <p className="drawer-meta">
+        Trigger: <code>{slot.triggerType}</code> · Status: <strong>{slot.status}</strong>
+      </p>
+      <p className="drawer-meta">
+        Pending: <strong>{slot.pendingCount}</strong> · Scheduled: <strong>{slot.scheduledCount}</strong> · Failed: <strong>{slot.failedCount}</strong>
+      </p>
+
+      <button type="button" className="planner-primary-button" onClick={onJumpToReview}>
+        Open in Review Queue
+      </button>
+    </aside>
+  );
+}
+
+function resolveWeeklySlots(activeSlots: CampaignSlotDto[], todayDate?: string): CampaignSlotDto[] {
+  const todayStr = todayDate ?? isoToMadridLocalInput(new Date().toISOString()).slice(0, 10);
+  const windowEndStr = format(addDays(parseISO(`${todayStr}T12:00:00Z`), 7), "yyyy-MM-dd");
+  return activeSlots.filter((slot) => slot.scheduledDate >= todayStr && slot.scheduledDate <= windowEndStr);
+}
+
+function renderCalendarDrawer(
+  selectedSlotId: string | null,
+  activeSlots: CampaignSlotDto[],
+  monthSlots: MonthCalendarSlot[] | null,
+  onClose: () => void,
+  onJumpToReview: () => void
+) {
+  if (!selectedSlotId) return null;
+  const fullSlot = activeSlots.find((slot) => slot.id === selectedSlotId);
+  if (fullSlot) {
+    return <SlotInspectionDrawer slot={fullSlot} onClose={onClose} onJumpToReview={onJumpToReview} />;
+  }
+  const monthSlot = (monthSlots ?? []).find((slot) => slot.id === selectedSlotId);
+  if (monthSlot) {
+    return <MonthSlotSummaryDrawer slot={monthSlot} onClose={onClose} onJumpToReview={onJumpToReview} />;
+  }
+  return null;
+}
+
+export function PlannerCalendarView({ edition, slots, missingAssets, todayDate, onToast, onJumpToReview }: Readonly<PlannerCalendarViewProps>) {
   const [viewMode, setViewMode] = useState<"weekly" | "monthly">("weekly");
   const [yearMonth, setYearMonth] = useState<string>(getInitialMonth);
   const [monthSlots, setMonthSlots] = useState<MonthCalendarSlot[] | null>(null);
@@ -86,27 +144,33 @@ export function PlannerCalendarView({ edition, slots, missingAssets, onToast, on
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
 
   const activeSlots = slots.filter((slot) => slot.status !== "discarded");
-  const inspectedSlot = activeSlots.find((slot) => slot.id === selectedSlotId) ?? null;
+  const weeklySlots = resolveWeeklySlots(activeSlots, todayDate);
 
-  const loadMonth = async (targetMonth: string) => {
-    setLoadingMonth(true);
-    const result = await getMonthSlotsAction({ edition, yearMonth: targetMonth });
-    setLoadingMonth(false);
+  const loadMonth = useCallback(
+    async (targetMonth: string) => {
+      setLoadingMonth(true);
+      const result = await getMonthSlotsAction({ edition, yearMonth: targetMonth });
+      setLoadingMonth(false);
 
-    if (!result.ok) {
-      onToast(result.error);
-      return;
+      if (!result.ok) {
+        onToast(result.error);
+        return;
+      }
+
+      setYearMonth(targetMonth);
+      setMonthSlots(result.value);
+    },
+    [edition, onToast]
+  );
+
+  useEffect(() => {
+    if (viewMode === "monthly") {
+      void loadMonth(yearMonth);
     }
+  }, [loadMonth, slots, viewMode, yearMonth]);
 
-    setYearMonth(targetMonth);
-    setMonthSlots(result.value);
-  };
-
-  const handleToggleMode = async (mode: "weekly" | "monthly") => {
+  const handleToggleMode = (mode: "weekly" | "monthly") => {
     setViewMode(mode);
-    if (mode === "monthly" && monthSlots === null) {
-      await loadMonth(yearMonth);
-    }
   };
 
   const weekdayGridDates = buildWeekdayDatesOfMonth(yearMonth);
@@ -148,12 +212,12 @@ export function PlannerCalendarView({ edition, slots, missingAssets, onToast, on
       <div className="calendar-content-layout">
         {viewMode === "weekly" ? (
           <div className="weekly-slots-grid">
-            {activeSlots.length === 0 ? (
+            {weeklySlots.length === 0 ? (
               <div className="planner-panel-card">
                 <p className="panel-subtitle">No generated Monday–Friday campaign slots yet. Click &quot;Sync Now&quot; to build the 7-day rolling schedule.</p>
               </div>
             ) : (
-              activeSlots.map((slot) => {
+              weeklySlots.map((slot) => {
                 const thumbUrl = slot.mediaAsset?.publicUrl ?? slot.mediaAsset?.remotePreviewUrl ?? null;
                 return (
                   <button key={slot.id} type="button" className="weekly-slot-card" onClick={() => setSelectedSlotId(slot.id)}>
@@ -191,7 +255,7 @@ export function PlannerCalendarView({ edition, slots, missingAssets, onToast, on
           </div>
         )}
 
-        {inspectedSlot && <SlotInspectionDrawer slot={inspectedSlot} onClose={() => setSelectedSlotId(null)} onJumpToReview={onJumpToReview} />}
+        {renderCalendarDrawer(selectedSlotId, activeSlots, monthSlots, () => setSelectedSlotId(null), onJumpToReview)}
       </div>
     </div>
   );

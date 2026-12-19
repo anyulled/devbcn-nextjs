@@ -3,6 +3,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { edition2027 } from "@/config/editions/2027";
+import { isoToMadridLocalInput, madridLocalInputToUtcIso } from "@/lib/shared/madrid-time";
 import {
   buildGeneralLookaheadDates,
   buildWeekdayWindow,
@@ -28,6 +29,12 @@ describe("planner calendar dates and milestone math", () => {
   it("converts Madrid slot times to UTC across winter CET and summer CEST", () => {
     expect(madridSlotToUtcIso("2027-02-01", "10:00")).toBe("2027-02-01T09:00:00.000Z");
     expect(madridSlotToUtcIso("2027-06-15", "10:00")).toBe("2027-06-15T08:00:00.000Z");
+  });
+
+  it("refines Madrid wall times accurately across autumn DST transition", () => {
+    const utcIso = madridLocalInputToUtcIso("2027-10-31T01:30");
+    expect(utcIso).toBe("2027-10-30T23:30:00.000Z");
+    expect(isoToMadridLocalInput(utcIso ?? "")).toBe("2027-10-31T01:30");
   });
 
   it("builds Monday-Friday windows and skips Saturday/Sunday milestones without shifting", () => {

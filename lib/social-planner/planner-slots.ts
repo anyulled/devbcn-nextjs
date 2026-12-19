@@ -84,7 +84,11 @@ function tryReserveSlot(ctx: SlotPlanningContext, spec: Omit<PlannedSlotSpec, "s
 
 function planMilestones(ctx: SlotPlanningContext): void {
   for (const milestone of collectEditionMilestones(ctx.edition, ctx.todayStr, ctx.windowDates)) {
-    const asset = pickMilestoneAsset(`${ctx.edition}:${milestone.postCategory}:${milestone.entityId}`, ctx.activeAssets, ctx.lruFlickr);
+    const milestonePrefix =
+      milestone.entityId === milestone.postCategory
+        ? `${ctx.edition}:${milestone.postCategory}:`
+        : `${ctx.edition}:${milestone.postCategory}:${milestone.entityId}`;
+    const asset = pickMilestoneAsset(milestonePrefix, ctx.activeAssets, ctx.lruFlickr);
     if (!asset) continue;
     tryReserveSlot(
       ctx,

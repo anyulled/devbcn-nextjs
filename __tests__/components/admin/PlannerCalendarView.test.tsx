@@ -108,7 +108,16 @@ describe("PlannerCalendarView", () => {
     render(
       <PlannerCalendarView
         edition="2027"
-        slots={SAMPLE_SLOTS}
+        slots={[
+          ...SAMPLE_SLOTS,
+          {
+            ...SAMPLE_SLOTS[0],
+            id: "slot-past",
+            triggerKey: "2027:sponsor:past",
+            scheduledDate: "2027-02-01",
+          },
+        ]}
+        todayDate="2027-03-01"
         missingAssets={[{ triggerType: "sponsor", entityId: "beta", label: "Missing sponsor card PNG for Beta" }]}
         onToast={onToast}
         onJumpToReview={onJumpToReview}
@@ -116,6 +125,7 @@ describe("PlannerCalendarView", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent("Missing sponsor card PNG for Beta");
+    expect(screen.queryByRole("button", { name: /2027:sponsor:past/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /2027:sponsor:acme/i }));
     expect(screen.getByLabelText("Slot Inspection Drawer")).toHaveTextContent("Welcome Acme!");
 
