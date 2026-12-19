@@ -201,7 +201,8 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
     })),
   }));
 
-  const targetOrgIds = preferredOrgId ? organizations.filter((org) => org.id === preferredOrgId).map((org) => org.id) : organizations.map((org) => org.id);
+  const matchingOrgIds = preferredOrgId ? organizations.filter((org) => org.id === preferredOrgId).map((org) => org.id) : [];
+  const targetOrgIds = matchingOrgIds.length > 0 ? matchingOrgIds : organizations.map((org) => org.id);
 
   const tagsByOrgId = new Map<string, BufferTagSummary[]>();
   const tagEntries = await Promise.all(

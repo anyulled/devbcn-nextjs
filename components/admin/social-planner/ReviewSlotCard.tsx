@@ -278,7 +278,7 @@ export function ReviewSlotCard({ slot, channelMap, activeAssets, onToast, onMuta
       <div className="review-posts-list">
         {slot.posts.map((post) => (
           <PostEditorRow
-            key={`${post.id}-${post.generatedContent}`}
+            key={`${post.id}-${post.generatedContent}-${post.dueAt}`}
             post={post}
             maxChars={channelMap.get(post.network)?.maxChars ?? 300}
             busyKey={busyKey}

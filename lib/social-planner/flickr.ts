@@ -187,7 +187,7 @@ export async function listFlickrPhotosForYear(options: { year: number; page?: nu
 
   const photos = parsedSearch.photos.photo.map(mapFlickrPhoto).filter((entry): entry is FlickrCandidatePhoto => entry !== null);
 
-  if (photos.length === 0 && page === 1) {
+  if (photos.length === 0 && Number(parsedSearch.photos.total) === 0) {
     return fetchPhotosetFallback(apiKey, userId, options.year, page);
   }
 

@@ -28,7 +28,7 @@ async function parseRequestJson(request: NextRequest): Promise<{ ok: true; value
 }
 
 async function findExpiredAnnouncedKeys(adminClient: ReturnType<typeof createAdminClient>, editions: string[]): Promise<Set<string>> {
-  const [{ data: expiredAssets }, { data: announcedSlots }] = await Promise.all([
+  const [{ data: expiredAssets, error: expiredError }, { data: announcedSlots, error: announcedError }] = await Promise.all([
     adminClient
       .from("social_media_assets")
       .select("edition, asset_kind, source_ref, variant")
@@ -42,6 +42,10 @@ async function findExpiredAnnouncedKeys(adminClient: ReturnType<typeof createAdm
       .not("announced_at", "is", null)
       .returns<Array<{ edition: string; entity_id: string | null }>>(),
   ]);
+
+  if (expiredError || announcedError) {
+    throw new Error(expiredError?.message ?? announcedError?.message ?? "Failed to query expired/announced cards");
+  }
 
   const announcedSet = new Set((announcedSlots ?? []).map((slot) => `${slot.edition}:${slot.entity_id ?? ""}`));
   return new Set(
@@ -66,6 +70,11 @@ async function registerManifestItem(
     data: { publicUrl },
   } = adminClient.storage.from("social_media_assets").getPublicUrl(storagePath);
 
+  const { data: signedData, error: signedError } = await adminClient.storage.from("social_media_assets").createSignedUploadUrl(storagePath, { upsert: true });
+  if (signedError || !signedData) {
+    return { skipped: { sourceRef: item.sourceRef, variant: item.variant, reason: signedError?.message ?? "Failed to sign upload URL" } };
+  }
+
   const { error: upsertError } = await adminClient.from("social_media_assets").upsert(
     {
       edition: item.edition,
@@ -85,11 +94,6 @@ async function registerManifestItem(
     return { skipped: { sourceRef: item.sourceRef, variant: item.variant, reason: upsertError.message } };
   }
 
-  const { data: signedData, error: signedError } = await adminClient.storage.from("social_media_assets").createSignedUploadUrl(storagePath, { upsert: true });
-  if (signedError || !signedData) {
-    return { skipped: { sourceRef: item.sourceRef, variant: item.variant, reason: signedError?.message ?? "Failed to sign upload URL" } };
-  }
-
   return {
     registered: {
       sourceRef: item.sourceRef,
@@ -100,6 +104,17 @@ async function registerManifestItem(
       token: signedData.token,
     },
   };
+}
+
+async function tryFindExpiredAnnouncedKeys(
+  adminClient: ReturnType<typeof createAdminClient>,
+  editions: string[]
+): Promise<{ ok: true; keys: Set<string> } | { ok: false; error: string }> {
+  try {
+    return { ok: true, keys: await findExpiredAnnouncedKeys(adminClient, editions) };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Failed to verify existing cards" };
+  }
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -124,8 +139,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const adminClient = createAdminClient();
   const editions = [...new Set(parsed.data.items.map((item) => item.edition))];
-  const expiredAnnouncedSet = await findExpiredAnnouncedKeys(adminClient, editions);
-  const outcomes = await Promise.all(parsed.data.items.map((item) => registerManifestItem(adminClient, expiredAnnouncedSet, item)));
+  const lookup = await tryFindExpiredAnnouncedKeys(adminClient, editions);
+  if (!lookup.ok) {
+    return NextResponse.json({ error: lookup.error }, { status: 500 });
+  }
+  const outcomes = await Promise.all(parsed.data.items.map((item) => registerManifestItem(adminClient, lookup.keys, item)));
 
   const registered = outcomes.flatMap((entry) => (entry.registered ? [entry.registered] : []));
   const skipped = outcomes.flatMap((entry) => (entry.skipped ? [entry.skipped] : []));

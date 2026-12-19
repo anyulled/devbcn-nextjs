@@ -251,6 +251,7 @@ export async function generateMilestoneComposite(
     .single<RawMediaAssetRow>();
 
   if (insertError || !insertedRow) {
+    await supabase.storage.from("social_media_assets").remove([storagePath]);
     throw new Error(insertError?.message ?? "Failed to persist AI composite row");
   }
 
@@ -294,6 +295,11 @@ async function finalizeDriveBackup(
     if (!updateError && updatedRow) {
       return { asset: mapMediaAssetRow(updatedRow), driveWarning: null };
     }
+
+    return {
+      asset: mapMediaAssetRow(row),
+      driveWarning: updateError?.message ?? "Uploaded to Google Drive, but failed to save Drive metadata.",
+    };
   } catch (error) {
     console.error("[AI Image] Best-effort Google Drive backup failed:", error);
     return {
@@ -301,6 +307,4 @@ async function finalizeDriveBackup(
       driveWarning: error instanceof Error ? error.message : "Google Drive backup failed; archive sweep will retry.",
     };
   }
-
-  return { asset: mapMediaAssetRow(row), driveWarning: null };
 }

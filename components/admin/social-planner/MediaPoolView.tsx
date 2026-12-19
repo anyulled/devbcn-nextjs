@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 
+import { getEditionConfig } from "@/config/editions";
 import type { AiProviderChoice, FlickrCandidatePhoto, FlickrGalleryPage, MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { curateMediaAction, generateCompositeImageAction, importAndScreenFlickrAction, listFlickrGalleryAction } from "@/lib/social-planner/actions/media";
 
@@ -100,6 +101,29 @@ function AssetInventoryCard({
   );
 }
 
+function formatDefaultEditionDates(edition: string): string {
+  try {
+    const config = getEditionConfig(edition);
+    const start = config.event?.startDay;
+    const end = config.event?.endDay;
+    if (!(start instanceof Date) || Number.isNaN(start.getTime())) {
+      return `${edition} · Barcelona`;
+    }
+    const monthFmt = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "Europe/Madrid" });
+    const dayFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "Europe/Madrid" });
+    const yearFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Europe/Madrid" });
+    const startMonth = monthFmt.format(start);
+    const startDay = dayFmt.format(start);
+    const year = yearFmt.format(start);
+    if (end instanceof Date && !Number.isNaN(end.getTime()) && monthFmt.format(end) === startMonth && dayFmt.format(end) !== startDay) {
+      return `${startMonth} ${startDay}–${dayFmt.format(end)}, ${year} · Barcelona`;
+    }
+    return `${startMonth} ${startDay}, ${year} · Barcelona`;
+  } catch {
+    return `${edition} · Barcelona`;
+  }
+}
+
 function CompositeGeneratorPanel({
   edition,
   imageProvider,
@@ -116,7 +140,7 @@ function CompositeGeneratorPanel({
   const [baseAssetId, setBaseAssetId] = useState<string>(activeFlickrAssets[0]?.id ?? "");
   const [milestoneSlug, setMilestoneSlug] = useState(`${edition}:ticket:early-bird:launch`);
   const [headline, setHeadline] = useState(`DevBcn ${edition} Early Bird Tickets`);
-  const [datesLabel, setDatesLabel] = useState("June 2027 · Barcelona");
+  const [datesLabel, setDatesLabel] = useState(() => formatDefaultEditionDates(edition));
   const [ctaText, setCtaText] = useState("Get your ticket at devbcn.com");
   const [generating, setGenerating] = useState(false);
 

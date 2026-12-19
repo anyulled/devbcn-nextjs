@@ -96,6 +96,19 @@ describe("AI copy generation and failover", () => {
     expect(result.logIds.get("twitter")).toBe("log-tw");
   });
 
+  it("preserves CTA URLs and avoids splitting UTF-16 surrogate pairs when truncating", async () => {
+    const { truncateAtBoundary } = await import("@/lib/social-planner/ai-copy");
+    const emojiText = "🚀".repeat(30);
+    const truncatedEmoji = truncateAtBoundary(emojiText, 20);
+    expect(Array.from(truncatedEmoji).length).toBeLessThanOrEqual(20);
+    expect(Buffer.from(truncatedEmoji, "utf8").toString("utf8")).toBe(truncatedEmoji);
+
+    const withUrl = "Join hundreds of developers in Barcelona for amazing sessions and workshops! https://www.devbcn.com/2027";
+    const truncatedUrl = truncateAtBoundary(withUrl, 60);
+    expect(truncatedUrl).toContain("https://www.devbcn.com/2027");
+    expect(truncatedUrl.length).toBeLessThanOrEqual(60);
+  });
+
   it("fails over from Groq to Gemini when flagged, then to deterministic template when both fail", async () => {
     mockFallbackFlag.mockResolvedValue("gemini");
     globalThis.fetch = jest
@@ -116,11 +129,13 @@ describe("AI copy generation and failover", () => {
         select: () => ({
           eq: () => ({
             eq: () => ({
-              is: () => ({
-                neq: () => ({
-                  order: () => ({
-                    limit: () => ({
-                      maybeSingle: async () => ({ data: { id: "old-log-1" } }),
+              eq: () => ({
+                is: () => ({
+                  neq: () => ({
+                    order: () => ({
+                      limit: () => ({
+                        maybeSingle: async () => ({ data: { id: "old-log-1" } }),
+                      }),
                     }),
                   }),
                 }),

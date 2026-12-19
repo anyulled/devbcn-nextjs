@@ -183,11 +183,11 @@ async function syncChannelDirectoryAndHistory(
   const orgChannelById = new Map(targetOrg.channels.map((ch) => [ch.id, ch]));
   const disconnectedChannelNames = targetOrg.channels.filter((ch) => ch.isDisconnected).map((ch) => ch.name || ch.service);
 
-  await Promise.all(
+  const channelUpdates = await Promise.all(
     dbChannels.map((dbCh) => {
       const matched = dbCh.buffer_channel_id ? orgChannelById.get(dbCh.buffer_channel_id) : undefined;
       if (!matched || matched.isDisconnected) {
-        return Promise.resolve();
+        return Promise.resolve({ error: null });
       }
 
       return supabase
@@ -196,6 +196,11 @@ async function syncChannelDirectoryAndHistory(
         .eq("network", dbCh.network);
     })
   );
+
+  const channelError = channelUpdates.find((res) => res.error)?.error;
+  if (channelError) {
+    throw new Error(channelError.message);
+  }
 
   const activeNetworkMap = new Map<string, SocialNetwork>();
   for (const orgCh of targetOrg.channels) {
@@ -240,7 +245,14 @@ export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResul
     const tags = tagsByOrgId.get(targetOrg.id) ?? [];
 
     const nowIso = new Date().toISOString();
-    await supabase.from("social_planner_settings").update({ buffer_organization_id: targetOrg.id, updated_at: nowIso }).eq("id", 1);
+    const { error: orgUpdateError } = await supabase
+      .from("social_planner_settings")
+      .update({ buffer_organization_id: targetOrg.id, updated_at: nowIso })
+      .eq("id", 1);
+
+    if (orgUpdateError) {
+      return { ok: false, error: orgUpdateError.message };
+    }
 
     const { importedExamplesCount, disconnectedChannelNames } = await syncChannelDirectoryAndHistory(
       supabase,

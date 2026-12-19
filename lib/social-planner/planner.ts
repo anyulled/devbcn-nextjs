@@ -184,6 +184,13 @@ function groupExamples(rows: Array<{ network: SocialNetwork; post_category: Post
   return map;
 }
 
+function assertSyncInputsOk(results: Array<{ label: string; error: { message: string } | null | undefined }>): void {
+  const firstError = results.find((entry) => entry.error);
+  if (firstError?.error) {
+    throw new Error(`Failed loading ${firstError.label}: ${firstError.error.message}`);
+  }
+}
+
 async function executePlannedBatches(
   supabase: SupabaseClient,
   edition: string,
@@ -195,6 +202,7 @@ async function executePlannedBatches(
   const batchCount = Math.ceil(planned.length / BATCH_CONCURRENCY);
   const batches = Array.from({ length: batchCount }, (_, i) => planned.slice(i * BATCH_CONCURRENCY, (i + 1) * BATCH_CONCURRENCY));
   const totals = { slotsCreated: 0, postsCreated: 0 };
+  const failures: unknown[] = [];
 
   for (const batch of batches) {
     const settled = await Promise.allSettled(batch.map((spec) => createSlotWithDrafts(supabase, edition, spec, settings, enabledChannels, examplesByCategory)));
@@ -204,9 +212,15 @@ async function executePlannedBatches(
         totals.slotsCreated += 1;
         totals.postsCreated += item.value;
       } else {
+        failures.push(item.reason);
         console.error("[Social Planner Sync] Slot draft batch item failed:", item.reason);
       }
     }
+  }
+
+  if (planned.length > 0 && totals.slotsCreated === 0 && failures.length > 0) {
+    const first = failures[0];
+    throw first instanceof Error ? first : new Error("All planned slot draft batches failed");
   }
 
   return totals;
@@ -266,6 +280,15 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
         .order("created_at", { ascending: false })
         .limit(50)
         .returns<Array<{ network: SocialNetwork; post_category: PostCategory; content: string }>>(),
+    ]);
+
+    assertSyncInputsOk([
+      { label: "social_planner_settings", error: settingsRes.error },
+      { label: "social_channel_settings", error: channelsRes.error },
+      { label: "social_media_assets", error: assetsRes.error },
+      { label: "social_campaign_slots", error: slotsRes.error },
+      { label: "sponsors", error: sponsorsRes.error },
+      { label: "social_style_examples", error: examplesRes.error },
     ]);
 
     const settings = mapSettingsRow(settingsRes.data ?? null);

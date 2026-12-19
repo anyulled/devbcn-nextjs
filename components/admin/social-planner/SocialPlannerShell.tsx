@@ -174,16 +174,21 @@ export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerSh
 
   const handleTriggerSync = async () => {
     setStartingSync(true);
-    const result = await triggerSyncAction({ edition: initialSnapshot.edition });
-    setStartingSync(false);
+    try {
+      const result = await triggerSyncAction({ edition: initialSnapshot.edition });
 
-    if (!result.ok) {
-      setToastMessage(result.error);
-      return;
+      if (!result.ok) {
+        setToastMessage(result.error);
+        return;
+      }
+
+      setActiveRunId(result.value.runId);
+      setToastMessage(result.message ?? "7-day draft sync running in background.");
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : "Failed to start 7-day draft sync.");
+    } finally {
+      setStartingSync(false);
     }
-
-    setActiveRunId(result.value.runId);
-    setToastMessage(result.message ?? "7-day draft sync running in background.");
   };
 
   return (

@@ -114,6 +114,7 @@ describe("MediaPoolView", () => {
         expect.objectContaining({
           edition: "2027",
           baseAssetId: "asset-flickr-1",
+          datesLabel: "July 6–7, 2027 · Barcelona",
         })
       );
       expect(onToast).toHaveBeenCalledWith("AI composite saved and backed up to Google Drive.");
