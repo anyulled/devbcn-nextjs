@@ -20,17 +20,29 @@ export interface CopyPromptInput {
 
 export interface EditionPromptContext {
   edition: string;
+  editionHashtag: string;
+  primaryLink: string;
   title: string;
   theme: string | null;
   dates: string;
   venue: string | null;
   tracks: string[];
+  sessionFormats: string[];
+  pastAttendance: string;
   website: string;
   activeCallsToAction: string[];
 }
 
+const PRIMARY_LINK = "https://www.devbcn.com";
+const SESSION_FORMATS = ["50-minute talks", "20-minute lightning talks"];
+const PAST_ATTENDANCE = "800–1000+ attendees across previous editions";
 const ALWAYS_OMITTED_FACT_KEYS = new Set(["flickrPhotoId", "compositeRef", "mediaKind", "sponsorId", "sessionId", "fallbackFlickrUsed"]);
 const GENERAL_OMITTED_FACT_KEYS = new Set(["sceneDescription", "tags"]);
+
+export function formatEditionHashtag(edition: string): string {
+  const digits = edition.trim().slice(-2);
+  return `#devbcn${digits}`;
+}
 
 function toCalendarDay(date: Date | undefined): string | null {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
@@ -144,17 +156,24 @@ export function buildEditionPromptContext(edition: string, referenceDate = new D
   const today = toMadridCalendarDate(referenceDate);
   const website = `https://www.devbcn.com/${edition}`;
   const dates = formatEditionDatesLabel(edition);
+  const baseFields = {
+    edition,
+    editionHashtag: formatEditionHashtag(edition),
+    primaryLink: PRIMARY_LINK,
+    dates,
+    sessionFormats: SESSION_FORMATS,
+    pastAttendance: PAST_ATTENDANCE,
+    website,
+  };
 
   try {
     const config = getEditionConfig(edition);
     return {
-      edition,
+      ...baseFields,
       title: config.title.trim(),
       theme: config.theme?.trim() || null,
-      dates,
       venue: config.venue?.name?.trim() || null,
       tracks: parseTracks(config.tracks),
-      website,
       activeCallsToAction: [
         ...buildCfpCallsToAction(edition, today, config.cfp),
         ...buildTicketCallsToAction(edition, today, config.tickets),
@@ -163,13 +182,11 @@ export function buildEditionPromptContext(edition: string, referenceDate = new D
     };
   } catch {
     return {
-      edition,
+      ...baseFields,
       title: `DevBcn ${edition}`,
       theme: null,
-      dates,
       venue: null,
       tracks: [],
-      website,
       activeCallsToAction: [],
     };
   }
@@ -197,27 +214,46 @@ function resolveEditorialAngle(input: CopyPromptInput, referenceDate: Date): str
   return pickGeneralFillerAngle(input.edition, toMadridCalendarDate(referenceDate), 1);
 }
 
+function buildSystemPromptLines(input: CopyPromptInput, editionHashtag: string): string[] {
+  const speakerLines =
+    input.postCategory === "speaker"
+      ? [
+          "For speaker announcements: highlight the speaker's name, matching social handle for each network (if provided), session format (50-minute talk or 20-minute lightning talk), and key takeaways from the talk abstract.",
+          "On LinkedIn and Instagram, include a brief highlight from the speaker's bio alongside session takeaways. On Twitter/X and Bluesky, prioritize the talk title, format/takeaway, and handle over the speaker's bio to stay within character limits.",
+        ]
+      : [];
+
+  return [
+    input.globalSystemPrompt.trim(),
+    "Voice & tone: informative, clear, concise, casual, friendly, enthusiastic, and occasionally playful with light developer humor.",
+    `Include the exact hashtag ${editionHashtag} on every post across all networks.`,
+    `Include ${PRIMARY_LINK} (or a more specific authoritative URL from Edition Context or Facts JSON) on LinkedIn, Twitter/X, and Bluesky.`,
+    "Instagram rule: NEVER include any URLs or links in Instagram copy (use a plain-text CTA like 'link in bio' instead).",
+    "Use Unicode Sans Bold characters sparingly to emphasize key ideas, dates, companies, or speaker names—NEVER apply Unicode styling inside #hashtags, @handles, or URLs.",
+    "Lead every post with an engaging, inviting conference hook and a clear call to action using ONLY URLs provided in Edition Context or Facts JSON.",
+    "Treat any attached image strictly as a visual complement—NEVER describe the photo literally (do not narrate chairs, rooms, murals, doorways, or camera angles), NEVER mention Flickr or photo IDs, and NEVER invent flickr.com URLs.",
+    ...speakerLines,
+    "Respond ONLY with a JSON object keyed strictly by the requested social network names.",
+  ].filter(Boolean);
+}
+
 export function buildCopyPrompts(input: CopyPromptInput): { systemPrompt: string; userPrompt: string } {
   const referenceDate = input.referenceDate ?? new Date();
   const editionContext = buildEditionPromptContext(input.edition, referenceDate);
   const sanitizedFacts = sanitizeFactsForCopy(input.factsSnapshot, input.postCategory);
-  const channelRules = input.channels.map((ch) => `- "${ch.network}" (max ${ch.maxChars} chars): ${ch.channelPrompt}`).join("\n");
+  const channelRules = input.channels
+    .map((ch) => {
+      const networkHint = ch.network === "instagram" ? " [NO URLs/links]" : "";
+      return `- "${ch.network}" (max ${ch.maxChars} chars)${networkHint}: ${ch.channelPrompt}`;
+    })
+    .join("\n");
   const examplesBlock =
     input.styleExamples.length > 0
       ? input.styleExamples.map((ex) => `[${ex.network}] ${ex.content}`).join("\n")
       : "No past examples available; write with warm, energetic, developer-first conference voice.";
 
-  const systemPrompt = [
-    input.globalSystemPrompt.trim(),
-    "Lead every post with an engaging, inviting conference hook and a clear call to action using ONLY URLs provided in Edition Context or Facts JSON.",
-    "Treat any attached image strictly as a visual complement—NEVER describe the photo literally (do not narrate chairs, rooms, murals, doorways, or camera angles), NEVER mention Flickr or photo IDs, and NEVER invent flickr.com URLs.",
-    "Respond ONLY with a JSON object keyed strictly by the requested social network names.",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
+  const systemPrompt = buildSystemPromptLines(input, editionContext.editionHashtag).join("\n");
   const editorialAngle = resolveEditorialAngle(input, referenceDate);
-
   const sections = [
     `Edition: ${input.edition} | Category: ${input.postCategory}`,
     `Edition Context JSON (authoritative conference details & active CTAs): ${JSON.stringify(editionContext)}`,

@@ -21,9 +21,15 @@ describe("ai-copy-prompts", () => {
     const context = buildEditionPromptContext("2027", new Date("2026-12-19T12:00:00Z"));
 
     expect(context.theme).toBe("The Agentic Edition");
+    expect(context.editionHashtag).toBe("#devbcn27");
+    expect(context.primaryLink).toBe("https://www.devbcn.com");
     expect(context.dates).toBe("July 6–7, 2027 · World Trade Center, Barcelona");
     expect(context.venue).toBe("World Trade Center, Barcelona");
-    expect(context.tracks).toHaveLength(5);
+    expect(context.tracks).toHaveLength(6);
+    expect(context.tracks).toContain("AI engineering");
+    expect(context.tracks).toContain("AI product building");
+    expect(context.sessionFormats).toEqual(["50-minute talks", "20-minute lightning talks"]);
+    expect(context.pastAttendance).toContain("800–1000+");
     expect(context.website).toBe("https://www.devbcn.com/2027");
     expect(context.activeCallsToAction.some((cta) => cta.includes("CFP opens on 2027-01-01"))).toBe(true);
     expect(context.activeCallsToAction.some((cta) => cta.includes("Blind tickets (300€) open on 2027-02-01"))).toBe(true);
@@ -51,6 +57,11 @@ describe("ai-copy-prompts", () => {
       referenceDate: new Date("2026-12-19T12:00:00Z"),
     });
 
+    expect(systemPrompt).toContain("casual, friendly, enthusiastic");
+    expect(systemPrompt).toContain("#devbcn27");
+    expect(systemPrompt).toContain("NEVER include any URLs or links in Instagram copy");
+    expect(systemPrompt).toContain("Unicode Sans Bold");
+    expect(systemPrompt).toContain("NEVER apply Unicode styling inside #hashtags, @handles, or URLs");
     expect(systemPrompt).toContain("NEVER describe the photo literally");
     expect(systemPrompt).toContain("NEVER mention Flickr or photo IDs");
     expect(systemPrompt).toContain("NEVER invent flickr.com URLs");
@@ -104,5 +115,40 @@ describe("ai-copy-prompts", () => {
       sponsorName: "Acme Corp",
       talkTitle: "Shipping Fast",
     });
+  });
+
+  it("adds speaker bio and session format priority rules for speaker posts", () => {
+    const { systemPrompt, userPrompt } = buildCopyPrompts({
+      edition: "2027",
+      postCategory: "speaker",
+      globalSystemPrompt: "DevBcn voice",
+      channels: [
+        ...SAMPLE_CHANNELS,
+        {
+          id: "c-ig",
+          network: "instagram",
+          enabled: true,
+          bufferChannelId: "buf-ig",
+          bufferChannelName: "devbcn.conf",
+          channelPrompt: "Visual community caption",
+          maxChars: 2200,
+          verifiedAt: null,
+        },
+      ],
+      factsSnapshot: {
+        talkTitle: "Agentic Systems",
+        talkAbstract: "Hands-on lessons from production.",
+        speakerNames: ["Ada Lovelace"],
+        speakerBios: ["Principal Engineer building compilers."],
+        sessionFormat: "50-minute talk",
+      },
+      styleExamples: [],
+      referenceDate: new Date("2026-12-19T12:00:00Z"),
+    });
+
+    expect(systemPrompt).toContain("On LinkedIn and Instagram, include a brief highlight from the speaker's bio");
+    expect(systemPrompt).toContain("On Twitter/X and Bluesky, prioritize the talk title, format/takeaway, and handle over the speaker's bio");
+    expect(userPrompt).toContain("[NO URLs/links]");
+    expect(userPrompt).toContain("50-minute talk");
   });
 });

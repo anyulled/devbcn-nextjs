@@ -88,7 +88,7 @@ describe("sessionize-all & sync actions", () => {
               isServiceSession: false,
               isPlenumSession: true,
               speakers: ["sp1", "sp2"],
-              categoryItems: [99],
+              categoryItems: [99, 105],
               roomId: 1,
               liveUrl: null,
               recordingUrl: null,
@@ -102,8 +102,8 @@ describe("sessionize-all & sync actions", () => {
               firstName: "Ada",
               lastName: "L",
               fullName: "Ada Lovelace",
-              bio: "",
-              tagLine: "",
+              bio: "Pioneer of computing.",
+              tagLine: "Mathematician",
               profilePicture: "",
               sessions: [],
               isTopSpeaker: true,
@@ -116,8 +116,8 @@ describe("sessionize-all & sync actions", () => {
               firstName: "Grace",
               lastName: "H",
               fullName: "Grace Hopper",
-              bio: "",
-              tagLine: "",
+              bio: "Pioneer of compilers.",
+              tagLine: "Rear Admiral",
               profilePicture: "",
               sessions: [],
               isTopSpeaker: false,
@@ -126,7 +126,10 @@ describe("sessionize-all & sync actions", () => {
               categories: [],
             },
           ],
-          categories: [{ id: 1, title: "Track", sort: 1, items: [{ id: 99, name: "AI & ML" }] }],
+          categories: [
+            { id: 1, title: "Track", sort: 1, items: [{ id: 99, name: "AI & ML" }] },
+            { id: 2, title: "Session format", sort: 2, items: [{ id: 105, name: "50-minute talk" }] },
+          ],
         }),
         { status: 200 }
       )
@@ -142,7 +145,9 @@ describe("sessionize-all & sync actions", () => {
         description: "Intro",
         speakerNames: ["Ada Lovelace", "Grace Hopper"],
         speakerHandles: ["Twitter: https://x.com/ada"],
+        speakerBios: ["Pioneer of computing.", "Pioneer of compilers."],
         track: "AI & ML",
+        sessionFormat: "50-minute talk",
       },
     ]);
   });
