@@ -52,6 +52,8 @@ describe("OpenAI dynamic model discovery", () => {
       { id: "gpt-6.1-terra", created: 1792000000, shutdown_date: null },
       { id: "gpt-6.1-terra-2026-10-15", created: 1792500000, shutdown_date: null },
       { id: "gpt-6.3-pro", created: 1795000000, shutdown_date: null },
+      { id: "gpt-6-luna-healthcare", created: 1795119471, shutdown_date: null },
+      { id: "gpt-live-1.2", created: 1797375733, shutdown_date: null },
       { id: "gpt-audio-latest", created: 1796000000, shutdown_date: null },
       { id: "gpt-image-1", created: 1745000000, shutdown_date: "2026-10-23" },
       { id: "gpt-image-2.5-sunburst", created: 1788800000, shutdown_date: null },

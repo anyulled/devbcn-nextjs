@@ -194,14 +194,22 @@ describe("media Server Actions", () => {
   });
 
   it("imports and screens up to 5 Flickr candidates and rejects curate rejections cleanly", async () => {
-    globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          choices: [{ message: { content: JSON.stringify({ keep: true, has_sponsor_logo_warning: false, description: "Hall", tags: ["hall"] }) } }],
-        }),
-        { status: 200 }
+    globalThis.fetch = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(Buffer.from([0xff, 0xd8, 0xff]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        })
       )
-    );
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: JSON.stringify({ keep: true, has_sponsor_logo_warning: false, description: "Hall", tags: ["hall"] }) } }],
+          }),
+          { status: 200 }
+        )
+      );
     process.env.GROQ_API_KEY = "groq-key";
 
     const stagedRow = {

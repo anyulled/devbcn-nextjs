@@ -33,16 +33,18 @@ describe("Buffer GraphQL and upload client", () => {
         Response.json({
           data: {
             account: {
-              organizations: [
-                {
-                  id: "org-1",
-                  channels: [
-                    { id: "ch-li", service: "linkedin", name: "DevBcn", isDisconnected: false },
-                    { id: "ch-ig", service: "instagram", name: "DevBcn IG", isDisconnected: true },
-                  ],
-                },
-              ],
+              organizations: [{ id: "org-1" }],
             },
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            channels: [
+              { id: "ch-li", service: "linkedin", name: "DevBcn", isDisconnected: false },
+              { id: "ch-ig", service: "instagram", name: "DevBcn IG", isDisconnected: true },
+            ],
           },
         })
       )
@@ -131,8 +133,11 @@ describe("Buffer GraphQL and upload client", () => {
       bufferAssetId: "asset-1",
     });
     expect(created.postId).toBe("post-ok");
-    const firstPayload = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as { variables: { input: { tagIds?: string[] } } };
+    const firstPayload = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+      variables: { input: { tagIds?: string[]; needsApproval?: boolean } };
+    };
     expect(firstPayload.variables.input.tagIds).toBeUndefined();
+    expect(firstPayload.variables.input.needsApproval).toBe(false);
 
     await expect(
       createBufferPost({
@@ -198,15 +203,13 @@ describe("Buffer GraphQL and upload client", () => {
   it("uses OrganizationId! scalar, rejects short prefix matches, and paginates queue lookups", async () => {
     const dirFetch = jest
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        Response.json({
-          data: { account: { organizations: [{ id: "org-1", channels: [{ id: "ch-tw", service: "twitter", name: "X", isDisconnected: false }] }] } },
-        })
-      )
+      .mockResolvedValueOnce(Response.json({ data: { account: { organizations: [{ id: "org-1" }] } } }))
+      .mockResolvedValueOnce(Response.json({ data: { channels: [{ id: "ch-tw", service: "twitter", name: "X", isDisconnected: false }] } }))
       .mockResolvedValueOnce(Response.json({ data: { tagsV2: { edges: [] } } }));
     globalThis.fetch = dirFetch;
     await fetchBufferDirectoryAndTags("org-1");
     expect(String(dirFetch.mock.calls[1]?.[1]?.body)).toContain("$organizationId: OrganizationId!");
+    expect(String(dirFetch.mock.calls[2]?.[1]?.body)).toContain("$organizationId: OrganizationId!");
 
     globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValueOnce(
       Response.json({

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import { downloadImageWithinLimit } from "@/lib/social-planner/flickr";
 import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -74,7 +75,17 @@ function extractUsageCounts(parsed: z.infer<typeof groqChoiceSchema>): { promptT
   return { promptTokens, completionTokens, totalTokens };
 }
 
+async function resolveVisionImageUrl(previewUrl: string): Promise<string> {
+  if (previewUrl.startsWith("data:")) {
+    return previewUrl;
+  }
+
+  const { buffer, contentType } = await downloadImageWithinLimit(previewUrl);
+  return `data:${contentType};base64,${buffer.toString("base64")}`;
+}
+
 async function requestGroqVision(apiKey: string, model: string, input: { previewUrl: string; title: string }): Promise<Response> {
+  const imageDataUrl = await resolveVisionImageUrl(input.previewUrl);
   return fetch(GROQ_CHAT_URL, {
     method: "POST",
     signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
@@ -95,7 +106,7 @@ async function requestGroqVision(apiKey: string, model: string, input: { preview
           role: "user",
           content: [
             { type: "text", text: `Evaluate this conference photo titled "${input.title}" for general promotional posts.` },
-            { type: "image_url", image_url: { url: input.previewUrl } },
+            { type: "image_url", image_url: { url: imageDataUrl } },
           ],
         },
       ],

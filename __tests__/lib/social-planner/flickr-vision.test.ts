@@ -49,8 +49,8 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
           JSON.stringify({
             stat: "ok",
             photoset: {
-              page: 1,
-              pages: 63,
+              page: "1",
+              pages: "63",
               total: "3112",
               photo: [
                 {
@@ -73,6 +73,9 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
     const result = await listFlickrPhotosForYear({ year: 2026, page: 1 });
 
     expect(result.source).toBe("photoset");
+    expect(result.page).toBe(1);
+    expect(result.pages).toBe(63);
+    expect(result.total).toBe(3112);
     expect(result.photosetId).toBe("set-day1");
     expect(result.photosetTitle).toBe("DevBcn 2026 - Day one");
     expect(result.availablePhotosets).toEqual([
@@ -194,27 +197,36 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
     ).rejects.toThrow(/2,000,000-byte bucket limit/);
   });
 
-  it("logs Groq Vision assessment for keep=false candidates", async () => {
-    globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  keep: false,
-                  has_sponsor_logo_warning: true,
-                  description: "Blurry booth closeup with 2026 sponsor banner.",
-                  tags: ["booth", "blurry"],
-                }),
-              },
-            },
-          ],
-          usage: { prompt_tokens: 400, completion_tokens: 50, total_tokens: 450 },
-        }),
-        { status: 200 }
+  it("logs Groq Vision assessment for keep=false candidates using base64 data URI", async () => {
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(Buffer.from([0xff, 0xd8, 0xff]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        })
       )
-    );
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    keep: false,
+                    has_sponsor_logo_warning: true,
+                    description: "Blurry booth closeup with 2026 sponsor banner.",
+                    tags: ["booth", "blurry"],
+                  }),
+                },
+              },
+            ],
+            usage: { prompt_tokens: 400, completion_tokens: 50, total_tokens: 450 },
+          }),
+          { status: 200 }
+        )
+      );
+    globalThis.fetch = fetchMock;
 
     const insertMock = jest.fn<(row: Record<string, unknown>) => Promise<{ error: null }>>(async () => ({ error: null }));
     const supabaseStub = {
@@ -229,6 +241,7 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
 
     expect(assessment.keep).toBe(false);
     expect(assessment.has_sponsor_logo_warning).toBe(true);
+    expect(String(fetchMock.mock.calls[1]?.[1]?.body)).toContain("data:image/jpeg;base64,");
     expect(insertMock).toHaveBeenCalledWith(
       expect.objectContaining({
         media_asset_id: "asset-1",
