@@ -43,7 +43,7 @@ export const generateCompositeImageSchema = z.object({
   baseAssetId: z.uuid(),
   milestoneSlug: z.string().trim().min(2).max(120),
   headline: z.string().trim().min(3).max(140),
-  datesLabel: z.string().trim().min(2).max(100),
+  datesLabel: z.string().trim().min(2).max(160).optional(),
   ctaText: z.string().trim().min(2).max(100),
 });
 

@@ -118,20 +118,20 @@ describe("MediaPoolView", () => {
     );
 
     expect(screen.queryByLabelText(/milestone key/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /dates & location/i })).not.toBeInTheDocument();
+    expect(screen.getByText("July 6–7, 2027 · World Trade Center, Barcelona")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Target Milestone"), { target: { value: "2027:ticket:early-bird:launch" } });
     fireEvent.click(screen.getByRole("button", { name: /generate ai composite/i }));
 
     await waitFor(() => {
-      expect(mockGenerateComposite).toHaveBeenCalledWith(
-        expect.objectContaining({
-          edition: "2027",
-          baseAssetId: "asset-flickr-1",
-          milestoneSlug: "2027:ticket:early-bird:launch",
-          headline: "DevBcn 2027 Early Bird Tickets (370€)",
-          datesLabel: "July 6–7, 2027 · Barcelona",
-        })
-      );
+      expect(mockGenerateComposite).toHaveBeenCalledWith({
+        edition: "2027",
+        baseAssetId: "asset-flickr-1",
+        milestoneSlug: "2027:ticket:early-bird:launch",
+        headline: "DevBcn 2027 Early Bird Tickets (370€)",
+        ctaText: "Get your ticket at devbcn.com",
+      });
       expect(onToast).toHaveBeenCalledWith("AI composite saved and backed up to Google Drive.");
       expect(onMutated).toHaveBeenCalledTimes(1);
     });
