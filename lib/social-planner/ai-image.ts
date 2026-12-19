@@ -218,7 +218,7 @@ export async function generateMilestoneComposite(
 
   const safeSlug = input.milestoneSlug.toLowerCase().replace(/[^a-z0-9:-]+/g, "-");
   const sourceRef = `${safeSlug}-${Date.now()}`;
-  const filename = `${sourceRef}.jpg`;
+  const filename = `${sourceRef.replaceAll(":", "-")}.jpg`;
   const storagePath = `${input.edition}/ai-composites/${filename}`;
 
   const { error: uploadError } = await supabase.storage.from("social_media_assets").upload(storagePath, jpegBuffer, {

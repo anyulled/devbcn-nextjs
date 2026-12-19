@@ -102,7 +102,7 @@ describe("MediaPoolView", () => {
     });
   });
 
-  it("submits AI composite generation using the active Flickr photo", async () => {
+  it("submits AI composite generation using the Target Milestone dropdown instead of a raw key input", async () => {
     mockGenerateComposite.mockResolvedValue({
       ok: true,
       value: { asset: ACTIVE_FLICKR, driveWarning: null },
@@ -117,6 +117,9 @@ describe("MediaPoolView", () => {
       <MediaPoolView edition="2027" defaultFlickrYear={2026} imageProvider="gemini" mediaAssets={[ACTIVE_FLICKR]} onToast={onToast} onMutated={onMutated} />
     );
 
+    expect(screen.queryByLabelText(/milestone key/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Target Milestone"), { target: { value: "2027:ticket:early-bird:launch" } });
     fireEvent.click(screen.getByRole("button", { name: /generate ai composite/i }));
 
     await waitFor(() => {
@@ -124,6 +127,8 @@ describe("MediaPoolView", () => {
         expect.objectContaining({
           edition: "2027",
           baseAssetId: "asset-flickr-1",
+          milestoneSlug: "2027:ticket:early-bird:launch",
+          headline: "DevBcn 2027 Early Bird Tickets (370€)",
           datesLabel: "July 6–7, 2027 · Barcelona",
         })
       );

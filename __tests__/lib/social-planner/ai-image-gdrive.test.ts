@@ -87,6 +87,18 @@ describe("Google Drive Shared Drive & AI composite image generation", () => {
 
     const insertedRow = buildCompositeMediaAssetRow();
     const supabaseStub = createCompositeSupabaseStub(insertedRow);
+    const uploadedPaths: string[] = [];
+    const originalStorageFrom = supabaseStub.storage.from.bind(supabaseStub.storage);
+    supabaseStub.storage.from = ((bucket: string) => {
+      const target = originalStorageFrom(bucket);
+      return {
+        ...target,
+        upload: async (pathValue: string, ...rest: unknown[]) => {
+          uploadedPaths.push(pathValue);
+          return (target.upload as (...args: unknown[]) => Promise<{ error: null }>)(pathValue, ...rest);
+        },
+      };
+    }) as typeof supabaseStub.storage.from;
 
     const { generateMilestoneComposite } = await import("@/lib/social-planner/ai-image");
     const outcome = await generateMilestoneComposite(supabaseStub, {
@@ -98,6 +110,9 @@ describe("Google Drive Shared Drive & AI composite image generation", () => {
       ctaText: "Submit now",
     });
 
+    expect(uploadedPaths).toHaveLength(1);
+    expect(uploadedPaths[0]).not.toContain(":");
+    expect(uploadedPaths[0]).toMatch(/^2027\/ai-composites\/2027-cfp-start-\d+\.jpg$/);
     expect(outcome.asset.assetKind).toBe("ai_composite");
     expect(outcome.asset.curationStatus).toBe("approved");
     expect(outcome.driveWarning).toContain("HTTP 503");

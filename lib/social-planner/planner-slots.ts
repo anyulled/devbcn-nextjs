@@ -1,3 +1,4 @@
+import { resolveMilestonePhaseKey } from "@/lib/shared/social-planner-milestones";
 import type { MediaAssetDto, PostCategory, TriggerType } from "@/lib/shared/social-planner-types";
 import { collectEditionMilestones } from "@/lib/social-planner/planner-dates";
 import type { ConfirmedSessionCandidate } from "@/lib/social-planner/sessionize-all";
@@ -57,9 +58,39 @@ function findNextOpenSlot(occupied: Set<string>, windowDates: string[], minDate:
   return null;
 }
 
-function pickMilestoneAsset(milestonePrefix: string, activeAssets: MediaAssetDto[], lruFlickr: MediaAssetDto[]): MediaAssetDto | null {
-  const composite = activeAssets.find((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(milestonePrefix));
-  return composite ?? lruFlickr[0] ?? null;
+function pickMilestoneAsset(phasePrefix: string, broadPrefix: string, activeAssets: MediaAssetDto[], lruFlickr: MediaAssetDto[]): MediaAssetDto | null {
+  const phaseComposite = activeAssets.find((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(phasePrefix));
+  if (phaseComposite) {
+    return phaseComposite;
+  }
+
+  const broadComposite = activeAssets.find((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(broadPrefix));
+  return broadComposite ?? lruFlickr[0] ?? null;
+}
+
+export function findMissingMilestonePhaseKeys(
+  ctx: Pick<SlotPlanningContext, "edition" | "todayStr" | "windowDates" | "existingTriggers" | "activeAssets">,
+  maxCount = 2
+): string[] {
+  const missing: string[] = [];
+  const seen = new Set<string>();
+
+  for (const milestone of collectEditionMilestones(ctx.edition, ctx.todayStr, ctx.windowDates)) {
+    if (missing.length >= maxCount || ctx.existingTriggers.has(milestone.triggerKey)) {
+      continue;
+    }
+
+    const phaseKey = resolveMilestonePhaseKey(ctx.edition, milestone.triggerType, milestone.entityId);
+    const hasPhaseComposite = ctx.activeAssets.some((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(phaseKey));
+    if (hasPhaseComposite || seen.has(phaseKey)) {
+      continue;
+    }
+
+    seen.add(phaseKey);
+    missing.push(phaseKey);
+  }
+
+  return missing;
 }
 
 function pickSpeakerAsset(sessionId: string, activeAssets: MediaAssetDto[]): MediaAssetDto | null {
@@ -84,11 +115,12 @@ function tryReserveSlot(ctx: SlotPlanningContext, spec: Omit<PlannedSlotSpec, "s
 
 function planMilestones(ctx: SlotPlanningContext): void {
   for (const milestone of collectEditionMilestones(ctx.edition, ctx.todayStr, ctx.windowDates)) {
-    const milestonePrefix =
+    const phasePrefix = resolveMilestonePhaseKey(ctx.edition, milestone.triggerType, milestone.entityId);
+    const broadPrefix =
       milestone.entityId === milestone.postCategory
         ? `${ctx.edition}:${milestone.postCategory}:`
-        : `${ctx.edition}:${milestone.postCategory}:${milestone.entityId}`;
-    const asset = pickMilestoneAsset(milestonePrefix, ctx.activeAssets, ctx.lruFlickr);
+        : `${ctx.edition}:${milestone.postCategory}:${milestone.entityId}:`;
+    const asset = pickMilestoneAsset(phasePrefix, broadPrefix, ctx.activeAssets, ctx.lruFlickr);
     if (!asset) continue;
     tryReserveSlot(
       ctx,

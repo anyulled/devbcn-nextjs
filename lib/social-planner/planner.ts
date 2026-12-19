@@ -1,11 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { findMilestoneCompositeOption, formatEditionDatesLabel } from "@/lib/shared/social-planner-milestones";
 import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { generateChannelCopy, type StyleExampleInput } from "@/lib/social-planner/ai-copy";
+import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
 import { mapChannelRow, mapMediaAssetRow, mapSettingsRow, type RawChannelRow, type RawMediaAssetRow, type RawSettingsRow } from "@/lib/social-planner/mappers";
 import { buildGeneralLookaheadDates, buildWeekdayWindow, madridSlotToUtcIso, toMadridCalendarDate } from "@/lib/social-planner/planner-dates";
 import {
   buildPrioritizedSlotPlan,
+  findMissingMilestonePhaseKeys,
   sortByLru,
   type PlannedSlotSpec,
   type PublishedSponsorRow,
@@ -247,6 +250,50 @@ async function persistSyncRunTerminalState(
   console.error("[Social Planner Sync] Failed to persist failed sync run state:", { runId, error });
 }
 
+async function ensureUpcomingMilestoneComposites(supabase: SupabaseClient, ctx: SlotPlanningContext): Promise<void> {
+  if (ctx.lruFlickr.length === 0) {
+    return;
+  }
+
+  const missingPhaseKeys = findMissingMilestonePhaseKeys(ctx, 2);
+  if (missingPhaseKeys.length === 0) {
+    return;
+  }
+
+  const datesLabel = formatEditionDatesLabel(ctx.edition);
+  const settled = await Promise.allSettled(
+    missingPhaseKeys.map(async (phaseKey, idx) => {
+      const option = findMilestoneCompositeOption(ctx.edition, phaseKey);
+      const base = ctx.lruFlickr[idx % ctx.lruFlickr.length];
+      const baseSourceUrl = base?.publicUrl ?? base?.remotePreviewUrl ?? null;
+      if (!option || !baseSourceUrl) {
+        return null;
+      }
+
+      try {
+        const generated = await generateMilestoneComposite(supabase, {
+          edition: ctx.edition,
+          baseSourceUrl,
+          milestoneSlug: phaseKey,
+          headline: option.defaultHeadline,
+          datesLabel,
+          ctaText: option.defaultCta,
+        });
+        return generated.asset;
+      } catch (error) {
+        console.error("[Social Planner Sync] Auto-generating milestone composite failed; falling back to Flickr photo:", { phaseKey, error });
+        return null;
+      }
+    })
+  );
+
+  for (const item of settled) {
+    if (item.status === "fulfilled" && item.value) {
+      ctx.activeAssets.push(item.value);
+    }
+  }
+}
+
 export async function runDailySocialSync(supabase: SupabaseClient, edition: string, runId?: string): Promise<SyncExecutionResult> {
   try {
     await promotePendingCoverMakerAssets(supabase, edition);
@@ -315,6 +362,7 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
       planned: [],
     };
 
+    await ensureUpcomingMilestoneComposites(supabase, ctx);
     const planned = buildPrioritizedSlotPlan(ctx, sponsorsRes.data ?? [], sessions);
     const totals = await executePlannedBatches(supabase, edition, planned, settings, enabledChannels, groupExamples(examplesRes.data ?? []));
 
