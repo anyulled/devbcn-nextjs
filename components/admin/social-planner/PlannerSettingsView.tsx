@@ -259,10 +259,6 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
 
         <div className="settings-form-grid">
           <div className="settings-field">
-            <label htmlFor="buffer-org-id">Buffer Organization ID</label>
-            <input id="buffer-org-id" value={bufferOrgId} onChange={(event) => setBufferOrgId(event.target.value)} placeholder="org_..." />
-          </div>
-          <div className="settings-field">
             <label htmlFor="slot-time-1">Weekday Slot 1 (Europe/Madrid)</label>
             <input id="slot-time-1" value={slotTimeOne} onChange={(event) => setSlotTimeOne(event.target.value)} />
           </div>

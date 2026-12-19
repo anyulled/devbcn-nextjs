@@ -114,6 +114,7 @@ describe("PlannerSettingsView", () => {
     render(<PlannerSettingsView settings={SETTINGS} channels={CHANNELS} onToast={onToast} onMutated={onMutated} />);
 
     expect(screen.getByText(/Unmapped Buffer categories.*cfp, sponsor, speaker, general/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/buffer organization id/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/buffer channel id/i)).not.toBeInTheDocument();
 
     const sponsorSelect = (await screen.findByLabelText("Buffer Tag (sponsor)")) as HTMLSelectElement;
@@ -136,6 +137,7 @@ describe("PlannerSettingsView", () => {
     await waitFor(() => expect(onToast).toHaveBeenCalledWith("Social planner settings saved."));
     expect(mockUpdateSettings).toHaveBeenCalledWith(
       expect.objectContaining({
+        bufferOrganizationId: "org-1",
         bufferTagMappings: { ticket: "tag-t1", cfp: "tag-cfp" },
       })
     );
