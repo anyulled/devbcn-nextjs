@@ -101,6 +101,8 @@ describe("PlannerSettingsView", () => {
     fireEvent.click(screen.getByRole("button", { name: /Sync Buffer Directory & History/i }));
     await waitFor(() => expect(onToast).toHaveBeenCalledWith("Synced Buffer organization org-1"));
     expect(screen.getByText(/Disconnected Buffer channels skipped.*DevBcn Old X/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Buffer Channel ID", { selector: "#channel-id-linkedin" }).tagName).toBe("SELECT");
+    expect(screen.getByLabelText("Buffer Channel ID", { selector: "#channel-id-instagram" }).tagName).toBe("INPUT");
 
     fireEvent.click(screen.getByRole("button", { name: "Save Settings" }));
     await waitFor(() => expect(onToast).toHaveBeenCalledWith("Social planner settings saved."));

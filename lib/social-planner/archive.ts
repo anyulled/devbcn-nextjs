@@ -164,31 +164,43 @@ function groupLinkedSlots(slotRows: LinkedSlotRow[]): Map<string, LinkedSlotRow[
   return byAssetId;
 }
 
-async function loadSweepInputs(supabase: SupabaseClient, clampedLimit: number) {
-  const [settingsRes, assetsRes] = await Promise.all([
-    supabase
-      .from("social_planner_settings")
-      .select("card_expiration_days, general_expiration_days")
-      .eq("id", 1)
-      .maybeSingle<{ card_expiration_days: number; general_expiration_days: number }>(),
-    supabase
-      .from("social_media_assets")
-      .select("*")
-      .eq("storage_status", "active")
-      .order("created_at", { ascending: true })
-      .limit(clampedLimit)
-      .returns<RawMediaAssetRow[]>(),
-  ]);
+const MAX_SCAN_PAGES = 20;
 
-  if (assetsRes.error) {
-    throw new Error(assetsRes.error.message);
+async function loadArchiveRetentionSettings(supabase: SupabaseClient): Promise<{ cardExpirationDays: number; generalExpirationDays: number }> {
+  const { data, error } = await supabase
+    .from("social_planner_settings")
+    .select("card_expiration_days, general_expiration_days")
+    .eq("id", 1)
+    .maybeSingle<{ card_expiration_days: number; general_expiration_days: number }>();
+
+  if (error) {
+    throw new Error(error.message);
   }
 
-  const assets = assetsRes.data ?? [];
-  if (assets.length === 0) {
-    return null;
+  return {
+    cardExpirationDays: data?.card_expiration_days ?? 30,
+    generalExpirationDays: data?.general_expiration_days ?? 180,
+  };
+}
+
+async function loadActiveAssetsPage(supabase: SupabaseClient, offset: number, pageSize: number): Promise<RawMediaAssetRow[]> {
+  const { data, error } = await supabase
+    .from("social_media_assets")
+    .select("*")
+    .eq("storage_status", "active")
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .range(offset, offset + pageSize - 1)
+    .returns<RawMediaAssetRow[]>();
+
+  if (error) {
+    throw new Error(error.message);
   }
 
+  return data ?? [];
+}
+
+async function loadLinkedSlotsByAssetId(supabase: SupabaseClient, assets: RawMediaAssetRow[]): Promise<Map<string, LinkedSlotRow[]>> {
   const { data: slotRows, error: slotError } = await supabase
     .from("social_campaign_slots")
     .select("media_asset_id, announced_at, posts:social_posts(status)")
@@ -202,12 +214,7 @@ async function loadSweepInputs(supabase: SupabaseClient, clampedLimit: number) {
     throw new Error(slotError.message);
   }
 
-  return {
-    assets,
-    cardExpirationDays: settingsRes.data?.card_expiration_days ?? 30,
-    generalExpirationDays: settingsRes.data?.general_expiration_days ?? 180,
-    slotsByAssetId: groupLinkedSlots(slotRows ?? []),
-  };
+  return groupLinkedSlots(slotRows ?? []);
 }
 
 function getErrorDetail(error: unknown): string {
@@ -222,44 +229,105 @@ function getErrorDetail(error: unknown): string {
   return "Unknown archival failure";
 }
 
+async function sweepEligibleAsset(
+  supabase: SupabaseClient,
+  asset: RawMediaAssetRow,
+  dryRun: boolean,
+  nowIso: string,
+  counts: { deleted: number; archived: number },
+  errors: string[]
+): Promise<void> {
+  try {
+    const outcome = await processExpiredAsset(supabase, asset, dryRun, nowIso);
+    if (outcome === "archived") counts.archived += 1;
+    else counts.deleted += 1;
+  } catch (error) {
+    errors.push(`${asset.id}: ${getErrorDetail(error)}`);
+  }
+}
+
+async function processArchivePages(
+  supabase: SupabaseClient,
+  context: {
+    page: number;
+    clampedLimit: number;
+    dryRun: boolean;
+    now: Date;
+    nowIso: string;
+    retention: { cardExpirationDays: number; generalExpirationDays: number };
+    processed: number;
+    counts: { scanned: number; deleted: number; archived: number; skipped: number };
+    errors: string[];
+  }
+): Promise<void> {
+  if (context.page >= MAX_SCAN_PAGES || context.processed >= context.clampedLimit) {
+    return;
+  }
+
+  const assets = await loadActiveAssetsPage(supabase, context.page * context.clampedLimit, context.clampedLimit);
+  if (assets.length === 0) {
+    return;
+  }
+
+  const slotsByAssetId = await loadLinkedSlotsByAssetId(supabase, assets);
+  const eligibleAssets: RawMediaAssetRow[] = [];
+  for (const asset of assets) {
+    context.counts.scanned += 1;
+    const linkedSlots = slotsByAssetId.get(asset.id) ?? [];
+    const eligible =
+      !isBlockedByActivePosts(linkedSlots) &&
+      isAssetRetentionExpired(asset, linkedSlots, context.retention.cardExpirationDays, context.retention.generalExpirationDays, context.now);
+
+    if (!eligible) {
+      context.counts.skipped += 1;
+      continue;
+    }
+
+    if (context.processed + eligibleAssets.length < context.clampedLimit) {
+      eligibleAssets.push(asset);
+    }
+  }
+
+  for (const asset of eligibleAssets) {
+    await sweepEligibleAsset(supabase, asset, context.dryRun, context.nowIso, context.counts, context.errors);
+  }
+
+  if (assets.length < context.clampedLimit) {
+    return;
+  }
+
+  await processArchivePages(supabase, {
+    ...context,
+    page: context.page + 1,
+    processed: context.processed + eligibleAssets.length,
+  });
+}
+
 export async function runStorageLifecycleSweep(
   supabase: SupabaseClient,
   options: { dryRun: boolean; limit: number; now?: Date }
 ): Promise<StorageArchiveSummary> {
   const now = options.now ?? new Date();
-  const nowIso = now.toISOString();
   const clampedLimit = Math.min(100, Math.max(1, Math.floor(options.limit)));
-  const loaded = await loadSweepInputs(supabase, clampedLimit);
-
-  if (!loaded) {
-    return { dryRun: options.dryRun, scanned: 0, deleted: 0, archived: 0, skipped: 0, errors: [] };
-  }
-
-  const counts = { deleted: 0, archived: 0, skipped: 0 };
+  const retention = await loadArchiveRetentionSettings(supabase);
+  const counts = { scanned: 0, deleted: 0, archived: 0, skipped: 0 };
   const errors: string[] = [];
 
-  for (const asset of loaded.assets) {
-    const linkedSlots = loaded.slotsByAssetId.get(asset.id) ?? [];
-    const eligible =
-      !isBlockedByActivePosts(linkedSlots) && isAssetRetentionExpired(asset, linkedSlots, loaded.cardExpirationDays, loaded.generalExpirationDays, now);
-
-    if (!eligible) {
-      counts.skipped += 1;
-      continue;
-    }
-
-    try {
-      const outcome = await processExpiredAsset(supabase, asset, options.dryRun, nowIso);
-      if (outcome === "archived") counts.archived += 1;
-      else counts.deleted += 1;
-    } catch (error) {
-      errors.push(`${asset.id}: ${getErrorDetail(error)}`);
-    }
-  }
+  await processArchivePages(supabase, {
+    page: 0,
+    clampedLimit,
+    dryRun: options.dryRun,
+    now,
+    nowIso: now.toISOString(),
+    retention,
+    processed: 0,
+    counts,
+    errors,
+  });
 
   return {
     dryRun: options.dryRun,
-    scanned: loaded.assets.length,
+    scanned: counts.scanned,
     deleted: counts.deleted,
     archived: counts.archived,
     skipped: counts.skipped,

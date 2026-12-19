@@ -223,7 +223,7 @@ describe("post and settings Server Actions", () => {
         if (table === "social_planner_settings") {
           return {
             select: () => chainWith({ buffer_organization_id: null, buffer_tag_mappings: { cfp: "tag-cfp" } }),
-            update: () => chainWith(null),
+            update: () => chainWith({ id: POST_UUID }),
           };
         }
         if (table === "social_channel_settings") {
@@ -241,7 +241,7 @@ describe("post and settings Server Actions", () => {
                   verified_at: null,
                 },
               ]),
-            update: () => chainWith(null),
+            update: () => chainWith({ id: POST_UUID }),
           };
         }
         if (table === "social_style_examples") {
@@ -322,7 +322,7 @@ describe("post and settings Server Actions", () => {
       from: jest.fn(() => ({
         select: (cols: string) =>
           cols === "status" ? chainWith([{ status: "discarded" }]) : chainWith({ id: POST_UUID, campaign_slot_id: SLOT_UUID, status: "pending_review" }),
-        update: () => chainWith(null),
+        update: () => chainWith({ id: POST_UUID }),
       })),
     } as unknown as SupabaseClient);
 

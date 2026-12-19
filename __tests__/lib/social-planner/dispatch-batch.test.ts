@@ -54,7 +54,7 @@ describe("dispatch batch approval and queue reconciliation", () => {
               },
               update: (payload: Record<string, unknown>) => {
                 postUpdates.push(payload);
-                return createChain({ data: null });
+                return createChain({ data: { id: "post-uncertain" } });
               },
             };
           }

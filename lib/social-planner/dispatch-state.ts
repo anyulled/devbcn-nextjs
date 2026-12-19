@@ -29,6 +29,7 @@ export interface RawDispatchPostRow {
   due_at: string;
   buffer_channel_id: string | null;
   buffer_post_id: string | null;
+  scheduling_started_at?: string | null;
 }
 
 export interface EffectiveDueResult {

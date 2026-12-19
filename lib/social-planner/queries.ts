@@ -62,35 +62,68 @@ async function loadProviderMetrics(supabase: SupabaseClient) {
 }
 
 export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition: string): Promise<PlannerSnapshot> {
-  const [fallbackAiProvider, imageProvider, settingsRes, channelsRes, slotsRes, mediaRes, sponsorsRes, syncRunRes, metrics] = await Promise.all([
-    resolveFlagProvider(socialPlannerFallbackAiProvider, "socialPlannerFallbackAiProvider"),
-    resolveFlagProvider(socialPlannerImageProvider, "socialPlannerImageProvider"),
-    supabase.from("social_planner_settings").select("*").eq("id", 1).maybeSingle<RawSettingsRow>(),
-    supabase.from("social_channel_settings").select("*").order("network", { ascending: true }).returns<RawChannelRow[]>(),
-    supabase
-      .from("social_campaign_slots")
-      .select("*, media_asset:social_media_assets(*), posts:social_posts(*)")
-      .eq("edition", edition)
-      .order("scheduled_date", { ascending: true })
-      .order("slot_index", { ascending: true })
-      .limit(120)
-      .returns<RawCampaignSlotRow[]>(),
-    supabase.from("social_media_assets").select("*").eq("edition", edition).order("created_at", { ascending: false }).limit(100).returns<RawMediaAssetRow[]>(),
-    supabase.from("sponsors").select("id, name").eq("edition", edition).eq("status", "published").returns<Array<{ id: string; name: string }>>(),
-    supabase
-      .from("social_sync_runs")
-      .select("id, edition, trigger_source, status, slots_created, posts_created, error_message, started_at, finished_at")
-      .eq("edition", edition)
-      .order("started_at", { ascending: false })
-      .limit(1)
-      .maybeSingle<RawSyncRunRow>(),
-    loadProviderMetrics(supabase),
-  ]);
+  const [fallbackAiProvider, imageProvider, settingsRes, channelsRes, actionableSlotsRes, recentSlotsRes, mediaRes, sponsorsRes, syncRunRes, metrics] =
+    await Promise.all([
+      resolveFlagProvider(socialPlannerFallbackAiProvider, "socialPlannerFallbackAiProvider"),
+      resolveFlagProvider(socialPlannerImageProvider, "socialPlannerImageProvider"),
+      supabase.from("social_planner_settings").select("*").eq("id", 1).maybeSingle<RawSettingsRow>(),
+      supabase.from("social_channel_settings").select("*").order("network", { ascending: true }).returns<RawChannelRow[]>(),
+      supabase
+        .from("social_campaign_slots")
+        .select("*, media_asset:social_media_assets(*), posts:social_posts(*)")
+        .eq("edition", edition)
+        .in("status", ["pending_review", "partially_scheduled"])
+        .order("scheduled_date", { ascending: true })
+        .order("slot_index", { ascending: true })
+        .limit(120)
+        .returns<RawCampaignSlotRow[]>(),
+      supabase
+        .from("social_campaign_slots")
+        .select("*, media_asset:social_media_assets(*), posts:social_posts(*)")
+        .eq("edition", edition)
+        .neq("status", "discarded")
+        .order("scheduled_date", { ascending: false })
+        .order("slot_index", { ascending: false })
+        .limit(120)
+        .returns<RawCampaignSlotRow[]>(),
+      supabase
+        .from("social_media_assets")
+        .select("*")
+        .eq("edition", edition)
+        .order("created_at", { ascending: false })
+        .limit(100)
+        .returns<RawMediaAssetRow[]>(),
+      supabase.from("sponsors").select("id, name").eq("edition", edition).eq("status", "published").returns<Array<{ id: string; name: string }>>(),
+      supabase
+        .from("social_sync_runs")
+        .select("id, edition, trigger_source, status, slots_created, posts_created, error_message, started_at, finished_at")
+        .eq("edition", edition)
+        .order("started_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<RawSyncRunRow>(),
+      loadProviderMetrics(supabase),
+    ]);
 
-  const errors = [settingsRes.error, channelsRes.error, slotsRes.error, mediaRes.error, sponsorsRes.error, syncRunRes.error].filter(Boolean);
+  const errors = [
+    settingsRes.error,
+    channelsRes.error,
+    actionableSlotsRes.error,
+    recentSlotsRes.error,
+    mediaRes.error,
+    sponsorsRes.error,
+    syncRunRes.error,
+  ].filter(Boolean);
   if (errors.length > 0) {
     console.error("[Social Planner] Snapshot query warnings:", errors);
   }
+
+  const slotById = new Map<string, RawCampaignSlotRow>();
+  for (const row of [...(actionableSlotsRes.data ?? []), ...(recentSlotsRes.data ?? [])]) {
+    slotById.set(row.id, row);
+  }
+  const mergedSlots = Array.from(slotById.values()).sort((a, b) =>
+    a.scheduled_date !== b.scheduled_date ? a.scheduled_date.localeCompare(b.scheduled_date) : a.slot_index - b.slot_index
+  );
 
   const mediaAssets = (mediaRes.data ?? []).map(mapMediaAssetRow);
   const readySponsorIds = new Set(
@@ -113,7 +146,7 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
     imageProvider,
     settings: mapSettingsRow(settingsRes.data ?? null),
     channels: (channelsRes.data ?? []).map(mapChannelRow),
-    slots: (slotsRes.data ?? []).map(mapCampaignSlotRow),
+    slots: mergedSlots.map(mapCampaignSlotRow),
     mediaAssets,
     missingAssets,
     metrics,

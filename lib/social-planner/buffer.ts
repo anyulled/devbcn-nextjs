@@ -1,14 +1,15 @@
 import { z } from "zod";
 
 import type { SocialNetwork } from "@/lib/shared/social-planner-types";
-import { BufferRejectedError, fetchBufferJson, getBufferApiKey, isAssetFailureMessage } from "@/lib/social-planner/buffer-upload";
+import { BufferRejectedError, BufferUncertainResultError, fetchBufferJson, getBufferApiKey, isAssetFailureMessage } from "@/lib/social-planner/buffer-upload";
 
-export { BufferRejectedError };
-export { BufferUncertainResultError, uploadBufferMediaFromUrl } from "@/lib/social-planner/buffer-upload";
+export { BufferRejectedError, BufferUncertainResultError };
+export { uploadBufferMediaFromUrl } from "@/lib/social-planner/buffer-upload";
 
 const BUFFER_GRAPHQL_URL = "https://api.buffer.com";
 const DUE_AT_TOLERANCE_MS = 5 * 60_000;
 const MIN_MATCH_OVERLAP = 0.85;
+const MAX_QUEUE_PAGES = 10;
 
 export interface BufferChannelSummary {
   id: string;
@@ -111,6 +112,12 @@ const postsQuerySchema = z.object({
           })
         )
         .default([]),
+      pageInfo: z
+        .object({
+          hasNextPage: z.boolean().default(false),
+          endCursor: z.string().nullable().optional(),
+        })
+        .optional(),
     }),
   }),
 });
@@ -200,7 +207,7 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
   const tagEntries = await Promise.all(
     targetOrgIds.map(async (organizationId) => {
       const rawTags = await executeBufferGraphQl(
-        `query BufferTags($organizationId: ID!) {
+        `query BufferTags($organizationId: OrganizationId!) {
           tagsV2(first: 50, input: { organizationId: $organizationId }) {
             edges { node { id name color } }
           }
@@ -302,33 +309,54 @@ function computeTokenOverlapScore(expected: string, candidate: string): number {
     return 0;
   }
 
-  if (expected === candidate || candidate.startsWith(expected) || expected.startsWith(candidate)) {
+  if (expected === candidate) {
     return 1;
   }
 
   const expectedTokens = expected.split(" ").filter(Boolean);
-  const candidateTokenSet = new Set(candidate.split(" ").filter(Boolean));
-  if (expectedTokens.length === 0) {
+  const candidateTokens = candidate.split(" ").filter(Boolean);
+  if (expectedTokens.length === 0 || candidateTokens.length === 0) {
     return 0;
   }
 
-  const matchedCount = expectedTokens.filter((token) => candidateTokenSet.has(token)).length;
-  return matchedCount / expectedTokens.length;
+  const candidateTokenSet = new Set(candidateTokens);
+  const expectedTokenSet = new Set(expectedTokens);
+  const expectedHits = expectedTokens.filter((token) => candidateTokenSet.has(token)).length;
+  const candidateHits = candidateTokens.filter((token) => expectedTokenSet.has(token)).length;
+  return Math.min(expectedHits / expectedTokens.length, candidateHits / candidateTokens.length);
 }
 
-export async function findMatchingQueuePost(input: {
-  organizationId: string;
-  channelId: string;
-  text: string;
-  dueAt: string;
-}): Promise<BufferQueuePost | null> {
+function isMatchingQueueCandidate(node: BufferQueuePost, targetNormalized: string, targetTimeMs: number): boolean {
+  if (!node.dueAt) {
+    return false;
+  }
+
+  const timeDiffMs = Math.abs(new Date(node.dueAt).getTime() - targetTimeMs);
+  if (Number.isNaN(timeDiffMs) || timeDiffMs > DUE_AT_TOLERANCE_MS) {
+    return false;
+  }
+
+  return computeTokenOverlapScore(targetNormalized, normalizeTextForMatching(node.text)) >= MIN_MATCH_OVERLAP;
+}
+
+async function searchQueuePages(
+  input: { organizationId: string; channelId: string; targetNormalized: string; targetTimeMs: number },
+  page: number,
+  after: string | null
+): Promise<BufferQueuePost | null> {
+  if (page >= MAX_QUEUE_PAGES) {
+    throw new BufferUncertainResultError("Buffer queue search exceeded pagination limit; cannot confirm post is absent");
+  }
+
   const rawPosts = await executeBufferGraphQl(
-    `query BufferQueueLookup($input: PostsInput!) {
-      posts(first: 50, input: $input) {
+    `query BufferQueueLookup($input: PostsInput!, $after: String) {
+      posts(first: 50, after: $after, input: $input) {
         edges { node { id text dueAt channelId } }
+        pageInfo { hasNextPage endCursor }
       }
     }`,
     {
+      after,
       input: {
         organizationId: input.organizationId,
         filter: {
@@ -340,23 +368,32 @@ export async function findMatchingQueuePost(input: {
   );
 
   const parsed = postsQuerySchema.parse(rawPosts);
-  const targetNormalized = normalizeTextForMatching(input.text);
-  const targetTimeMs = new Date(input.dueAt).getTime();
+  const match = parsed.data.posts.edges.map((edge) => edge.node).find((node) => isMatchingQueueCandidate(node, input.targetNormalized, input.targetTimeMs));
+  if (match) {
+    return match;
+  }
 
-  return (
-    parsed.data.posts.edges
-      .map((edge) => edge.node)
-      .find((node) => {
-        if (!node.dueAt) {
-          return false;
-        }
+  const pageInfo = parsed.data.posts.pageInfo;
+  if (!pageInfo?.hasNextPage) {
+    return null;
+  }
 
-        const timeDiffMs = Math.abs(new Date(node.dueAt).getTime() - targetTimeMs);
-        if (Number.isNaN(timeDiffMs) || timeDiffMs > DUE_AT_TOLERANCE_MS) {
-          return false;
-        }
+  if (!pageInfo.endCursor || pageInfo.endCursor === after) {
+    throw new BufferUncertainResultError("Buffer queue search returned incomplete pagination cursor");
+  }
 
-        return computeTokenOverlapScore(targetNormalized, normalizeTextForMatching(node.text)) >= MIN_MATCH_OVERLAP;
-      }) ?? null
+  return searchQueuePages(input, page + 1, pageInfo.endCursor);
+}
+
+export function findMatchingQueuePost(input: { organizationId: string; channelId: string; text: string; dueAt: string }): Promise<BufferQueuePost | null> {
+  return searchQueuePages(
+    {
+      organizationId: input.organizationId,
+      channelId: input.channelId,
+      targetNormalized: normalizeTextForMatching(input.text),
+      targetTimeMs: new Date(input.dueAt).getTime(),
+    },
+    0,
+    null
   );
 }

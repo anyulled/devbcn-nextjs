@@ -7,10 +7,15 @@ export interface SessionizeAllSession extends Omit<Talk, "speakers" | "categorie
   room?: string;
 }
 
+export interface SessionizeAllCategory extends Omit<Category, "categoryItems"> {
+  items?: Category["categoryItems"];
+  categoryItems?: Category["categoryItems"];
+}
+
 export interface SessionizeAllPayload {
   sessions: SessionizeAllSession[];
   speakers: Speaker[];
-  categories: Category[];
+  categories: SessionizeAllCategory[];
 }
 
 export interface ConfirmedSessionCandidate {
@@ -26,10 +31,10 @@ function extractSpeakerHandles(speaker: Speaker): string[] {
   return (speaker.links ?? []).map((link) => `${link.linkType}: ${link.url}`);
 }
 
-function buildCategoryItemMap(categories: Category[]): Map<number, string> {
+function buildCategoryItemMap(categories: SessionizeAllCategory[]): Map<number, string> {
   const map = new Map<number, string>();
   for (const category of categories) {
-    for (const item of category.categoryItems) {
+    for (const item of category.items ?? category.categoryItems ?? []) {
       map.set(item.id, item.name);
     }
   }

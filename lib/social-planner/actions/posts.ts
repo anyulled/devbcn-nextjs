@@ -107,14 +107,51 @@ export async function discardPostAction(rawInput: { postId: string }): Promise<A
     return { ok: false, error: `Cannot discard a post with status ${existing.status}` };
   }
 
-  const { error: updateError } = await supabase.from("social_posts").update({ status: "discarded" }).eq("id", existing.id);
+  const { data: discarded, error: updateError } = await supabase
+    .from("social_posts")
+    .update({ status: "discarded" })
+    .eq("id", existing.id)
+    .in("status", ["pending_review", "failed"])
+    .select("id")
+    .maybeSingle<{ id: string }>();
+
   if (updateError) {
     return { ok: false, error: updateError.message };
+  }
+
+  if (!discarded) {
+    return { ok: false, error: "Conflict: post status changed concurrently" };
   }
 
   await rollUpSlotStatus(supabase, existing.campaign_slot_id);
   revalidatePath("/admin/social-planner");
   return { ok: true, value: { postId: existing.id }, message: "Channel draft discarded." };
+}
+
+async function discardPendingChildrenAndCheckLocks(supabase: SupabaseClient, slotId: string): Promise<string | null> {
+  const { error: postsUpdateError } = await supabase
+    .from("social_posts")
+    .update({ status: "discarded" })
+    .eq("campaign_slot_id", slotId)
+    .in("status", ["pending_review", "failed"]);
+  if (postsUpdateError) {
+    return postsUpdateError.message;
+  }
+
+  const { data: concurrentLocked, error: lockedCheckError } = await supabase
+    .from("social_posts")
+    .select("id")
+    .eq("campaign_slot_id", slotId)
+    .in("status", ["scheduled", "scheduling", "needs_reconciliation"])
+    .limit(1)
+    .returns<Array<{ id: string }>>();
+
+  if (lockedCheckError || (concurrentLocked ?? []).length > 0) {
+    await rollUpSlotStatus(supabase, slotId);
+    return lockedCheckError?.message ?? "Conflict: a channel post was claimed concurrently";
+  }
+
+  return null;
 }
 
 export async function discardSlotAction(rawInput: { slotId: string }): Promise<ActionResult<{ slotId: string }>> {
@@ -144,9 +181,9 @@ export async function discardSlotAction(rawInput: { slotId: string }): Promise<A
     return { ok: false, error: `Conflict: cannot discard slot while a child post is in status ${lockedPost.status}` };
   }
 
-  const { error: postsUpdateError } = await supabase.from("social_posts").update({ status: "discarded" }).eq("campaign_slot_id", parsed.data.slotId);
-  if (postsUpdateError) {
-    return { ok: false, error: postsUpdateError.message };
+  const childDiscardError = await discardPendingChildrenAndCheckLocks(supabase, parsed.data.slotId);
+  if (childDiscardError) {
+    return { ok: false, error: childDiscardError };
   }
 
   const { error: slotUpdateError } = await supabase
