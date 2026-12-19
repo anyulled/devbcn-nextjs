@@ -126,7 +126,7 @@ describe("sessionize-all & sync actions", () => {
               categories: [],
             },
           ],
-          categories: [{ id: 1, name: "Track", sort: 1, categoryItems: [{ id: 99, name: "AI & ML" }] }],
+          categories: [{ id: 1, title: "Track", sort: 1, items: [{ id: 99, name: "AI & ML" }] }],
         }),
         { status: 200 }
       )

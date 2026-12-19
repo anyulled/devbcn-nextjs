@@ -94,54 +94,62 @@ async function createSlotWithDrafts(
     throw new Error(slotError?.message ?? "Failed to insert campaign slot");
   }
 
-  const generation = await generateChannelCopy(supabase, {
-    campaignSlotId: slotRow.id,
-    edition,
-    postCategory: spec.postCategory,
-    globalSystemPrompt: settings.globalSystemPrompt,
-    channels,
-    factsSnapshot: spec.factsSnapshot,
-    styleExamples: examplesByCategory.get(spec.postCategory) ?? [],
-  });
+  try {
+    const generation = await generateChannelCopy(supabase, {
+      campaignSlotId: slotRow.id,
+      edition,
+      postCategory: spec.postCategory,
+      globalSystemPrompt: settings.globalSystemPrompt,
+      channels,
+      factsSnapshot: spec.factsSnapshot,
+      styleExamples: examplesByCategory.get(spec.postCategory) ?? [],
+    });
 
-  const hhmm = settings.weekdaySlotTimes.at(spec.slotIndex - 1) ?? "10:00";
-  const dueAt = madridSlotToUtcIso(spec.scheduledDate, hhmm);
-  const bufferTagId = getTagForCategory(settings, spec.postCategory);
+    const hhmm = settings.weekdaySlotTimes.at(spec.slotIndex - 1) ?? "10:00";
+    const dueAt = madridSlotToUtcIso(spec.scheduledDate, hhmm);
+    const bufferTagId = getTagForCategory(settings, spec.postCategory);
 
-  const postRows = channels.map((channel) => {
-    const content = generation.copies.get(channel.network) ?? "";
-    return {
-      campaign_slot_id: slotRow.id,
-      network: channel.network,
-      status: "pending_review",
-      generated_content: content,
-      content,
-      was_edited: false,
-      generation_provider: generation.provider,
-      generation_model: generation.model,
-      due_at: dueAt,
-      buffer_channel_id: channel.bufferChannelId,
-      buffer_tag_id: bufferTagId,
-    };
-  });
+    const postRows = channels.map((channel) => {
+      const content = generation.copies.get(channel.network) ?? "";
+      return {
+        campaign_slot_id: slotRow.id,
+        network: channel.network,
+        status: "pending_review",
+        generated_content: content,
+        content,
+        was_edited: false,
+        generation_provider: generation.provider,
+        generation_model: generation.model,
+        due_at: dueAt,
+        buffer_channel_id: channel.bufferChannelId,
+        buffer_tag_id: bufferTagId,
+      };
+    });
 
-  const { data: insertedPosts, error: postsError } = await supabase
-    .from("social_posts")
-    .insert(postRows)
-    .select("id, network")
-    .returns<Array<{ id: string; network: SocialNetwork }>>();
+    const { data: insertedPosts, error: postsError } = await supabase
+      .from("social_posts")
+      .insert(postRows)
+      .select("id, network")
+      .returns<Array<{ id: string; network: SocialNetwork }>>();
 
-  if (postsError) {
-    throw new Error(postsError.message);
+    if (postsError) {
+      throw new Error(postsError.message);
+    }
+
+    const logUpdates = (insertedPosts ?? []).flatMap((insertedPost) => {
+      const logId = generation.logIds.get(insertedPost.network);
+      return logId ? [supabase.from("social_llm_generation_logs").update({ post_id: insertedPost.id }).eq("id", logId)] : [];
+    });
+    await Promise.all(logUpdates);
+
+    return (insertedPosts ?? []).length;
+  } catch (error) {
+    const { error: rollbackError } = await supabase.from("social_campaign_slots").delete().eq("id", slotRow.id);
+    if (rollbackError) {
+      console.error("[Social Planner Sync] Failed to roll back empty campaign slot:", { slotId: slotRow.id, rollbackError });
+    }
+    throw error;
   }
-
-  const logUpdates = (insertedPosts ?? []).flatMap((insertedPost) => {
-    const logId = generation.logIds.get(insertedPost.network);
-    return logId ? [supabase.from("social_llm_generation_logs").update({ post_id: insertedPost.id }).eq("id", logId)] : [];
-  });
-  await Promise.all(logUpdates);
-
-  return (insertedPosts ?? []).length;
 }
 
 function buildSlotIndexes(
@@ -202,6 +210,27 @@ async function executePlannedBatches(
   }
 
   return totals;
+}
+
+async function persistSyncRunTerminalState(
+  supabase: SupabaseClient,
+  runId: string,
+  payload: { status: "completed"; slots_created: number; posts_created: number } | { status: "failed"; error_message: string }
+): Promise<void> {
+  const { error } = await supabase
+    .from("social_sync_runs")
+    .update({ ...payload, finished_at: new Date().toISOString() })
+    .eq("id", runId);
+
+  if (!error) {
+    return;
+  }
+
+  if (payload.status === "completed") {
+    throw new Error(`Failed to persist completed sync run state: ${error.message}`);
+  }
+
+  console.error("[Social Planner Sync] Failed to persist failed sync run state:", { runId, error });
 }
 
 export async function runDailySocialSync(supabase: SupabaseClient, edition: string, runId?: string): Promise<SyncExecutionResult> {
@@ -267,29 +296,21 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
     const totals = await executePlannedBatches(supabase, edition, planned, settings, enabledChannels, groupExamples(examplesRes.data ?? []));
 
     if (runId) {
-      await supabase
-        .from("social_sync_runs")
-        .update({
-          status: "completed",
-          slots_created: totals.slotsCreated,
-          posts_created: totals.postsCreated,
-          finished_at: new Date().toISOString(),
-        })
-        .eq("id", runId);
+      await persistSyncRunTerminalState(supabase, runId, {
+        status: "completed",
+        slots_created: totals.slotsCreated,
+        posts_created: totals.postsCreated,
+      });
     }
 
     return totals;
   } catch (error) {
     console.error("[Social Planner Sync] Sync run failed:", error);
     if (runId) {
-      await supabase
-        .from("social_sync_runs")
-        .update({
-          status: "failed",
-          error_message: error instanceof Error ? error.message : "Sync run failed",
-          finished_at: new Date().toISOString(),
-        })
-        .eq("id", runId);
+      await persistSyncRunTerminalState(supabase, runId, {
+        status: "failed",
+        error_message: error instanceof Error ? error.message : "Sync run failed",
+      });
     }
     throw error;
   }

@@ -164,7 +164,10 @@ describe("ReviewQueueView", () => {
     render(<ReviewQueueView slots={SLOTS} channels={CHANNELS} mediaAssets={MEDIA} onToast={onToast} onMutated={onMutated} />);
 
     const textarea = screen.getByLabelText("Copy for twitter");
+    const batchButton = screen.getAllByRole("button", { name: /Approve All Enabled/i })[0];
+    expect(batchButton).toBeEnabled();
     fireEvent.change(textarea, { target: { value: "Updated tweet for sponsor!" } });
+    expect(batchButton).toBeDisabled();
     expect(screen.getByText("26 / 280")).toBeInTheDocument();
     expect(screen.getByText("Edited")).toBeInTheDocument();
 

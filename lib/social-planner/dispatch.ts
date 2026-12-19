@@ -2,7 +2,10 @@ import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { MediaAssetDto } from "@/lib/shared/social-planner-types";
-import { BufferRejectedError, BufferUncertainResultError, createBufferPost, findMatchingQueuePost } from "@/lib/social-planner/buffer";
+import { BufferRejectedError, BufferUncertainResultError, createBufferPost } from "@/lib/social-planner/buffer";
+import { reconcileStaleLeaseIfNeeded } from "@/lib/social-planner/dispatch-reconcile";
+
+export { reconcilePostWithBuffer, type ReconcileOutcome } from "@/lib/social-planner/dispatch-reconcile";
 import {
   computeEffectiveDueAt,
   ensureSlotBufferAsset,
@@ -31,12 +34,6 @@ export interface ApproveSlotOutcome {
   failedErrors: Array<{ postId: string; message: string }>;
   needsReconciliationIds: string[];
   dueAtAdvanced: boolean;
-}
-
-export interface ReconcileOutcome {
-  postId: string;
-  outcome: "scheduled" | "failed";
-  bufferPostId: string | null;
 }
 
 async function claimPostForScheduling(
@@ -138,7 +135,7 @@ async function finalizeSuccessfulDispatch(
   }
 ): Promise<void> {
   const confirmedAt = new Date().toISOString();
-  await supabase
+  const { data: confirmed, error: confirmError } = await supabase
     .from("social_posts")
     .update({
       status: "scheduled",
@@ -151,7 +148,13 @@ async function finalizeSuccessfulDispatch(
     })
     .eq("id", input.postId)
     .eq("status", "scheduling")
-    .eq("scheduling_attempt_id", input.attemptId);
+    .eq("scheduling_attempt_id", input.attemptId)
+    .select("id")
+    .maybeSingle<{ id: string }>();
+
+  if (confirmError || !confirmed) {
+    throw new BufferUncertainResultError(confirmError?.message ?? "Failed to persist scheduled Buffer post confirmation");
+  }
 
   if (!input.slot.announced_at) {
     await supabase.from("social_campaign_slots").update({ announced_at: confirmedAt }).eq("id", input.slot.id);
@@ -177,12 +180,16 @@ async function recordDispatchFailure(supabase: SupabaseClient, input: { postId: 
   const nextStatus = input.error instanceof BufferRejectedError ? "failed" : "needs_reconciliation";
   const message = input.error instanceof Error ? input.error.message : "Buffer dispatch failed";
 
-  await supabase
+  const { error: updateError } = await supabase
     .from("social_posts")
     .update({ status: nextStatus, last_error: message })
     .eq("id", input.postId)
     .eq("status", "scheduling")
     .eq("scheduling_attempt_id", input.attemptId);
+
+  if (updateError) {
+    console.error("[Dispatch] Failed to persist post dispatch failure state:", updateError);
+  }
 
   await rollUpSlotStatus(supabase, input.slotId);
   throw input.error instanceof Error ? input.error : new BufferUncertainResultError(message);
@@ -240,6 +247,11 @@ export async function approveAndSchedulePost(
   const now = input.now ?? new Date();
   const context = await loadPostDispatchContext(supabase, input.postId);
   const { organizationId, channelId, finalContent } = assertPostApprovalPrereqs(context, input.contentOverride);
+  const reconciled = await reconcileStaleLeaseIfNeeded(supabase, context, { approvedBy: input.approvedBy, organizationId, channelId, now });
+  if (reconciled) {
+    return reconciled;
+  }
+
   const effectiveDue = await resolveScheduleTiming(supabase, context, now, input.dueAtOverride);
 
   const attemptId = crypto.randomUUID();
@@ -358,62 +370,4 @@ export async function approveAndScheduleSlot(supabase: SupabaseClient, input: { 
   });
 
   return { slotId: input.slotId, scheduledIds, failedErrors, needsReconciliationIds, dueAtAdvanced };
-}
-
-export async function reconcilePostWithBuffer(supabase: SupabaseClient, input: { postId: string; approvedBy: string | null }): Promise<ReconcileOutcome> {
-  const context = await loadPostDispatchContext(supabase, input.postId);
-  if (context.post.status !== "needs_reconciliation") {
-    throw new Error("Only posts awaiting reconciliation can be checked against Buffer");
-  }
-
-  const channelId = context.post.buffer_channel_id ?? context.channel.bufferChannelId;
-  if (!context.settings.bufferOrganizationId || !channelId) {
-    throw new Error("Buffer organization and channel ID are required to reconcile");
-  }
-
-  const match = await findMatchingQueuePost({
-    organizationId: context.settings.bufferOrganizationId,
-    channelId,
-    text: context.post.content,
-    dueAt: context.post.due_at,
-  });
-
-  if (!match) {
-    await supabase
-      .from("social_posts")
-      .update({ status: "failed", last_error: "Not found in Buffer queue; safe to retry approval." })
-      .eq("id", context.post.id);
-    await rollUpSlotStatus(supabase, context.slot.id);
-    return { postId: context.post.id, outcome: "failed", bufferPostId: null };
-  }
-
-  const nowIso = new Date().toISOString();
-  await supabase
-    .from("social_posts")
-    .update({
-      status: "scheduled",
-      buffer_post_id: match.id,
-      scheduled_at: nowIso,
-      approved_by: input.approvedBy,
-      approved_at: nowIso,
-      last_error: null,
-    })
-    .eq("id", context.post.id);
-
-  if (!context.slot.announced_at) {
-    await supabase.from("social_campaign_slots").update({ announced_at: nowIso }).eq("id", context.slot.id);
-  }
-
-  await Promise.all([
-    recordApprovedStyleExample(supabase, {
-      network: context.post.network,
-      postCategory: context.slot.post_category,
-      postId: context.post.id,
-      content: context.post.content,
-      dueAt: context.post.due_at,
-    }),
-    rollUpSlotStatus(supabase, context.slot.id),
-  ]);
-
-  return { postId: context.post.id, outcome: "scheduled", bufferPostId: match.id };
 }

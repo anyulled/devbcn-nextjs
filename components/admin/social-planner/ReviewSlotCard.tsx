@@ -1,19 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { PostRowActions, type ProviderChoice } from "@/components/admin/social-planner/ReviewPostRowActions";
 import { isoToMadridLocalInput, madridLocalInputToUtcIso } from "@/lib/shared/madrid-time";
 import type { CampaignSlotDto, ChannelSettingDto, MediaAssetDto, PostStatus, SocialNetwork, SocialPostDto } from "@/lib/shared/social-planner-types";
-import {
-  approvePostAction,
-  approveSlotAction,
-  discardPostAction,
-  discardSlotAction,
-  reconcilePostAction,
-  regeneratePostAction,
-  swapSlotMediaAction,
-  updatePostAction,
-} from "@/lib/social-planner/actions/posts";
+import { approveSlotAction, discardSlotAction, reconcilePostAction, swapSlotMediaAction } from "@/lib/social-planner/actions/posts";
 
 interface ReviewSlotCardProps {
   slot: CampaignSlotDto;
@@ -24,128 +16,7 @@ interface ReviewSlotCardProps {
   onInspectReconcile: (post: SocialPostDto) => void;
 }
 
-type ProviderChoice = "groq" | "openai" | "gemini";
-
 const LOCKED_POST_STATUSES = new Set<PostStatus>(["scheduled", "scheduling", "needs_reconciliation"]);
-
-interface PostRowActionsProps {
-  post: SocialPostDto;
-  draft: string;
-  dueAtUtc?: string;
-  provider: ProviderChoice;
-  isLocked: boolean;
-  isBusy: boolean;
-  onSelectProvider: (value: ProviderChoice) => void;
-  onSetDraft: (value: string) => void;
-  onRunBusy: (key: string, task: () => Promise<void>) => Promise<void>;
-  onToast: (message: string) => void;
-  onMutated: () => void;
-  onInspectReconcile: (post: SocialPostDto) => void;
-}
-
-function PostRowActions({
-  post,
-  draft,
-  dueAtUtc,
-  provider,
-  isLocked,
-  isBusy,
-  onSelectProvider,
-  onSetDraft,
-  onRunBusy,
-  onToast,
-  onMutated,
-  onInspectReconcile,
-}: Readonly<PostRowActionsProps>) {
-  const actionsDisabled = isLocked || isBusy;
-
-  return (
-    <div className="review-post-actions">
-      <div className="regenerate-group">
-        <select
-          aria-label={`AI provider for ${post.network}`}
-          value={provider}
-          disabled={isLocked}
-          onChange={(event) => onSelectProvider(event.target.value as ProviderChoice)}
-        >
-          <option value="groq">Groq</option>
-          <option value="openai">OpenAI</option>
-          <option value="gemini">Gemini</option>
-        </select>
-        <button
-          type="button"
-          className="planner-secondary-button"
-          disabled={actionsDisabled}
-          onClick={() =>
-            void onRunBusy(`regen-${post.id}`, async () => {
-              const res = await regeneratePostAction({ postId: post.id, provider });
-              if (!res.ok) {
-                onToast(res.error);
-                return;
-              }
-              onSetDraft(res.value.content);
-              onToast(res.message ?? "Draft regenerated.");
-              onMutated();
-            })
-          }
-        >
-          Regenerate
-        </button>
-      </div>
-
-      <button
-        type="button"
-        className="planner-secondary-button"
-        disabled={actionsDisabled}
-        onClick={() =>
-          void onRunBusy(`save-${post.id}`, async () => {
-            const res = await updatePostAction({ postId: post.id, content: draft, dueAt: dueAtUtc });
-            onToast(res.ok ? (res.message ?? "Draft saved.") : res.error);
-            if (res.ok) onMutated();
-          })
-        }
-      >
-        Save Draft
-      </button>
-
-      <button
-        type="button"
-        className="planner-primary-button"
-        disabled={actionsDisabled || draft.trim().length === 0}
-        onClick={() =>
-          void onRunBusy(`approve-${post.id}`, async () => {
-            const res = await approvePostAction({ postId: post.id, content: draft, dueAt: dueAtUtc });
-            onToast(res.ok ? (res.message ?? "Scheduled in Buffer.") : res.error);
-            onMutated();
-          })
-        }
-      >
-        Approve &amp; Schedule
-      </button>
-
-      {post.status === "needs_reconciliation" && (
-        <button type="button" className="planner-secondary-button" disabled={isBusy} onClick={() => onInspectReconcile(post)}>
-          Check Buffer Queue
-        </button>
-      )}
-
-      <button
-        type="button"
-        className="planner-danger-button"
-        disabled={actionsDisabled}
-        onClick={() =>
-          void onRunBusy(`discard-${post.id}`, async () => {
-            const res = await discardPostAction({ postId: post.id });
-            onToast(res.ok ? (res.message ?? "Post discarded.") : res.error);
-            if (res.ok) onMutated();
-          })
-        }
-      >
-        Discard
-      </button>
-    </div>
-  );
-}
 
 function resolveInitialProvider(value: SocialPostDto["generationProvider"]): ProviderChoice {
   return value === "openai" || value === "gemini" ? value : "groq";
@@ -159,6 +30,7 @@ function PostEditorRow({
   onToast,
   onMutated,
   onInspectReconcile,
+  onDirtyChange,
 }: Readonly<{
   post: SocialPostDto;
   maxChars: number;
@@ -167,6 +39,7 @@ function PostEditorRow({
   onToast: (message: string) => void;
   onMutated: () => void;
   onInspectReconcile: (post: SocialPostDto) => void;
+  onDirtyChange: (postId: string, isDirty: boolean) => void;
 }>) {
   const [draft, setDraft] = useState(post.content);
   const [dueAtLocal, setDueAtLocal] = useState(() => isoToMadridLocalInput(post.dueAt));
@@ -175,6 +48,13 @@ function PostEditorRow({
   const isEdited = draft.trim() !== post.generatedContent.trim() || post.wasEdited;
   const charCount = draft.length;
   const dueAtUtc = madridLocalInputToUtcIso(dueAtLocal);
+  const savedDueAtLocal = isoToMadridLocalInput(post.dueAt);
+  const hasUnsavedChanges = !isLocked && (draft !== post.content || dueAtLocal !== savedDueAtLocal);
+
+  useEffect(() => {
+    onDirtyChange(post.id, hasUnsavedChanges);
+    return () => onDirtyChange(post.id, false);
+  }, [hasUnsavedChanges, onDirtyChange, post.id]);
 
   return (
     <article className="review-post-row">
@@ -232,6 +112,7 @@ function PostEditorRow({
         onToast={onToast}
         onMutated={onMutated}
         onInspectReconcile={onInspectReconcile}
+        onClearDirty={() => onDirtyChange(post.id, false)}
       />
     </article>
   );
@@ -254,6 +135,7 @@ function SlotHeaderBar({
   busyKey,
   eligibleBatchCount,
   hasLockedDiscardChild,
+  hasUnsavedEdits,
   onRunBusy,
   onToast,
   onMutated,
@@ -262,11 +144,12 @@ function SlotHeaderBar({
   busyKey: string | null;
   eligibleBatchCount: number;
   hasLockedDiscardChild: boolean;
+  hasUnsavedEdits: boolean;
   onRunBusy: (key: string, task: () => Promise<void>) => Promise<void>;
   onToast: (message: string) => void;
   onMutated: () => void;
 }>) {
-  const batchDisabled = busyKey !== null || eligibleBatchCount === 0 || !slot.mediaAssetId;
+  const batchDisabled = busyKey !== null || eligibleBatchCount === 0 || !slot.mediaAssetId || hasUnsavedEdits;
   const discardDisabled = busyKey !== null || hasLockedDiscardChild || slot.status === "discarded";
 
   return (
@@ -287,6 +170,7 @@ function SlotHeaderBar({
           type="button"
           className="planner-primary-button"
           disabled={batchDisabled}
+          title={hasUnsavedEdits ? "Save or revert draft edits before batch approving" : undefined}
           onClick={() =>
             void onRunBusy(`batch-${slot.id}`, async () => {
               const res = await approveSlotAction({ slotId: slot.id });
@@ -321,6 +205,16 @@ function SlotHeaderBar({
 export function ReviewSlotCard({ slot, channelMap, activeAssets, onToast, onMutated, onInspectReconcile }: Readonly<ReviewSlotCardProps>) {
   const [selectedAssetId, setSelectedAssetId] = useState(slot.mediaAssetId ?? activeAssets.at(0)?.id ?? "");
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [dirtyPostIds, setDirtyPostIds] = useState<Set<string>>(() => new Set());
+  const handleDirtyChange = useCallback((postId: string, isDirty: boolean) => {
+    setDirtyPostIds((prev) => {
+      if (prev.has(postId) === isDirty) return prev;
+      const next = new Set(prev);
+      if (isDirty) next.add(postId);
+      else next.delete(postId);
+      return next;
+    });
+  }, []);
 
   const runWithBusy = async (key: string, task: () => Promise<void>) => {
     setBusyKey(key);
@@ -341,6 +235,7 @@ export function ReviewSlotCard({ slot, channelMap, activeAssets, onToast, onMuta
         busyKey={busyKey}
         eligibleBatchCount={eligibleBatchCount}
         hasLockedDiscardChild={hasLockedDiscardChild}
+        hasUnsavedEdits={dirtyPostIds.size > 0}
         onRunBusy={runWithBusy}
         onToast={onToast}
         onMutated={onMutated}
@@ -391,6 +286,7 @@ export function ReviewSlotCard({ slot, channelMap, activeAssets, onToast, onMuta
             onToast={onToast}
             onMutated={onMutated}
             onInspectReconcile={onInspectReconcile}
+            onDirtyChange={handleDirtyChange}
           />
         ))}
       </div>

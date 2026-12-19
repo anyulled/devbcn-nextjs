@@ -20,7 +20,7 @@ jest.mock("@/lib/supabase/admin", () => ({
 
 function makeChain(result: { data?: unknown; error?: { message: string } | null }) {
   const resolved = Promise.resolve({ data: result.data ?? null, error: result.error ?? null });
-  const methods = ["select", "update", "eq", "in", "order", "limit", "returns"];
+  const methods = ["select", "update", "eq", "in", "order", "limit", "range", "returns"];
   const chain: Record<string, unknown> = Object.fromEntries(methods.map((name) => [name, jest.fn(() => chain)]));
   Object.assign(chain, {
     then: resolved.then.bind(resolved),
@@ -226,5 +226,41 @@ describe("storage lifecycle archive worker and cron route", () => {
     );
     expect(validDryRun.status).toBe(200);
     expect(await validDryRun.json()).toEqual({ dryRun: true, scanned: 0, deleted: 0, archived: 0, skipped: 0, errors: [] });
+  });
+
+  it("throws on settings read errors instead of defaulting retention and paginates past protected assets", async () => {
+    const { runStorageLifecycleSweep } = await import("@/lib/social-planner/archive");
+
+    const errorClient = {
+      from: (table: string) => ({
+        select: () => makeChain(table === "social_planner_settings" ? { data: null, error: { message: "settings read failed" } } : { data: [] }),
+      }),
+    } as unknown as SupabaseClient;
+
+    await expect(runStorageLifecycleSweep(errorClient, { dryRun: true, limit: 1 })).rejects.toThrow("settings read failed");
+
+    const page1 = [buildActiveArchiveAsset({ id: "protected-1", source_ref: "p-1", created_at: "2026-01-01T00:00:00Z" })];
+    const page2 = [buildActiveArchiveAsset({ id: "expired-2", source_ref: "e-2", created_at: "2026-01-02T00:00:00Z" })];
+    const assetSelect = jest
+      .fn()
+      .mockReturnValueOnce(makeChain({ data: page1 }))
+      .mockReturnValueOnce(makeChain({ data: page2 }));
+
+    const paginatedClient = {
+      from: (table: string) => {
+        if (table === "social_planner_settings") {
+          return { select: () => makeChain({ data: { card_expiration_days: 30, general_expiration_days: 180 } }) };
+        }
+        if (table === "social_media_assets") {
+          return { select: assetSelect };
+        }
+        return {
+          select: () => makeChain({ data: [{ media_asset_id: "protected-1", announced_at: null, posts: [{ status: "pending_review" }] }] }),
+        };
+      },
+    } as unknown as SupabaseClient;
+
+    const summary = await runStorageLifecycleSweep(paginatedClient, { dryRun: true, limit: 1, now: new Date("2027-01-01T00:00:00Z") });
+    expect(summary).toEqual({ dryRun: true, scanned: 2, deleted: 1, archived: 0, skipped: 1, errors: [] });
   });
 });

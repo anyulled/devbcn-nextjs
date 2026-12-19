@@ -226,68 +226,71 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
         </div>
 
         <div className="channels-config-grid">
-          {channelDrafts.map((channel, index) => (
-            <article key={channel.network} className="channel-config-card">
-              <div className="channel-card-header">
-                <strong>{channel.network}</strong>
-                <label className="channel-toggle">
-                  <input type="checkbox" checked={channel.enabled} onChange={(event) => updateChannelField(index, "enabled", event.target.checked)} />
-                  <span>Enabled</span>
-                </label>
-              </div>
+          {channelDrafts.map((channel, index) => {
+            const matchingChannels = discoveredChannels.filter((item) => item.normalizedNetwork === channel.network);
+            return (
+              <article key={channel.network} className="channel-config-card">
+                <div className="channel-card-header">
+                  <strong>{channel.network}</strong>
+                  <label className="channel-toggle">
+                    <input type="checkbox" checked={channel.enabled} onChange={(event) => updateChannelField(index, "enabled", event.target.checked)} />
+                    <span>Enabled</span>
+                  </label>
+                </div>
 
-              <div className="settings-field">
-                <label htmlFor={`channel-id-${channel.network}`}>Buffer Channel ID</label>
-                {discoveredChannels.length > 0 ? (
-                  <select
-                    id={`channel-id-${channel.network}`}
-                    value={channel.bufferChannelId ?? ""}
-                    onChange={(event) => {
-                      const selected = discoveredChannels.find((item) => item.id === event.target.value);
-                      updateChannelField(index, "bufferChannelId", event.target.value || null);
-                      updateChannelField(index, "bufferChannelName", selected?.name ?? channel.bufferChannelName);
-                    }}
-                  >
-                    <option value="">-- Select channel --</option>
-                    {discoveredChannels.map((item) => (
-                      <option key={item.id} value={item.id} disabled={item.isDisconnected}>
-                        {item.name || item.service} ({item.service}){item.isDisconnected ? " [disconnected]" : ""}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
+                <div className="settings-field">
+                  <label htmlFor={`channel-id-${channel.network}`}>Buffer Channel ID</label>
+                  {matchingChannels.length > 0 ? (
+                    <select
+                      id={`channel-id-${channel.network}`}
+                      value={channel.bufferChannelId ?? ""}
+                      onChange={(event) => {
+                        const selected = matchingChannels.find((item) => item.id === event.target.value);
+                        updateChannelField(index, "bufferChannelId", event.target.value || null);
+                        updateChannelField(index, "bufferChannelName", selected?.name ?? channel.bufferChannelName);
+                      }}
+                    >
+                      <option value="">-- Select channel --</option>
+                      {matchingChannels.map((item) => (
+                        <option key={item.id} value={item.id} disabled={item.isDisconnected}>
+                          {item.name || item.service} ({item.service}){item.isDisconnected ? " [disconnected]" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id={`channel-id-${channel.network}`}
+                      value={channel.bufferChannelId ?? ""}
+                      placeholder="Buffer channel ID"
+                      onChange={(event) => updateChannelField(index, "bufferChannelId", event.target.value || null)}
+                    />
+                  )}
+                </div>
+
+                <div className="settings-field">
+                  <label htmlFor={`channel-max-${channel.network}`}>Max Characters</label>
                   <input
-                    id={`channel-id-${channel.network}`}
-                    value={channel.bufferChannelId ?? ""}
-                    placeholder="Buffer channel ID"
-                    onChange={(event) => updateChannelField(index, "bufferChannelId", event.target.value || null)}
+                    id={`channel-max-${channel.network}`}
+                    type="number"
+                    min={50}
+                    max={5000}
+                    value={channel.maxChars}
+                    onChange={(event) => updateChannelField(index, "maxChars", Number(event.target.value))}
                   />
-                )}
-              </div>
+                </div>
 
-              <div className="settings-field">
-                <label htmlFor={`channel-max-${channel.network}`}>Max Characters</label>
-                <input
-                  id={`channel-max-${channel.network}`}
-                  type="number"
-                  min={50}
-                  max={5000}
-                  value={channel.maxChars}
-                  onChange={(event) => updateChannelField(index, "maxChars", Number(event.target.value))}
-                />
-              </div>
-
-              <div className="settings-field">
-                <label htmlFor={`channel-prompt-${channel.network}`}>Channel Prompt</label>
-                <textarea
-                  id={`channel-prompt-${channel.network}`}
-                  rows={3}
-                  value={channel.channelPrompt}
-                  onChange={(event) => updateChannelField(index, "channelPrompt", event.target.value)}
-                />
-              </div>
-            </article>
-          ))}
+                <div className="settings-field">
+                  <label htmlFor={`channel-prompt-${channel.network}`}>Channel Prompt</label>
+                  <textarea
+                    id={`channel-prompt-${channel.network}`}
+                    rows={3}
+                    value={channel.channelPrompt}
+                    onChange={(event) => updateChannelField(index, "channelPrompt", event.target.value)}
+                  />
+                </div>
+              </article>
+            );
+          })}
         </div>
 
         <div className="settings-submit-row">

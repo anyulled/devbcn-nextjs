@@ -62,6 +62,11 @@ export async function GET(request: Request) {
 
   const access = await getPortalAccess(supabase);
 
+  if (user && access.hasLookupError) {
+    await supabase.auth.signOut();
+    return NextResponse.redirect(new URL(unauthorizedPath, requestUrl.origin), { status: 303 });
+  }
+
   if (user && access.role === null && !access.isSponsorContact) {
     await supabase.auth.signOut();
     await cleanupUnrecognizedUser(user.id);

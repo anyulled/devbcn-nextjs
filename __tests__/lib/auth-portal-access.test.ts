@@ -79,4 +79,22 @@ describe("portal-access helpers", () => {
     expect(adminResult.errorResponse).toBeNull();
     expect(adminResult.access?.isGlobalAdmin).toBe(true);
   });
+
+  it("flags hasLookupError when role or sponsor lookup fails", async () => {
+    const failingSupabase = {
+      auth: { getUser: jest.fn(async () => ({ data: { user: MOCK_USER } })) },
+      from: jest.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: { message: "DB unavailable" } }),
+          }),
+        }),
+      })),
+    } as unknown as SupabaseClient;
+
+    const { getPortalAccess } = await import("@/lib/auth/portal-access");
+    const access = await getPortalAccess(failingSupabase);
+    expect(access.hasLookupError).toBe(true);
+    expect(access.role).toBeNull();
+  });
 });

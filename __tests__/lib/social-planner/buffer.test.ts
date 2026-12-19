@@ -194,4 +194,66 @@ describe("Buffer GraphQL and upload client", () => {
     delete process.env.BUFFER_API_KEY;
     await expect(fetchBufferDirectoryAndTags()).rejects.toBeInstanceOf(BufferRejectedError);
   });
+
+  it("uses OrganizationId! scalar, rejects short prefix matches, and paginates queue lookups", async () => {
+    const dirFetch = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          data: { account: { organizations: [{ id: "org-1", channels: [{ id: "ch-tw", service: "twitter", name: "X", isDisconnected: false }] }] } },
+        })
+      )
+      .mockResolvedValueOnce(Response.json({ data: { tagsV2: { edges: [] } } }));
+    globalThis.fetch = dirFetch;
+    await fetchBufferDirectoryAndTags("org-1");
+    expect(String(dirFetch.mock.calls[1]?.[1]?.body)).toContain("$organizationId: OrganizationId!");
+
+    globalThis.fetch = jest.fn<typeof fetch>().mockResolvedValueOnce(
+      Response.json({
+        data: {
+          posts: {
+            edges: [{ node: { id: "buf-prefix", text: "Join DevBcn", dueAt: "2027-03-01T09:00:00Z", channelId: "ch-tw" } }],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      })
+    );
+    const noPrefixMatch = await findMatchingQueuePost({
+      organizationId: "org-1",
+      channelId: "ch-tw",
+      text: "Join DevBcn sponsor Acme",
+      dueAt: "2027-03-01T09:00:00Z",
+    });
+    expect(noPrefixMatch).toBeNull();
+
+    globalThis.fetch = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            posts: {
+              edges: [{ node: { id: "buf-other", text: "Different post", dueAt: "2027-03-01T09:00:00Z", channelId: "ch-tw" } }],
+              pageInfo: { hasNextPage: true, endCursor: "cursor-1" },
+            },
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            posts: {
+              edges: [{ node: { id: "buf-page-2", text: "Join DevBcn sponsor Acme", dueAt: "2027-03-01T09:00:00Z", channelId: "ch-tw" } }],
+              pageInfo: { hasNextPage: false, endCursor: "cursor-2" },
+            },
+          },
+        })
+      );
+    const page2Match = await findMatchingQueuePost({
+      organizationId: "org-1",
+      channelId: "ch-tw",
+      text: "Join DevBcn sponsor Acme",
+      dueAt: "2027-03-01T09:00:00Z",
+    });
+    expect(page2Match?.id).toBe("buf-page-2");
+  });
 });

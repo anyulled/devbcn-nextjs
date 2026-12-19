@@ -9,6 +9,7 @@ export interface PortalAccess {
   isGlobalAdmin: boolean;
   isSponsorContact: boolean;
   sponsorIds: string[];
+  hasLookupError?: boolean;
 }
 
 export type GlobalAdminAssertionResult = { ok: true; access: PortalAccess } | { ok: false; error: "Unauthorized" | "Forbidden" };
@@ -50,10 +51,22 @@ export async function getPortalAccess(supabase: SupabaseClient): Promise<PortalA
     };
   }
 
-  const [{ data: roleRow }, { data: sponsorRows }] = await Promise.all([
+  const [{ data: roleRow, error: roleError }, { data: sponsorRows, error: sponsorError }] = await Promise.all([
     supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
     supabase.from("sponsor_users").select("sponsor_id").eq("user_id", user.id),
   ]);
+
+  if (roleError || sponsorError) {
+    console.error("[Auth] Portal access lookup failed:", { roleError, sponsorError });
+    return {
+      user,
+      role: null,
+      isGlobalAdmin: false,
+      isSponsorContact: false,
+      sponsorIds: [],
+      hasLookupError: true,
+    };
+  }
 
   const role = normalizeRole(roleRow?.role);
   const sponsorIds = (sponsorRows ?? []).flatMap((row) => (typeof row.sponsor_id === "string" ? [row.sponsor_id] : []));
