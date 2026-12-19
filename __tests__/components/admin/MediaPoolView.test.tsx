@@ -56,10 +56,15 @@ describe("MediaPoolView", () => {
       value: {
         year: 2026,
         page: 1,
-        pages: 1,
-        total: 1,
-        source: "search",
-        photosetTitle: null,
+        pages: 2,
+        total: 100,
+        source: "photoset",
+        photosetId: "set-day1",
+        photosetTitle: "DevBcn 2026 - Day one",
+        availablePhotosets: [
+          { id: "set-day1", title: "DevBcn 2026 - Day one", photoCount: 3112 },
+          { id: "set-sponsors", title: "DevBcn 2026 - Sponsors", photoCount: 345 },
+        ],
         photos: [
           { id: "777", title: "Track Room", dateTaken: "2026-06-16", previewUrl: "https://live.staticflickr.com/65535/777_c.jpg", tags: [], description: "" },
         ],
@@ -80,6 +85,11 @@ describe("MediaPoolView", () => {
     fireEvent.click(screen.getByRole("button", { name: /load flickr gallery/i }));
     await waitFor(() => {
       expect(screen.getByText("Track Room")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText("Flickr Album"), { target: { value: "set-sponsors" } });
+    await waitFor(() => {
+      expect(mockListGallery).toHaveBeenLastCalledWith({ year: 2026, page: 1, photosetId: "set-sponsors" });
     });
 
     fireEvent.click(screen.getByRole("checkbox"));

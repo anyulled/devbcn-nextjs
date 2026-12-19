@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import type { FlickrCandidatePhoto, FlickrGalleryPage } from "@/lib/shared/social-planner-types";
+import type { FlickrCandidatePhoto, FlickrGalleryPage, FlickrPhotosetSummary } from "@/lib/shared/social-planner-types";
 
 const FLICKR_REST_ENDPOINT = "https://api.flickr.com/services/rest/";
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -18,7 +18,7 @@ const flickrPhotoSchema = z.object({
   url_m: z.string().optional(),
 });
 
-const flickrSearchResponseSchema = z.object({
+const flickrPublicPhotosSchema = z.object({
   stat: z.string(),
   message: z.string().optional(),
   photos: z
@@ -40,6 +40,7 @@ const flickrPhotosetsListSchema = z.object({
         z.object({
           id: z.string(),
           title: z.object({ _content: z.string() }),
+          photos: z.union([z.number(), z.string()]).optional(),
         })
       ),
     })
@@ -111,12 +112,12 @@ async function callFlickrMethod(params: Record<string, string>): Promise<unknown
   return response.json();
 }
 
-async function fetchPhotosetFallback(apiKey: string, userId: string, year: number, page: number, explicitId?: string): Promise<FlickrGalleryPage> {
+async function listFlickrPhotosets(apiKey: string, userId: string): Promise<FlickrPhotosetSummary[]> {
   const listJson = await callFlickrMethod({
     method: "flickr.photosets.getList",
     api_key: apiKey,
     user_id: userId,
-    per_page: "50",
+    per_page: "100",
   });
 
   const parsedList = flickrPhotosetsListSchema.parse(listJson);
@@ -124,20 +125,59 @@ async function fetchPhotosetFallback(apiKey: string, userId: string, year: numbe
     throw new Error(parsedList.message ?? "Flickr photosets.getList failed");
   }
 
-  const yearToken = String(year);
-  const matchedSet = explicitId
-    ? parsedList.photosets?.photoset.find((set) => set.id === explicitId)
-    : parsedList.photosets?.photoset.find((set) => set.title._content.includes(yearToken));
+  return (parsedList.photosets?.photoset ?? []).map((set) => ({
+    id: set.id,
+    title: set.title._content,
+    photoCount: Number(set.photos ?? 0),
+  }));
+}
 
-  if (!matchedSet) {
-    return { year, page, pages: 0, total: 0, source: "photoset", photosetTitle: null, photos: [] };
+async function fetchPublicPhotosFallback(apiKey: string, userId: string, year: number, page: number): Promise<FlickrGalleryPage> {
+  const publicJson = await callFlickrMethod({
+    method: "flickr.people.getPublicPhotos",
+    api_key: apiKey,
+    user_id: userId,
+    extras: "date_taken,url_l,url_c,url_m,tags,description",
+    per_page: "100",
+    page: String(page),
+  });
+
+  const parsedPublic = flickrPublicPhotosSchema.parse(publicJson);
+  if (parsedPublic.stat !== "ok" || !parsedPublic.photos) {
+    throw new Error(parsedPublic.message ?? "Flickr people.getPublicPhotos failed");
   }
 
+  const yearPrefix = `${year}-`;
+  const photos = parsedPublic.photos.photo
+    .map(mapFlickrPhoto)
+    .filter((entry): entry is FlickrCandidatePhoto => entry !== null && Boolean(entry.dateTaken?.startsWith(yearPrefix)));
+
+  return {
+    year,
+    page: parsedPublic.photos.page,
+    pages: parsedPublic.photos.pages,
+    total: photos.length,
+    source: "public_photos",
+    photosetId: null,
+    photosetTitle: null,
+    availablePhotosets: [],
+    photos,
+  };
+}
+
+async function fetchPhotosetPage(
+  apiKey: string,
+  userId: string,
+  year: number,
+  page: number,
+  selectedSet: FlickrPhotosetSummary,
+  availablePhotosets: FlickrPhotosetSummary[]
+): Promise<FlickrGalleryPage> {
   const photosJson = await callFlickrMethod({
     method: "flickr.photosets.getPhotos",
     api_key: apiKey,
     user_id: userId,
-    photoset_id: matchedSet.id,
+    photoset_id: selectedSet.id,
     extras: "date_taken,url_l,url_c,url_m,tags,description",
     per_page: "50",
     page: String(page),
@@ -156,7 +196,9 @@ async function fetchPhotosetFallback(apiKey: string, userId: string, year: numbe
     pages: parsedPhotos.photoset.pages,
     total: Number(parsedPhotos.photoset.total),
     source: "photoset",
-    photosetTitle: matchedSet.title._content,
+    photosetId: selectedSet.id,
+    photosetTitle: selectedSet.title,
+    availablePhotosets,
     photos,
   };
 }
@@ -164,42 +206,32 @@ async function fetchPhotosetFallback(apiKey: string, userId: string, year: numbe
 export async function listFlickrPhotosForYear(options: { year: number; page?: number; photosetId?: string }): Promise<FlickrGalleryPage> {
   const { apiKey, userId } = getFlickrCredentials();
   const page = options.page ?? 1;
+  const allSets = await listFlickrPhotosets(apiKey, userId);
+  const yearToken = String(options.year);
+  const yearSets = allSets.filter((set) => set.title.includes(yearToken)).sort((a, b) => b.photoCount - a.photoCount);
+  const selectedSet = options.photosetId
+    ? (yearSets.find((set) => set.id === options.photosetId) ?? allSets.find((set) => set.id === options.photosetId))
+    : yearSets[0];
 
-  if (options.photosetId) {
-    return fetchPhotosetFallback(apiKey, userId, options.year, page, options.photosetId);
+  if (!selectedSet) {
+    if (options.photosetId) {
+      return {
+        year: options.year,
+        page,
+        pages: 0,
+        total: 0,
+        source: "photoset",
+        photosetId: null,
+        photosetTitle: null,
+        availablePhotosets: yearSets,
+        photos: [],
+      };
+    }
+
+    return fetchPublicPhotosFallback(apiKey, userId, options.year, page);
   }
 
-  const searchJson = await callFlickrMethod({
-    method: "flickr.photos.search",
-    api_key: apiKey,
-    user_id: userId,
-    min_taken_date: `${options.year}-01-01`,
-    max_taken_date: `${options.year}-12-31`,
-    extras: "date_taken,url_l,url_c,url_m,tags,description",
-    per_page: "50",
-    page: String(page),
-  });
-
-  const parsedSearch = flickrSearchResponseSchema.parse(searchJson);
-  if (parsedSearch.stat !== "ok" || !parsedSearch.photos) {
-    throw new Error(parsedSearch.message ?? "Flickr photos.search failed");
-  }
-
-  const photos = parsedSearch.photos.photo.map(mapFlickrPhoto).filter((entry): entry is FlickrCandidatePhoto => entry !== null);
-
-  if (photos.length === 0 && Number(parsedSearch.photos.total) === 0) {
-    return fetchPhotosetFallback(apiKey, userId, options.year, page);
-  }
-
-  return {
-    year: options.year,
-    page: parsedSearch.photos.page,
-    pages: parsedSearch.photos.pages,
-    total: Number(parsedSearch.photos.total),
-    source: "search",
-    photosetTitle: null,
-    photos,
-  };
+  return fetchPhotosetPage(apiKey, userId, options.year, page, selectedSet, yearSets);
 }
 
 export async function downloadImageWithinLimit(

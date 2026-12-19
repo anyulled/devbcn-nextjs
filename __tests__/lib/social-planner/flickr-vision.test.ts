@@ -26,15 +26,20 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
     jest.restoreAllMocks();
   });
 
-  it("queries flickr.photos.search with configured year and falls back to photosets when empty", async () => {
+  it("queries flickr.photosets.getList and photosets.getPhotos sorted by photoCount without calling flickr.photos.search", async () => {
     const fetchMock = jest
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ stat: "ok", photos: { page: 1, pages: 0, total: 0, photo: [] } }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
             stat: "ok",
-            photosets: { photoset: [{ id: "set-2026", title: { _content: "DevBcn 2026 Keynotes" } }] },
+            photosets: {
+              photoset: [
+                { id: "set-headshots", title: { _content: "DevBcn 2026 - Headshots" }, photos: 79 },
+                { id: "set-day1", title: { _content: "DevBcn 2026 - Day one" }, photos: 3112 },
+                { id: "set-2025", title: { _content: "DevBcn 2025 - Day one" }, photos: 209 },
+              ],
+            },
           }),
           { status: 200 }
         )
@@ -45,8 +50,8 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
             stat: "ok",
             photoset: {
               page: 1,
-              pages: 1,
-              total: 1,
+              pages: 63,
+              total: "3112",
               photo: [
                 {
                   id: "998877",
@@ -68,10 +73,105 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
     const result = await listFlickrPhotosForYear({ year: 2026, page: 1 });
 
     expect(result.source).toBe("photoset");
-    expect(result.photosetTitle).toBe("DevBcn 2026 Keynotes");
+    expect(result.photosetId).toBe("set-day1");
+    expect(result.photosetTitle).toBe("DevBcn 2026 - Day one");
+    expect(result.availablePhotosets).toEqual([
+      { id: "set-day1", title: "DevBcn 2026 - Day one", photoCount: 3112 },
+      { id: "set-headshots", title: "DevBcn 2026 - Headshots", photoCount: 79 },
+    ]);
     expect(result.photos).toHaveLength(1);
     expect(result.photos[0].previewUrl).toBe("https://live.staticflickr.com/65535/998877_c.jpg");
-    expect(fetchMock.mock.calls[0][0]).toContain("min_taken_date=2026-01-01");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("method=flickr.photosets.getList");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("method=flickr.photosets.getPhotos");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("photoset_id=set-day1");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("flickr.photos.search"))).toBe(false);
+  });
+
+  it("loads the explicitly requested photosetId", async () => {
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stat: "ok",
+            photosets: {
+              photoset: [
+                { id: "set-headshots", title: { _content: "DevBcn 2026 - Headshots" }, photos: "79" },
+                { id: "set-day1", title: { _content: "DevBcn 2026 - Day one" }, photos: 3112 },
+              ],
+            },
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stat: "ok",
+            photoset: {
+              page: 1,
+              pages: 2,
+              total: 79,
+              photo: [{ id: "112233", title: "Speaker Portrait", url_l: "https://live.staticflickr.com/65535/112233_b.jpg" }],
+            },
+          }),
+          { status: 200 }
+        )
+      );
+
+    globalThis.fetch = fetchMock;
+
+    const result = await listFlickrPhotosForYear({ year: 2026, page: 1, photosetId: "set-headshots" });
+
+    expect(result.source).toBe("photoset");
+    expect(result.photosetId).toBe("set-headshots");
+    expect(result.photosetTitle).toBe("DevBcn 2026 - Headshots");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("photoset_id=set-headshots");
+  });
+
+  it("falls back to flickr.people.getPublicPhotos filtered by year when no photoset matches", async () => {
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stat: "ok",
+            photosets: {
+              photoset: [{ id: "set-2025", title: { _content: "DevBcn 2025 - Day one" }, photos: 209 }],
+            },
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stat: "ok",
+            photos: {
+              page: 1,
+              pages: 1,
+              total: 2,
+              photo: [
+                { id: "p-2026", title: "2026 Shot", datetaken: "2026-06-16 12:00:00", url_c: "https://live.staticflickr.com/65535/2026_c.jpg" },
+                { id: "p-2025", title: "2025 Shot", datetaken: "2025-07-08 12:00:00", url_c: "https://live.staticflickr.com/65535/2025_c.jpg" },
+              ],
+            },
+          }),
+          { status: 200 }
+        )
+      );
+
+    globalThis.fetch = fetchMock;
+
+    const result = await listFlickrPhotosForYear({ year: 2026, page: 1 });
+
+    expect(result.source).toBe("public_photos");
+    expect(result.photosetId).toBeNull();
+    expect(result.photosetTitle).toBeNull();
+    expect(result.availablePhotosets).toEqual([]);
+    expect(result.total).toBe(1);
+    expect(result.photos.map((photo) => photo.id)).toEqual(["p-2026"]);
+    expect(String(fetchMock.mock.calls[1][0])).toContain("method=flickr.people.getPublicPhotos");
   });
 
   it("enforces the 2,000,000-byte limit when mirroring Flickr images to Supabase Storage", async () => {

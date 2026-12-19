@@ -29,6 +29,28 @@
       border: 1px solid #cbd5e1;
       border-radius: 8px;
     }
+
+    select {
+      max-width: 280px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: white;
+      font-size: 13px;
+    }
+  }
+
+  .flickr-pagination-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .flickr-pagination-label {
+    font-size: 13px;
+    color: #475569;
   }
 
   .planner-primary-button,
