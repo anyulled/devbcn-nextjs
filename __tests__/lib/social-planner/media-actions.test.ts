@@ -8,25 +8,10 @@ const mockCreateClient = jest.fn<() => Promise<SupabaseClient>>();
 const mockRevalidatePath = jest.fn();
 const mockGenerateMilestoneComposite = jest.fn<() => Promise<{ asset: Record<string, unknown>; driveWarning: string | null }>>();
 
-jest.mock("next/cache", () => ({
-  __esModule: true,
-  revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
-}));
-
-jest.mock("@/lib/auth/portal-access", () => ({
-  __esModule: true,
-  assertGlobalAdmin: () => mockAssertGlobalAdmin(),
-}));
-
-jest.mock("@/lib/supabase/server", () => ({
-  __esModule: true,
-  createClient: () => mockCreateClient(),
-}));
-
-jest.mock("@/lib/social-planner/ai-image", () => ({
-  __esModule: true,
-  generateMilestoneComposite: () => mockGenerateMilestoneComposite(),
-}));
+jest.mock("@/lib/social-planner/ai-image", () => ({ __esModule: true, generateMilestoneComposite: () => mockGenerateMilestoneComposite() }));
+jest.mock("@/lib/supabase/server", () => ({ __esModule: true, createClient: () => mockCreateClient() }));
+jest.mock("@/lib/auth/portal-access", () => ({ __esModule: true, assertGlobalAdmin: () => mockAssertGlobalAdmin() }));
+jest.mock("next/cache", () => ({ __esModule: true, revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args) }));
 
 const ASSET_UUID = "11111111-1111-4111-8111-111111111111";
 

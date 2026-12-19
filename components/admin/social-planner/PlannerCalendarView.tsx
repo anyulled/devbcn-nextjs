@@ -123,14 +123,14 @@ export function PlannerCalendarView({ edition, slots, missingAssets, onToast, on
       )}
 
       <div className="calendar-toolbar">
-        <div className="view-mode-switch" role="group" aria-label="Calendar view mode">
+        <fieldset className="view-mode-switch" aria-label="Calendar view mode">
           <button type="button" className={`filter-pill ${viewMode === "weekly" ? "filter-pill--active" : ""}`} onClick={() => handleToggleMode("weekly")}>
             Weekly (7-Day)
           </button>
           <button type="button" className={`filter-pill ${viewMode === "monthly" ? "filter-pill--active" : ""}`} onClick={() => handleToggleMode("monthly")}>
             Monthly Grid
           </button>
-        </div>
+        </fieldset>
 
         {viewMode === "monthly" && (
           <div className="month-nav-controls">

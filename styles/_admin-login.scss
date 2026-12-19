@@ -304,6 +304,14 @@
           box-shadow 0.2s ease,
           transform 0.2s ease;
 
+        @media (prefers-reduced-motion: reduce) {
+          transition: none;
+
+          &:hover {
+            transform: none;
+          }
+        }
+
         &:hover {
           border-color: var(--portal-accent);
           transform: translateY(-1px);

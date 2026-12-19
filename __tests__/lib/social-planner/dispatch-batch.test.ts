@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { BufferUncertainResultError } from "@/lib/social-planner/buffer";
+import { createSupabaseChain as createChain } from "@/__mocks__/social-planner-test-helpers";
 
 const mockUploadBufferMediaFromUrl = jest.fn<(url: string, orgId: string) => Promise<string>>();
 const mockCreateBufferPost = jest.fn<(input: Record<string, unknown>) => Promise<{ postId: string; dueAt: string }>>();
@@ -19,19 +20,6 @@ jest.mock("@/lib/social-planner/buffer", () => {
     findMatchingQueuePost: (input: Record<string, unknown>) => mockFindMatchingQueuePost(input),
   };
 });
-
-function createChain(result: { data?: unknown; error?: { message: string; code?: string } | null }) {
-  const resolved = Promise.resolve({ data: result.data ?? null, error: result.error ?? null });
-  const methods = ["select", "insert", "update", "upsert", "eq", "neq", "is", "or", "gte", "limit", "order", "returns"];
-  const chain: Record<string, unknown> = Object.fromEntries(methods.map((name) => [name, jest.fn(() => chain)]));
-  Object.assign(chain, {
-    then: resolved.then.bind(resolved),
-    catch: resolved.catch.bind(resolved),
-    maybeSingle: jest.fn(async () => ({ data: result.data ?? null, error: result.error ?? null })),
-    single: jest.fn(async () => ({ data: result.data ?? null, error: result.error ?? null })),
-  });
-  return chain;
-}
 
 describe("dispatch batch approval and queue reconciliation", () => {
   beforeEach(() => {

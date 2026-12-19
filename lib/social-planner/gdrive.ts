@@ -83,7 +83,7 @@ async function fetchDriveAccessToken(config: { clientEmail: string; privateKey: 
 }
 
 function escapeDriveQueryLiteral(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  return value.replace(/\\/g, String.raw`\\`).replace(/'/g, String.raw`\'`);
 }
 
 async function queryDriveFiles(accessToken: string, query: string): Promise<Array<{ id: string; webViewLink?: string }>> {

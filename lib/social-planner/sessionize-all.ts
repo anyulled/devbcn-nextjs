@@ -68,7 +68,7 @@ export async function fetchConfirmedSessions(edition: string): Promise<Confirmed
     const resolvedSpeakers = session.speakers.map((speakerId) => speakerMap.get(speakerId)).filter((entry): entry is Speaker => entry !== undefined);
     const speakerNames = resolvedSpeakers.length > 0 ? resolvedSpeakers.map((entry) => entry.fullName) : session.speakers;
     const speakerHandles = resolvedSpeakers.flatMap(extractSpeakerHandles);
-    const trackNames = (session.categoryItems ?? []).map((id) => categoryItemMap.get(id)).filter((name): name is string => Boolean(name));
+    const track = (session.categoryItems ?? []).map((id) => categoryItemMap.get(id)).find((name): name is string => Boolean(name)) ?? null;
 
     return {
       sessionId: String(session.id),
@@ -76,7 +76,7 @@ export async function fetchConfirmedSessions(edition: string): Promise<Confirmed
       description: session.description ?? "",
       speakerNames,
       speakerHandles,
-      track: trackNames[0] ?? null,
+      track,
     };
   });
 }

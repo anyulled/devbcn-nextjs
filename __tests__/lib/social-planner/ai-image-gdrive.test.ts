@@ -2,7 +2,7 @@
 
 import { generateKeyPairSync } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildCompositeMediaAssetRow, createCompositeSupabaseStub } from "@/__mocks__/social-planner-test-helpers";
 import sharp from "sharp";
 
 const mockImageFlag = jest.fn<() => Promise<"openai" | "gemini">>();
@@ -85,49 +85,8 @@ describe("Google Drive Shared Drive & AI composite image generation", () => {
 
     globalThis.fetch = fetchMock;
 
-    const insertedRow = {
-      id: "comp-1",
-      edition: "2027",
-      asset_kind: "ai_composite",
-      source_ref: "2027:cfp:start-1",
-      variant: "ai_composite",
-      curation_status: "approved",
-      storage_status: "active",
-      storage_path: "2027/ai-composites/2027:cfp:start-1.jpg",
-      public_url: "https://supabase.test/storage/v1/object/public/social_media_assets/2027/ai-composites/test.jpg",
-      remote_preview_url: null,
-      vision_description: "CFP Open — March 2027 (Submit now)",
-      vision_tags: [],
-      has_sponsor_logo_warning: false,
-      buffer_asset_id: null,
-      last_used_at: null,
-      usage_count: 0,
-      gdrive_file_id: null,
-      gdrive_web_view_link: null,
-      archived_at: null,
-      expired_at: null,
-      created_at: "2026-12-18T10:00:00Z",
-    };
-
-    const supabaseStub = {
-      storage: {
-        from: () => ({
-          upload: async () => ({ error: null }),
-          getPublicUrl: (pathValue: string) => ({ data: { publicUrl: `https://supabase.test/${pathValue}` } }),
-        }),
-      },
-      from: (table: string) => {
-        if (table === "social_media_assets") {
-          return {
-            insert: () => ({ select: () => ({ single: async () => ({ data: insertedRow, error: null }) }) }),
-          };
-        }
-
-        return {
-          insert: async () => ({ error: null }),
-        };
-      },
-    } as unknown as SupabaseClient;
+    const insertedRow = buildCompositeMediaAssetRow();
+    const supabaseStub = createCompositeSupabaseStub(insertedRow);
 
     const { generateMilestoneComposite } = await import("@/lib/social-planner/ai-image");
     const outcome = await generateMilestoneComposite(supabaseStub, {
@@ -172,59 +131,18 @@ describe("Google Drive Shared Drive & AI composite image generation", () => {
 
     globalThis.fetch = fetchMock;
 
-    const baseRow = {
+    const baseRow = buildCompositeMediaAssetRow({
       id: "comp-gemini-1",
-      edition: "2027",
-      asset_kind: "ai_composite",
       source_ref: "2027:ticket:early-bird-1",
-      variant: "ai_composite",
-      curation_status: "approved",
-      storage_status: "active",
       storage_path: "2027/ai-composites/early-bird.jpg",
       public_url: "https://supabase.test/early-bird.jpg",
-      remote_preview_url: null,
       vision_description: "Early Bird",
-      vision_tags: [],
-      has_sponsor_logo_warning: false,
-      buffer_asset_id: null,
-      last_used_at: null,
-      usage_count: 0,
-      gdrive_file_id: null,
-      gdrive_web_view_link: null,
-      archived_at: null,
-      expired_at: null,
-      created_at: "2026-12-18T10:00:00Z",
-    };
+    });
 
-    const supabaseStub = {
-      storage: {
-        from: () => ({
-          upload: async () => ({ error: null }),
-          getPublicUrl: (pathValue: string) => ({ data: { publicUrl: `https://supabase.test/${pathValue}` } }),
-        }),
-      },
-      from: (table: string) => {
-        if (table === "social_media_assets") {
-          return {
-            insert: () => ({ select: () => ({ single: async () => ({ data: baseRow, error: null }) }) }),
-            update: () => ({
-              eq: () => ({
-                select: () => ({
-                  single: async () => ({
-                    data: { ...baseRow, gdrive_file_id: "drive-comp-1", gdrive_web_view_link: "https://drive.google.com/file/d/drive-comp-1/view" },
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-          };
-        }
-
-        return {
-          insert: async () => ({ error: null }),
-        };
-      },
-    } as unknown as SupabaseClient;
+    const supabaseStub = createCompositeSupabaseStub(baseRow, {
+      gdrive_file_id: "drive-comp-1",
+      gdrive_web_view_link: "https://drive.google.com/file/d/drive-comp-1/view",
+    });
 
     const { generateMilestoneComposite } = await import("@/lib/social-planner/ai-image");
     const outcome = await generateMilestoneComposite(supabaseStub, {

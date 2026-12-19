@@ -131,7 +131,7 @@ export function ReviewQueueView({ slots, channels, mediaAssets, onToast, onMutat
       )}
 
       {reconcileTarget && (
-        <div className="reconcile-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reconcile-modal-title">
+        <dialog open className="reconcile-modal-backdrop" aria-modal="true" aria-labelledby="reconcile-modal-title">
           <div className="reconcile-modal-card">
             <h4 id="reconcile-modal-title">Reconcile Uncertain Buffer Dispatch</h4>
             <p className="panel-subtitle">
@@ -150,7 +150,7 @@ export function ReviewQueueView({ slots, channels, mediaAssets, onToast, onMutat
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );

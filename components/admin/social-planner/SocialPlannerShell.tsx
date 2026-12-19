@@ -30,7 +30,7 @@ const PLANNER_TABS: readonly TabOption[] = [
 ];
 
 function getInitialNotificationState(): NotificationPermission | "unsupported" {
-  if (typeof globalThis.Notification === "undefined") {
+  if (globalThis.Notification === undefined) {
     return "unsupported";
   }
 
@@ -70,8 +70,12 @@ function renderNotificationLabel(permission: NotificationPermission | "unsupport
 }
 
 function notifyBrowserIfGranted(title: string, body: string): void {
-  if (typeof globalThis.Notification !== "undefined" && globalThis.Notification.permission === "granted") {
-    new globalThis.Notification(title, { body });
+  if (globalThis.Notification?.permission === "granted") {
+    const notification = new globalThis.Notification(title, { body });
+    notification.onclick = () => {
+      globalThis.focus();
+      notification.close();
+    };
   }
 }
 
@@ -158,7 +162,7 @@ export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerSh
   }, [activeRunId, router]);
 
   const handleEnableNotifications = async () => {
-    if (typeof globalThis.Notification === "undefined") {
+    if (globalThis.Notification === undefined) {
       setToastMessage("Browser notifications are not supported in this browser.");
       return;
     }

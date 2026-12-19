@@ -7,8 +7,28 @@ const MODELS_TIMEOUT_MS = 5_000;
 export const DEFAULT_OPENAI_TEXT_MODEL = "gpt-6.1-terra";
 export const DEFAULT_OPENAI_IMAGE_MODEL = "gpt-image-2.6-sunburst";
 
-const TEXT_EXCLUDED_PATTERN =
-  /(image|audio|realtime|transcribe|tts|whisper|search|embedding|moderation|codex|instruct|deep-research|pro|babbage|davinci|-\d{4}-\d{2}-\d{2})/i;
+const TEXT_EXCLUDED_SUBSTRINGS = [
+  "image",
+  "audio",
+  "realtime",
+  "transcribe",
+  "tts",
+  "whisper",
+  "search",
+  "embedding",
+  "moderation",
+  "codex",
+  "instruct",
+  "deep-research",
+  "pro",
+  "babbage",
+  "davinci",
+] as const;
+
+function isExcludedTextModel(id: string): boolean {
+  const lower = id.toLowerCase();
+  return TEXT_EXCLUDED_SUBSTRINGS.some((token) => lower.includes(token)) || DATED_SNAPSHOT_PATTERN.test(lower);
+}
 const EFFICIENT_TEXT_PATTERN = /(terra|luna|mini|nano)/i;
 const DATED_SNAPSHOT_PATTERN = /-\d{4}-\d{2}-\d{2}$/i;
 
@@ -45,7 +65,7 @@ function sortByNewest(models: OpenAiModelEntry[]): OpenAiModelEntry[] {
 
 export function selectLatestOpenAiTextModel(models: OpenAiModelEntry[], now = new Date()): string {
   const todayYmd = now.toISOString().slice(0, 10);
-  const eligible = models.filter((entry) => isModelActive(entry, todayYmd) && /^gpt-/i.test(entry.id) && !TEXT_EXCLUDED_PATTERN.test(entry.id));
+  const eligible = models.filter((entry) => isModelActive(entry, todayYmd) && /^gpt-/i.test(entry.id) && !isExcludedTextModel(entry.id));
   const preferred = eligible.filter((entry) => EFFICIENT_TEXT_PATTERN.test(entry.id));
   const ranked = sortByNewest(preferred.length > 0 ? preferred : eligible);
   return ranked.at(0)?.id ?? DEFAULT_OPENAI_TEXT_MODEL;
