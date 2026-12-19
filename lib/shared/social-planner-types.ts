@@ -161,6 +161,7 @@ export interface FlickrGalleryPage {
   page: number;
   pages: number;
   total: number;
+  perPage?: number;
   source: "photoset" | "public_photos";
   photosetId: string | null;
   photosetTitle: string | null;

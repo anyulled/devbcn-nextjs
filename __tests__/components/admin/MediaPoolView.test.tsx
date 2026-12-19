@@ -51,24 +51,28 @@ describe("MediaPoolView", () => {
   });
 
   it("loads Flickr gallery candidates and screens selected photos with Groq Vision", async () => {
-    mockListGallery.mockResolvedValue({
-      ok: true,
-      value: {
-        year: 2026,
-        page: 1,
-        pages: 2,
-        total: 100,
-        source: "photoset",
-        photosetId: "set-day1",
-        photosetTitle: "DevBcn 2026 - Day one",
-        availablePhotosets: [
-          { id: "set-day1", title: "DevBcn 2026 - Day one", photoCount: 3112 },
-          { id: "set-sponsors", title: "DevBcn 2026 - Sponsors", photoCount: 345 },
-        ],
-        photos: [
-          { id: "777", title: "Track Room", dateTaken: "2026-06-16", previewUrl: "https://live.staticflickr.com/65535/777_c.jpg", tags: [], description: "" },
-        ],
-      },
+    mockListGallery.mockImplementation(async (input) => {
+      const req = input as { year?: number; page?: number; perPage?: number; photosetId?: string };
+      return {
+        ok: true,
+        value: {
+          year: req.year ?? 2026,
+          page: req.page ?? 1,
+          pages: 2,
+          total: 100,
+          perPage: req.perPage ?? 50,
+          source: "photoset",
+          photosetId: req.photosetId ?? "set-day1",
+          photosetTitle: req.photosetId === "set-sponsors" ? "DevBcn 2026 - Sponsors" : "DevBcn 2026 - Day one",
+          availablePhotosets: [
+            { id: "set-day1", title: "DevBcn 2026 - Day one", photoCount: 3112 },
+            { id: "set-sponsors", title: "DevBcn 2026 - Sponsors", photoCount: 345 },
+          ],
+          photos: [
+            { id: "777", title: "Track Room", dateTaken: "2026-06-16", previewUrl: "https://live.staticflickr.com/65535/777_c.jpg", tags: [], description: "" },
+          ],
+        },
+      };
     });
     mockImportScreen.mockResolvedValue({ ok: true, value: [ACTIVE_FLICKR], message: "Screened 1 photo(s) with Groq Vision." });
 
@@ -89,7 +93,20 @@ describe("MediaPoolView", () => {
 
     fireEvent.change(screen.getByLabelText("Flickr Album"), { target: { value: "set-sponsors" } });
     await waitFor(() => {
-      expect(mockListGallery).toHaveBeenLastCalledWith({ year: 2026, page: 1, photosetId: "set-sponsors" });
+      expect(mockListGallery).toHaveBeenLastCalledWith({ year: 2026, page: 1, perPage: 50, photosetId: "set-sponsors" });
+      expect(screen.getByRole("button", { name: "Last page" })).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Last page" }));
+    await waitFor(() => {
+      expect(mockListGallery).toHaveBeenLastCalledWith({ year: 2026, page: 2, perPage: 50, photosetId: "set-sponsors" });
+      expect(screen.getByLabelText("Items per page")).not.toBeDisabled();
+    });
+
+    fireEvent.change(screen.getByLabelText("Items per page"), { target: { value: "100" } });
+    await waitFor(() => {
+      expect(mockListGallery).toHaveBeenLastCalledWith({ year: 2026, page: 1, perPage: 100, photosetId: "set-sponsors" });
+      expect(screen.getByLabelText("Items per page")).not.toBeDisabled();
     });
 
     fireEvent.click(screen.getByRole("checkbox"));

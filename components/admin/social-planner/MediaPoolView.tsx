@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { CompositeGeneratorPanel } from "@/components/admin/social-planner/CompositeGeneratorPanel";
+import { FLICKR_PER_PAGE_OPTIONS, FlickrPaginationControls } from "@/components/admin/social-planner/FlickrPaginationControls";
 import type { AiProviderChoice, FlickrCandidatePhoto, FlickrGalleryPage, MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { curateMediaAction, importAndScreenFlickrAction, listFlickrGalleryAction } from "@/lib/social-planner/actions/media";
 
@@ -104,6 +105,7 @@ function AssetInventoryCard({
 export function MediaPoolView({ edition, defaultFlickrYear, imageProvider, mediaAssets, onToast, onMutated }: Readonly<MediaPoolViewProps>) {
   const [flickrYear, setFlickrYear] = useState(defaultFlickrYear);
   const [selectedPhotosetId, setSelectedPhotosetId] = useState<string>("");
+  const [perPage, setPerPage] = useState<number>(50);
   const [galleryPage, setGalleryPage] = useState<FlickrGalleryPage | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loadingGallery, setLoadingGallery] = useState(false);
@@ -116,12 +118,14 @@ export function MediaPoolView({ edition, defaultFlickrYear, imageProvider, media
   );
   const visibleAssets = mediaAssets.filter((asset) => matchesFilter(asset, assetFilter));
 
-  const handleLoadGallery = async (page = 1, nextPhotosetId?: string) => {
+  const handleLoadGallery = async (page = 1, nextPhotosetId?: string, nextPerPage?: number) => {
     const targetPhotosetId = nextPhotosetId ?? selectedPhotosetId;
+    const targetPerPage = nextPerPage ?? perPage;
     setLoadingGallery(true);
     const result = await listFlickrGalleryAction({
       year: flickrYear,
       page,
+      perPage: targetPerPage,
       photosetId: targetPhotosetId || undefined,
     });
     setLoadingGallery(false);
@@ -253,28 +257,19 @@ export function MediaPoolView({ edition, defaultFlickrYear, imageProvider, media
                   );
                 })}
               </div>
-              {galleryPage.pages > 1 && (
-                <div className="flickr-pagination-row">
-                  <button
-                    type="button"
-                    className="planner-secondary-button"
-                    onClick={() => handleLoadGallery(galleryPage.page - 1)}
-                    disabled={loadingGallery || galleryPage.page <= 1}
-                  >
-                    Previous
-                  </button>
-                  <span className="flickr-pagination-label">
-                    Page {galleryPage.page} of {galleryPage.pages}
-                  </span>
-                  <button
-                    type="button"
-                    className="planner-secondary-button"
-                    onClick={() => handleLoadGallery(galleryPage.page + 1)}
-                    disabled={loadingGallery || galleryPage.page >= galleryPage.pages}
-                  >
-                    Next
-                  </button>
-                </div>
+              {(galleryPage.pages > 1 || galleryPage.total > FLICKR_PER_PAGE_OPTIONS[0]) && (
+                <FlickrPaginationControls
+                  page={galleryPage.page}
+                  pages={galleryPage.pages}
+                  total={galleryPage.total}
+                  perPage={perPage}
+                  loading={loadingGallery}
+                  onPageChange={(nextPage) => void handleLoadGallery(nextPage)}
+                  onPerPageChange={(nextPerPage) => {
+                    setPerPage(nextPerPage);
+                    void handleLoadGallery(1, undefined, nextPerPage);
+                  }}
+                />
               )}
             </>
           )}
