@@ -35,6 +35,7 @@ export interface SlotPlanningContext {
   occupied: Set<string>;
   existingTriggers: Set<string>;
   activeAssets: MediaAssetDto[];
+  lruGeneralComposites?: MediaAssetDto[];
   lruFlickr: MediaAssetDto[];
   planned: PlannedSlotSpec[];
 }
@@ -189,6 +190,7 @@ function planSpeakers(ctx: SlotPlanningContext, sessions: ConfirmedSessionCandid
 
 function planGeneralFillers(ctx: SlotPlanningContext): void {
   const usedFillerIds = new Set<string>();
+  const fillerPool = [...(ctx.lruGeneralComposites ?? []), ...ctx.lruFlickr];
   const openLookaheadSlots = ctx.lookaheadDates.flatMap((dateStr) =>
     ([1, 2] as const).filter((slotIndex) => !ctx.occupied.has(`${dateStr}:${slotIndex}`)).map((slotIndex) => ({ dateStr, slotIndex }))
   );
@@ -198,23 +200,25 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
       break;
     }
 
-    const nextFlickr = ctx.lruFlickr.find((asset) => !usedFillerIds.has(asset.id));
-    if (!nextFlickr) continue;
+    const nextAsset = fillerPool.find((asset) => !usedFillerIds.has(asset.id));
+    if (!nextAsset) continue;
 
-    usedFillerIds.add(nextFlickr.id);
+    usedFillerIds.add(nextAsset.id);
     ctx.occupied.add(`${dateStr}:${slotIndex}`);
     ctx.planned.push({
       triggerType: "general",
       postCategory: "general",
       triggerKey: `${ctx.edition}:general:${dateStr}:slot-${slotIndex}`,
-      entityId: nextFlickr.sourceRef,
+      entityId: nextAsset.sourceRef,
       scheduledDate: dateStr,
       slotIndex,
-      mediaAssetId: nextFlickr.id,
+      mediaAssetId: nextAsset.id,
       factsSnapshot: {
-        flickrPhotoId: nextFlickr.sourceRef,
-        sceneDescription: nextFlickr.visionDescription,
-        tags: nextFlickr.visionTags,
+        mediaKind: nextAsset.assetKind,
+        flickrPhotoId: nextAsset.assetKind === "general_flickr" ? nextAsset.sourceRef : null,
+        compositeRef: nextAsset.assetKind === "ai_composite" ? nextAsset.sourceRef : null,
+        sceneDescription: nextAsset.visionDescription,
+        tags: nextAsset.visionTags,
       },
     });
   }

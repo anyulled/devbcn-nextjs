@@ -54,8 +54,18 @@ export function formatEditionDatesLabel(edition: string): string {
   }
 }
 
+export function getGeneralFillerMilestoneKey(edition: string): string {
+  return `${edition}:general`;
+}
+
 export function buildEditionMilestoneOptions(edition: string): MilestoneCompositeOption[] {
   const baseOptions: MilestoneCompositeOption[] = [
+    {
+      key: getGeneralFillerMilestoneKey(edition),
+      label: "General / Filler (No specific milestone)",
+      defaultHeadline: "",
+      defaultCta: "",
+    },
     {
       key: `${edition}:cfp:start`,
       label: "CFP — Launch",

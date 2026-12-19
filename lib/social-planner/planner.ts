@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { findMilestoneCompositeOption, formatEditionDatesLabel } from "@/lib/shared/social-planner-milestones";
+import { findMilestoneCompositeOption, formatEditionDatesLabel, getGeneralFillerMilestoneKey } from "@/lib/shared/social-planner-milestones";
 import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { generateChannelCopy, type StyleExampleInput } from "@/lib/social-planner/ai-copy";
 import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
@@ -345,6 +345,8 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
     }
 
     const activeAssets = (assetsRes.data ?? []).map(mapMediaAssetRow);
+    const nowMs = Date.now();
+    const generalPrefix = getGeneralFillerMilestoneKey(edition);
     const { occupied, existingTriggers } = buildSlotIndexes(edition, slotsRes.data ?? []);
     const ctx: SlotPlanningContext = {
       edition,
@@ -354,10 +356,15 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
       occupied,
       existingTriggers,
       activeAssets,
+      lruGeneralComposites: sortByLru(
+        activeAssets.filter((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(generalPrefix)),
+        settings.flickrReuseCooldownDays,
+        nowMs
+      ),
       lruFlickr: sortByLru(
         activeAssets.filter((asset) => asset.assetKind === "general_flickr"),
         settings.flickrReuseCooldownDays,
-        Date.now()
+        nowMs
       ),
       planned: [],
     };

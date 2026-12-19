@@ -172,4 +172,43 @@ describe("Google Drive Shared Drive & AI composite image generation", () => {
     expect(outcome.driveWarning).toBeNull();
     expect(outcome.asset.gdriveFileId).toBe("drive-comp-1");
   });
+
+  it("omits blank headline and call to action from buildCompositionPrompt", async () => {
+    const { buildCompositionPrompt } = await import("@/lib/social-planner/ai-image");
+
+    const logoAndDatesOnly = buildCompositionPrompt({
+      headline: "   ",
+      datesLabel: "July 6–7, 2027 · World Trade Center, Barcelona",
+      ctaText: "",
+    });
+    expect(logoAndDatesOnly).toContain('Dates: "July 6–7, 2027 · World Trade Center, Barcelona"');
+    expect(logoAndDatesOnly).not.toContain("Headline:");
+    expect(logoAndDatesOnly).not.toContain("Call to action:");
+    expect(logoAndDatesOnly).toContain("render ONLY the DevBcn logo and the exact dates/venue text");
+
+    const headlineOnly = buildCompositionPrompt({
+      headline: "Early Bird",
+      datesLabel: "July 6–7, 2027",
+    });
+    expect(headlineOnly).toContain('Headline: "Early Bird"');
+    expect(headlineOnly).not.toContain("Call to action:");
+    expect(headlineOnly).toContain("Do not add a call-to-action line");
+
+    const ctaOnly = buildCompositionPrompt({
+      datesLabel: "July 6–7, 2027",
+      ctaText: "devbcn.com",
+    });
+    expect(ctaOnly).toContain('Call to action: "devbcn.com"');
+    expect(ctaOnly).not.toContain("Headline:");
+    expect(ctaOnly).toContain("Do not add a headline");
+
+    const full = buildCompositionPrompt({
+      headline: "Early Bird",
+      datesLabel: "July 6–7, 2027",
+      ctaText: "devbcn.com",
+    });
+    expect(full).toContain('Headline: "Early Bird"');
+    expect(full).toContain('Call to action: "devbcn.com"');
+    expect(full).not.toContain("Do not add");
+  });
 });
