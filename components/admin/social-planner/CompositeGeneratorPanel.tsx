@@ -46,10 +46,10 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
   const [baseAssetId, setBaseAssetId] = useState<string>(activeFlickrAssets[0]?.id ?? "");
   const [selectedMilestoneKey, setSelectedMilestoneKey] = useState<string>(initialDefaults.milestoneKey);
   const [headline, setHeadline] = useState<string>(initialDefaults.headline);
-  const [datesLabel, setDatesLabel] = useState<string>(() => formatEditionDatesLabel(edition));
   const [ctaText, setCtaText] = useState<string>(initialDefaults.ctaText);
   const [generating, setGenerating] = useState(false);
 
+  const datesLabel = formatEditionDatesLabel(edition);
   const effectiveBaseId = activeFlickrAssets.some((asset) => asset.id === baseAssetId) ? baseAssetId : (activeFlickrAssets[0]?.id ?? "");
   const canSubmit = !generating && Boolean(effectiveBaseId) && Boolean(selectedMilestoneKey);
 
@@ -75,7 +75,6 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
       baseAssetId: effectiveBaseId,
       milestoneSlug: selectedMilestoneKey,
       headline,
-      datesLabel,
       ctaText,
     });
     setGenerating(false);
@@ -121,8 +120,8 @@ export function CompositeGeneratorPanel({ edition, imageProvider, activeFlickrAs
         </div>
 
         <div className="form-row">
-          <label htmlFor="composite-dates-input">Dates &amp; Location</label>
-          <input id="composite-dates-input" type="text" value={datesLabel} onChange={(event) => setDatesLabel(event.target.value)} required />
+          <span className="field-label">Dates &amp; Location (from edition config)</span>
+          <p className="panel-subtitle">{datesLabel}</p>
         </div>
 
         <div className="form-row">

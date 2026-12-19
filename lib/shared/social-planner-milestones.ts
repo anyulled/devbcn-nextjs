@@ -17,26 +17,40 @@ export function normalizeMilestoneSlug(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
+function formatEventDateRange(start: Date | undefined, end: Date | undefined, fallback: string): string {
+  if (!(start instanceof Date) || Number.isNaN(start.getTime())) {
+    return fallback;
+  }
+
+  const monthFmt = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "Europe/Madrid" });
+  const dayFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "Europe/Madrid" });
+  const yearFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Europe/Madrid" });
+  const startMonth = monthFmt.format(start);
+  const startDay = dayFmt.format(start);
+  const year = yearFmt.format(start);
+
+  if (end instanceof Date && !Number.isNaN(end.getTime())) {
+    const endMonth = monthFmt.format(end);
+    const endDay = dayFmt.format(end);
+    if (endMonth === startMonth && endDay !== startDay) {
+      return `${startMonth} ${startDay}–${endDay}, ${year}`;
+    }
+    if (endMonth !== startMonth) {
+      return `${startMonth} ${startDay}–${endMonth} ${endDay}, ${year}`;
+    }
+  }
+
+  return `${startMonth} ${startDay}, ${year}`;
+}
+
 export function formatEditionDatesLabel(edition: string): string {
   try {
     const config = getEditionConfig(edition);
-    const start = config.event?.startDay;
-    const end = config.event?.endDay;
-    if (!(start instanceof Date) || Number.isNaN(start.getTime())) {
-      return `${edition} · Barcelona`;
-    }
-    const monthFmt = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "Europe/Madrid" });
-    const dayFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "Europe/Madrid" });
-    const yearFmt = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "Europe/Madrid" });
-    const startMonth = monthFmt.format(start);
-    const startDay = dayFmt.format(start);
-    const year = yearFmt.format(start);
-    if (end instanceof Date && !Number.isNaN(end.getTime()) && monthFmt.format(end) === startMonth && dayFmt.format(end) !== startDay) {
-      return `${startMonth} ${startDay}–${dayFmt.format(end)}, ${year} · Barcelona`;
-    }
-    return `${startMonth} ${startDay}, ${year} · Barcelona`;
+    const dateRange = formatEventDateRange(config.event?.startDay, config.event?.endDay, edition);
+    const venueName = config.venue?.name?.trim() ?? "";
+    return venueName ? `${dateRange} · ${venueName}` : dateRange;
   } catch {
-    return `${edition} · Barcelona`;
+    return edition;
   }
 }
 

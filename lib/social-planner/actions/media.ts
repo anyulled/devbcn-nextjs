@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { assertGlobalAdmin } from "@/lib/auth/portal-access";
+import { formatEditionDatesLabel } from "@/lib/shared/social-planner-milestones";
 import type { ActionResult, FlickrGalleryPage, MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
 import { screenFlickrCandidate } from "@/lib/social-planner/ai-vision";
@@ -224,7 +225,7 @@ export async function generateCompositeImageAction(rawInput: {
   baseAssetId: string;
   milestoneSlug: string;
   headline: string;
-  datesLabel: string;
+  datesLabel?: string;
   ctaText: string;
 }): Promise<ActionResult<{ asset: MediaAssetDto; driveWarning: string | null }>> {
   const parsed = generateCompositeImageSchema.safeParse(rawInput);
@@ -249,7 +250,7 @@ export async function generateCompositeImageAction(rawInput: {
       baseSourceUrl: baseUrlResult.value,
       milestoneSlug: parsed.data.milestoneSlug,
       headline: parsed.data.headline,
-      datesLabel: parsed.data.datesLabel,
+      datesLabel: formatEditionDatesLabel(parsed.data.edition),
       ctaText: parsed.data.ctaText,
     });
 

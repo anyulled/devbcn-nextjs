@@ -6,9 +6,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const mockAssertGlobalAdmin = jest.fn<() => Promise<{ ok: true } | { ok: false; error: "Unauthorized" | "Forbidden" }>>();
 const mockCreateClient = jest.fn<() => Promise<SupabaseClient>>();
 const mockRevalidatePath = jest.fn();
-const mockGenerateMilestoneComposite = jest.fn<() => Promise<{ asset: Record<string, unknown>; driveWarning: string | null }>>();
+const mockGenerateMilestoneComposite =
+  jest.fn<(supabase: SupabaseClient, input: Record<string, unknown>) => Promise<{ asset: Record<string, unknown>; driveWarning: string | null }>>();
 
-jest.mock("@/lib/social-planner/ai-image", () => ({ __esModule: true, generateMilestoneComposite: () => mockGenerateMilestoneComposite() }));
+jest.mock("@/lib/social-planner/ai-image", () => ({
+  __esModule: true,
+  generateMilestoneComposite: (supabase: SupabaseClient, input: Record<string, unknown>) => mockGenerateMilestoneComposite(supabase, input),
+}));
 jest.mock("@/lib/supabase/server", () => ({ __esModule: true, createClient: () => mockCreateClient() }));
 jest.mock("@/lib/auth/portal-access", () => ({ __esModule: true, assertGlobalAdmin: () => mockAssertGlobalAdmin() }));
 jest.mock("next/cache", () => ({ __esModule: true, revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args) }));
@@ -310,9 +314,14 @@ describe("media Server Actions", () => {
       baseAssetId: ASSET_UUID,
       milestoneSlug: "2027:cfp:start",
       headline: "CFP Open",
-      datesLabel: "Jan 2027",
       ctaText: "Submit",
     });
+    expect(mockGenerateMilestoneComposite).toHaveBeenCalledWith(
+      happySupabase,
+      expect.objectContaining({
+        datesLabel: "July 6–7, 2027 · World Trade Center, Barcelona",
+      })
+    );
 
     expect(happyResult.ok).toBe(true);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/admin/social-planner");
