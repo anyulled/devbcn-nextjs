@@ -12,6 +12,8 @@ const mockLinkSupersededCopyLog = jest.fn<() => Promise<void>>();
 const mockApproveAndSchedulePost = jest.fn<() => Promise<{ postId: string; bufferPostId: string; dueAt: string; dueAtAdvanced: boolean }>>();
 const mockFetchBufferDirectoryAndTags = jest.fn<() => Promise<Record<string, unknown>>>();
 const mockFetchBufferCategoryHistory = jest.fn<() => Promise<Array<{ id: string; text: string; dueAt: string; channelId: string }>>>();
+const mockCreateBufferTag =
+  jest.fn<(organizationId: string, name: string, color: string) => Promise<{ id: string; name: string; color: string; organizationId: string }>>();
 
 jest.mock("next/cache", () => ({
   __esModule: true,
@@ -47,6 +49,7 @@ jest.mock("@/lib/social-planner/dispatch", () => ({
 
 jest.mock("@/lib/social-planner/buffer", () => ({
   __esModule: true,
+  createBufferTag: (...args: Parameters<typeof mockCreateBufferTag>) => mockCreateBufferTag(...args),
   fetchBufferDirectoryAndTags: () => mockFetchBufferDirectoryAndTags(),
   fetchBufferCategoryHistory: () => mockFetchBufferCategoryHistory(),
 }));
@@ -71,6 +74,13 @@ describe("post and settings Server Actions", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockAssertGlobalAdmin.mockResolvedValue({ ok: true, access: { user: { id: "admin-1" } } });
+    mockCreateBufferTag.mockImplementation(async (organizationId, name, color) => ({
+      id: `tag-${name.split("/").at(-1)?.trim().toLowerCase()}`,
+      name,
+      color,
+      organizationId,
+    }));
+    mockFetchBufferCategoryHistory.mockResolvedValue([]);
   });
 
   it("blocks discardSlotAction when any child post is needs_reconciliation or scheduled", async () => {
@@ -273,14 +283,26 @@ describe("post and settings Server Actions", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.organizationId).toBe("org-1");
-      expect(result.value.tagMappings).toEqual({ cfp: "tag-cfp" });
+      expect(result.value.tagMappings).toEqual({
+        ticket: "tag-tickets",
+        cfp: "tag-cfp",
+        sponsor: "tag-sponsors",
+        speaker: "tag-speakers",
+        general: "tag-community",
+      });
       expect(result.value.disconnectedChannelNames).toEqual(["DevBcn IG"]);
       expect(result.value.importedExamplesCount).toBe(1);
     }
     expect(settingsUpdates[0]).toEqual(
       expect.objectContaining({
         buffer_organization_id: "org-1",
-        buffer_tag_mappings: { cfp: "tag-cfp" },
+        buffer_tag_mappings: {
+          ticket: "tag-tickets",
+          cfp: "tag-cfp",
+          sponsor: "tag-sponsors",
+          speaker: "tag-speakers",
+          general: "tag-community",
+        },
       })
     );
     expect(channelUpdates[0]).toEqual(

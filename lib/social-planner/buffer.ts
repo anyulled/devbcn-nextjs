@@ -99,6 +99,15 @@ const createPostResponseSchema = z.object({
   }),
 });
 
+const createTagResponseSchema = z.object({
+  data: z.object({
+    createTag: z.object({
+      tag: z.object({ id: z.string(), name: z.string(), color: z.string().nullable().optional() }).optional(),
+      message: z.string().optional(),
+    }),
+  }),
+});
+
 function mapServiceToNetwork(service: string): SocialNetwork | null {
   switch (service.toLowerCase()) {
     case "instagram":
@@ -233,6 +242,26 @@ export async function fetchBufferCategoryHistory(organizationId: string, channel
 
   const parsed = postsQuerySchema.parse(rawPosts);
   return parsed.data.posts.edges.map((edge) => edge.node).filter((node) => node.text.trim().length > 0);
+}
+
+export async function createBufferTag(organizationId: string, name: string, color: string): Promise<BufferTagSummary> {
+  const rawResult = await executeBufferGraphQl(
+    `mutation CreateEditorialTag($input: CreateTagInput!) {
+      createTag(input: $input) {
+        ... on TagActionSuccess { tag { id name color } }
+        ... on MutationError { message }
+      }
+    }`,
+    { input: { organizationId, tag: { name, color } } }
+  );
+
+  const parsed = createTagResponseSchema.parse(rawResult);
+  const tag = parsed.data.createTag.tag;
+  if (!tag) {
+    throw new BufferRejectedError(parsed.data.createTag.message ?? `Buffer rejected creation of editorial tag ${name}`);
+  }
+
+  return { id: tag.id, name: tag.name, color: tag.color ?? null, organizationId };
 }
 
 export async function createBufferPost(input: CreateBufferPostInput): Promise<CreateBufferPostResult> {
