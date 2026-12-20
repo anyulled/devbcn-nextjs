@@ -38,7 +38,7 @@ describe("dispatch due_at advancement and asset retry", () => {
     expect(advanced.dueAt).toBe("2027-03-02T09:00:00.000Z");
   });
 
-  it("persists advanced due_at, retries stale cached buffer_asset_id once, and rolls up slot status", async () => {
+  it.each(["cfp", "ticket", "general"])("handles overdue %s posts before dispatch and asset retry", async (category) => {
     mockUploadBufferMediaFromUrl.mockResolvedValueOnce("buf-asset-fresh");
     mockCreateBufferPost
       .mockRejectedValueOnce(new BufferRejectedError("Invalid buffer image asset", true))
@@ -91,7 +91,7 @@ describe("dispatch due_at advancement and asset retry", () => {
                 data: {
                   id: "slot-1",
                   edition: "2027",
-                  post_category: "cfp",
+                  post_category: category,
                   scheduled_date: "2027-02-26",
                   slot_index: 1,
                   media_asset_id: "asset-1",
@@ -187,6 +187,13 @@ describe("dispatch due_at advancement and asset retry", () => {
     } as unknown as SupabaseClient;
 
     const { approveAndSchedulePost } = await import("@/lib/social-planner/dispatch");
+    if (category !== "general") {
+      await expect(approveAndSchedulePost(supabaseStub, { postId: "post-1", approvedBy: "admin-1", now: new Date("2027-03-01T18:00:00Z") })).rejects.toThrow(
+        "Review this milestone"
+      );
+      expect(mockCreateBufferPost).not.toHaveBeenCalled();
+      return;
+    }
     const outcome = await approveAndSchedulePost(supabaseStub, {
       postId: "post-1",
       approvedBy: "admin-1",
