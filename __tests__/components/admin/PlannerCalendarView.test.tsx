@@ -103,7 +103,7 @@ describe("PlannerCalendarView", () => {
   it("always renders a 7-day grid even when there are no slots", async () => {
     const { PlannerCalendarView } = await import("@/components/admin/social-planner/PlannerCalendarView");
 
-    render(<PlannerCalendarView edition="2027" slots={[]} todayDate="2027-03-03" missingAssets={[]} onToast={jest.fn()} onJumpToReview={jest.fn()} />);
+    render(<PlannerCalendarView edition="2027" slots={[]} todayDate="2027-03-03" onToast={jest.fn()} onJumpToReview={jest.fn()} />);
 
     const dayCells = screen.getAllByTestId("calendar-day");
     expect(dayCells).toHaveLength(7);
@@ -147,13 +147,12 @@ describe("PlannerCalendarView", () => {
           },
         ]}
         todayDate="2027-03-01"
-        missingAssets={[{ triggerType: "sponsor", entityId: "beta", label: "Missing sponsor card PNG for Beta" }]}
         onToast={onToast}
         onJumpToReview={onJumpToReview}
       />
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Missing sponsor card PNG for Beta");
+    expect(screen.queryByRole("alert", { name: "Missing cover-maker assets" })).toBeNull();
     expect(screen.getAllByTestId("calendar-day")).toHaveLength(7);
     expect(screen.queryByRole("button", { name: /2027:sponsor:past/i })).not.toBeInTheDocument();
 
@@ -208,7 +207,7 @@ describe("PlannerCalendarView", () => {
       scheduledDate: "2027-03-02",
     }));
 
-    render(<PlannerCalendarView edition="2027" slots={fourSlots} todayDate="2027-03-02" missingAssets={[]} onToast={jest.fn()} onJumpToReview={jest.fn()} />);
+    render(<PlannerCalendarView edition="2027" slots={fourSlots} todayDate="2027-03-02" onToast={jest.fn()} onJumpToReview={jest.fn()} />);
 
     const expandButton = screen.getByRole("button", { name: "+1 more" });
     expect(screen.queryByRole("button", { name: /2027:sponsor:d/i })).not.toBeInTheDocument();

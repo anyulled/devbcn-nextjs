@@ -13,13 +13,12 @@ import {
   shiftCalendarAnchor,
 } from "@/lib/shared/calendar-dates";
 import { isoToMadridLocalInput } from "@/lib/shared/madrid-time";
-import type { CampaignSlotDto, MissingAssetAlert, MonthCalendarSlot, PostCategory, SlotStatus } from "@/lib/shared/social-planner-types";
+import type { CampaignSlotDto, MonthCalendarSlot, PostCategory, SlotStatus } from "@/lib/shared/social-planner-types";
 import { getMonthSlotsAction } from "@/lib/social-planner/actions/sync";
 
 interface PlannerCalendarViewProps {
   edition: string;
   slots: CampaignSlotDto[];
-  missingAssets: MissingAssetAlert[];
   todayDate?: string;
   onToast: (message: string) => void;
   onJumpToReview: () => void;
@@ -172,7 +171,7 @@ function CalendarDayCell({ dateStr, isToday, isOffMonth, isWeekend, items, expan
   );
 }
 
-export function PlannerCalendarView({ edition, slots, missingAssets, todayDate, onToast, onJumpToReview }: Readonly<PlannerCalendarViewProps>) {
+export function PlannerCalendarView({ edition, slots, todayDate, onToast, onJumpToReview }: Readonly<PlannerCalendarViewProps>) {
   const todayStr = useMemo(() => todayDate ?? isoToMadridLocalInput(new Date().toISOString()).slice(0, 10), [todayDate]);
   const [range, setRange] = useState<CalendarRange>("weekly");
   const [anchorStr, setAnchorStr] = useState<string>(todayStr);
@@ -238,15 +237,6 @@ export function PlannerCalendarView({ edition, slots, missingAssets, todayDate, 
 
   return (
     <div className="planner-calendar-view">
-      {missingAssets.length > 0 && (
-        <div className="planner-warning-banner" role="alert">
-          <i className="fas fa-exclamation-triangle" aria-hidden="true"></i>
-          <div>
-            <strong>Missing Assets:</strong> {missingAssets.map((item) => item.label).join(" · ")}
-          </div>
-        </div>
-      )}
-
       <div className="calendar-toolbar">
         <div className="calendar-period-nav">
           <button
@@ -323,15 +313,15 @@ export function PlannerCalendarView({ edition, slots, missingAssets, todayDate, 
       <div className="calendar-legend">
         <span className="calendar-legend-item">
           <i className="calendar-legend-dot calendar-legend-dot--pending_review" aria-hidden="true"></i>
-          Pending review
+          <span>Pending review</span>
         </span>
         <span className="calendar-legend-item">
           <i className="calendar-legend-dot calendar-legend-dot--partially_scheduled" aria-hidden="true"></i>
-          Partially scheduled
+          <span>Partially scheduled</span>
         </span>
         <span className="calendar-legend-item">
           <i className="calendar-legend-dot calendar-legend-dot--scheduled" aria-hidden="true"></i>
-          Scheduled
+          <span>Scheduled</span>
         </span>
         {visibleCounts.total === 0 && <span className="calendar-empty-hint">No slots in this range yet — click &quot;Sync Now&quot; to generate drafts.</span>}
         <span className="calendar-legend-count">{visibleCounts.pending} pending review</span>
