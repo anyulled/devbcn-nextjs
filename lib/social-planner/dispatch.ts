@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { BufferRejectedError, BufferUncertainResultError, createBufferPost } from "@/lib/social-planner/buffer";
+import { isValidCampaignCopy } from "./campaign-copy";
 import { reconcileStaleLeaseIfNeeded } from "@/lib/social-planner/dispatch-reconcile";
 
 export { reconcilePostWithBuffer, type ReconcileOutcome } from "@/lib/social-planner/dispatch-reconcile";
@@ -209,6 +210,7 @@ function assertPostApprovalPrereqs(context: Awaited<ReturnType<typeof loadPostDi
     throw new Error("Post content cannot be empty");
   }
 
+  if (!isValidCampaignCopy(context.slot.post_category, finalContent)) throw new Error("Remove monetary ticket prices or CFP countdowns before approval");
   return { organizationId: context.settings.bufferOrganizationId, channelId: context.channel.bufferChannelId, finalContent };
 }
 
@@ -221,6 +223,12 @@ async function resolveScheduleTiming(
   const targetDueAt = dueAtOverride ?? context.post.due_at;
   const dueMs = new Date(targetDueAt).getTime();
   const staleOrInvalid = Number.isNaN(dueMs) || dueMs <= now.getTime() + STALE_LEASE_MS;
+  if (
+    ["ticket", "cfp"].includes(context.slot.post_category) &&
+    (staleOrInvalid || toMadridCalendarDate(new Date(targetDueAt)) !== context.slot.scheduled_date)
+  ) {
+    throw new Error("Review this milestone before scheduling. Its publishing time is stale or outside the planned date.");
+  }
   const occupiedKeys = staleOrInvalid ? await loadOccupiedSlotKeys(supabase, context.slot.edition, toMadridCalendarDate(now)) : undefined;
   return computeEffectiveDueAt(targetDueAt, context.settings.weekdaySlotTimes, now, occupiedKeys);
 }
