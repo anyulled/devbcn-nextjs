@@ -246,7 +246,7 @@ describe("media Server Actions", () => {
           return { insert: async () => ({ error: null }) };
         }
         return {
-          upsert: () => ({ select: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }),
+          upsert: () => ({ select: () => ({ maybeSingle: async () => ({ data: stagedRow, error: null }) }) }),
           update: () => ({ eq: () => ({ select: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }) }),
           select: () => ({ eq: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }),
         };
@@ -325,5 +325,46 @@ describe("media Server Actions", () => {
 
     expect(happyResult.ok).toBe(true);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/admin/social-planner");
+  });
+  it("reuses an existing approved Flickr photo without screening or changing it", async () => {
+    const existing = {
+      id: ASSET_UUID,
+      edition: "2027",
+      asset_kind: "general_flickr",
+      source_ref: "321",
+      variant: "flickr",
+      curation_status: "approved",
+      storage_status: "active",
+      storage_path: "image.jpg",
+      public_url: "https://example.com/image.jpg",
+      remote_preview_url: "https://live.staticflickr.com/image.jpg",
+      vision_description: "People talking",
+      vision_tags: ["community"],
+      has_sponsor_logo_warning: false,
+      buffer_asset_id: null,
+      last_used_at: null,
+      usage_count: 0,
+      gdrive_file_id: null,
+      gdrive_web_view_link: null,
+      archived_at: null,
+      expired_at: null,
+      created_at: "2026-01-01T00:00:00Z",
+    };
+    const query = { eq: jest.fn().mockReturnThis(), single: async () => ({ data: existing, error: null }) };
+    const upsert = jest.fn((_row: unknown, _options: unknown) => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }));
+    const update = jest.fn();
+    mockCreateClient.mockResolvedValue({ from: () => ({ upsert, select: () => query, update }) } as unknown as SupabaseClient);
+    const fetchSpy = jest.fn<typeof fetch>();
+    globalThis.fetch = fetchSpy;
+    const { importAndScreenFlickrAction } = await import("@/lib/social-planner/actions/media");
+    const result = await importAndScreenFlickrAction({
+      edition: "2027",
+      candidates: [{ flickrPhotoId: "321", title: "Photo", previewUrl: "https://live.staticflickr.com/image.jpg" }],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value[0].curationStatus).toBe("approved");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ ignoreDuplicates: true }));
   });
 });

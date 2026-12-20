@@ -66,7 +66,7 @@ export async function importAndScreenFlickrAction(rawInput: {
 
   const results = await Promise.allSettled(
     parsed.data.candidates.map(async (candidate) => {
-      const { data: upsertedRow, error: upsertError } = await supabase
+      const { data: stagedRow, error: upsertError } = await supabase
         .from("social_media_assets")
         .upsert(
           {
@@ -76,14 +76,25 @@ export async function importAndScreenFlickrAction(rawInput: {
             variant: "flickr",
             remote_preview_url: candidate.previewUrl,
           },
-          { onConflict: "edition,asset_kind,source_ref,variant" }
+          { onConflict: "edition,asset_kind,source_ref,variant", ignoreDuplicates: true }
         )
         .select("*")
-        .single<RawMediaAssetRow>();
+        .maybeSingle<RawMediaAssetRow>();
 
-      if (upsertError || !upsertedRow) {
-        throw new Error(upsertError?.message ?? "Failed to stage Flickr candidate");
+      if (upsertError) throw new Error(upsertError.message);
+      if (!stagedRow) {
+        const { data: existing, error } = await supabase
+          .from("social_media_assets")
+          .select("*")
+          .eq("edition", parsed.data.edition)
+          .eq("asset_kind", "general_flickr")
+          .eq("source_ref", candidate.flickrPhotoId)
+          .eq("variant", "flickr")
+          .single<RawMediaAssetRow>();
+        if (error || !existing) throw new Error(error?.message ?? "Failed to load existing Flickr candidate");
+        return mapMediaAssetRow(existing);
       }
+      const upsertedRow = stagedRow;
 
       const assessment = await screenFlickrCandidate(supabase, {
         mediaAssetId: upsertedRow.id,
