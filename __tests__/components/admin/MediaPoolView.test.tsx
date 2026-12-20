@@ -146,7 +146,7 @@ describe("MediaPoolView", () => {
         edition: "2027",
         baseAssetId: "asset-flickr-1",
         milestoneSlug: "2027:ticket:early-bird:launch",
-        headline: "DevBcn 2027 Early Bird Tickets (370€)",
+        headline: "DevBcn 2027 Early Bird Tickets",
         ctaText: "Get your ticket at devbcn.com",
       });
       expect(onToast).toHaveBeenCalledWith("AI composite saved and backed up to Google Drive.");

@@ -32,7 +32,7 @@ describe("ai-copy-prompts", () => {
     expect(context.pastAttendance).toContain("800–1000+");
     expect(context.website).toBe("https://www.devbcn.com/2027");
     expect(context.activeCallsToAction.some((cta) => cta.includes("CFP opens on 2027-01-01"))).toBe(true);
-    expect(context.activeCallsToAction.some((cta) => cta.includes("Blind tickets (300€) open on 2027-02-01"))).toBe(true);
+    expect(context.activeCallsToAction.some((cta) => cta.includes("Blind tickets open on 2027-02-01"))).toBe(true);
     expect(context.activeCallsToAction.some((cta) => cta.includes("Sponsorships are open"))).toBe(true);
   });
 

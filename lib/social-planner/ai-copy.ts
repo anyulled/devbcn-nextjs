@@ -5,6 +5,7 @@ import { socialPlannerFallbackAiProvider } from "@/flags";
 import type { AiProvider, AiProviderChoice, ChannelSettingDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { buildCopyPrompts, formatEditionHashtag, type StyleExampleInput } from "@/lib/social-planner/ai-copy-prompts";
 import { DEFAULT_OPENAI_TEXT_MODEL, resolveOpenAiTextModel } from "@/lib/social-planner/openai-models";
+import { isValidCampaignCopy } from "./campaign-copy";
 import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
 
 export type { StyleExampleInput };
@@ -28,6 +29,7 @@ const geminiTextResponseSchema = z.object({
 });
 
 export interface CopyGenerationInput {
+  referenceDate?: Date;
   campaignSlotId?: string;
   postId?: string;
   edition: string;
@@ -109,8 +111,14 @@ function buildDeterministicCopy(edition: string, postCategory: PostCategory, fac
   const link = pickFirstString([facts.ticketUrl, facts.cfpLink], "https://www.devbcn.com");
   const cta = network === "instagram" ? "Details in our bio." : link;
   const hashtag = formatEditionHashtag(edition);
+  const savings =
+    typeof facts.savingsPercent === "number" && facts.savingsPercent > 0 && typeof facts.nextCategoryName === "string"
+      ? ` Save ${facts.savingsPercent}% compared with ${facts.nextCategoryName} tickets.`
+      : "";
+  const time =
+    typeof facts.daysRemaining === "number" ? (["end today", "end tomorrow"][facts.daysRemaining] ?? `end in ${facts.daysRemaining} days`) : "are available";
   const templates = new Map<PostCategory, string>([
-    ["ticket", `Tickets update for DevBcn: ${formatFactValue(facts.categoryName, "Conference passes")} (${formatFactValue(facts.price, "")}). ${cta}`],
+    ["ticket", `${formatFactValue(facts.categoryName, "DevBcn")} tickets ${time}.${savings} ${cta}`],
     ["cfp", `DevBcn Call for Papers milestone! Submit your talk before ${formatFactValue(facts.cfpEndDate, "the deadline")}: ${cta}`],
     ["sponsor", `Thank you ${title} for supporting DevBcn! Meet them in Barcelona: ${cta}`],
     ["speaker", `Meet our confirmed speaker session "${title}" at DevBcn! Explore the agenda: ${cta}`],
@@ -218,7 +226,7 @@ function parseNetworkCopies(
   for (const channel of channels) {
     const candidate = rawMap.get(channel.network)?.trim();
     const resolved =
-      candidate && candidate.length > 0
+      candidate && isValidCampaignCopy(postCategory, candidate)
         ? truncateAtBoundary(candidate, channel.maxChars)
         : buildDeterministicCopy(edition, postCategory, facts, channel.network, channel.maxChars);
     copies.set(channel.network, resolved);

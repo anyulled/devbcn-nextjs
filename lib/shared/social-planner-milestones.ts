@@ -74,7 +74,7 @@ export function buildEditionMilestoneOptions(edition: string): MilestoneComposit
     },
     {
       key: `${edition}:cfp:end`,
-      label: "CFP — Closing Countdown",
+      label: "CFP — Final Call",
       defaultHeadline: `Last Chance: DevBcn ${edition} CFP Closing Soon`,
       defaultCta: "Submit your talk before the deadline",
     },
@@ -87,15 +87,15 @@ export function buildEditionMilestoneOptions(edition: string): MilestoneComposit
       return [
         {
           key: `${edition}:ticket:${slug}:launch`,
-          label: `${category.name} Tickets (${category.price}) — Launch`,
-          defaultHeadline: `DevBcn ${edition} ${category.name} Tickets (${category.price})`,
+          label: `${category.name} Tickets — Launch`,
+          defaultHeadline: `DevBcn ${edition} ${category.name} Tickets`,
           defaultCta: "Get your ticket at devbcn.com",
         },
         {
           key: `${edition}:ticket:${slug}:countdown`,
-          label: `${category.name} Tickets (${category.price}) — Closing Countdown`,
-          defaultHeadline: `${category.name} Tickets Ending Soon — ${category.price}`,
-          defaultCta: "Grab your ticket before prices go up",
+          label: `${category.name} Tickets — Closing Countdown`,
+          defaultHeadline: `${category.name} Tickets Ending Soon`,
+          defaultCta: "Get your ticket before sales close",
         },
       ];
     });
