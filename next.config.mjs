@@ -3,6 +3,10 @@ import withPWAInit from "@ducanh2912/next-pwa";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   cacheComponents: true,
+  outputFileTracingIncludes: {
+    "/api/cron/social-planner": ["./public/assets/img/all-images/venue/wtc.webp", "./public/assets/img/logo/logo.png"],
+    "/admin/social-planner": ["./public/assets/img/all-images/venue/wtc.webp", "./public/assets/img/logo/logo.png"],
+  },
   async rewrites() {
     return {
       beforeFiles: [
