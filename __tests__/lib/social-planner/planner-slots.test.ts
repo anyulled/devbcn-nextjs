@@ -173,4 +173,21 @@ describe("planner-slots general filler selection", () => {
     expect(first.map((slot) => slot.mediaAssetId)).toEqual(["people", "stage"]);
     expect(buildPrioritizedSlotPlan({ ...ctx, occupied: new Set(), planned: [] }, [], []).map((slot) => slot.mediaAssetId)).toEqual(["people", "stage"]);
   });
+  it("never uses another countdown's artwork or a Flickr fallback", () => {
+    const wrong = makeAsset({ id: "wrong", assetKind: "ai_composite", sourceRef: "2027:ticket:early-bird:countdown-3d-123", variant: "ai_composite" });
+    const flickr = makeAsset({ id: "flickr" });
+    const ctx: SlotPlanningContext = {
+      edition: "2027",
+      todayStr: "2027-03-30",
+      windowDates: ["2027-03-30"],
+      occupied: new Set(),
+      existingTriggers: new Set(),
+      activeAssets: [wrong, flickr],
+      lruFlickr: [flickr],
+      planned: [],
+    };
+    const planned = buildPrioritizedSlotPlan(ctx, [], []);
+    expect(planned.some((slot) => slot.triggerKey === "2027:ticket:early-bird:countdown-1d")).toBe(false);
+    expect(ctx.occupied.has("2027-03-30:1")).toBe(true);
+  });
 });
