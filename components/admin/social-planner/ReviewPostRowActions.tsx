@@ -69,7 +69,7 @@ export function PostRowActions({
             })
           }
         >
-          Regenerate
+          Regenerate Text
         </button>
       </div>
 

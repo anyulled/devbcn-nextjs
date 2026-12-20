@@ -209,4 +209,17 @@ describe("ReviewQueueView", () => {
     await waitFor(() => expect(mockReconcilePostAction).toHaveBeenCalledTimes(1));
     expect(onToast).toHaveBeenCalledWith("Matched existing post.");
   });
+
+  it("puts Needs Attention at the top and links the summary to its filtered queue", async () => {
+    const { ReviewQueueView } = await import("@/components/admin/social-planner/ReviewQueueView");
+    render(<ReviewQueueView slots={SLOTS} channels={CHANNELS} mediaAssets={MEDIA} onToast={jest.fn()} onMutated={jest.fn()} />);
+
+    const heading = screen.getByRole("heading", { name: "Needs Attention" });
+    expect(
+      heading.compareDocumentPosition(screen.getByRole("heading", { name: "Post Review & Dispatch Queue" })) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show posts needing attention" }));
+    expect(screen.getByRole("tab", { name: /Needs Attention \(1\)/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("2027:cfp:end-7d")).toBeInTheDocument();
+  });
 });
