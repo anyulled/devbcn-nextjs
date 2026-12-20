@@ -132,4 +132,20 @@ describe("SocialPlannerShell", () => {
     fireEvent.click(screen.getByRole("button", { name: /dismiss notification/i }));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
+
+  it("shows the shared missing cover-maker assets warning with workflow and refresh actions", async () => {
+    const { SocialPlannerShell } = await import("@/components/admin/social-planner/SocialPlannerShell");
+    render(
+      <SocialPlannerShell
+        initialSnapshot={{ ...BASE_SNAPSHOT, missingAssets: [{ triggerType: "sponsor", entityId: "beta", label: "Missing sponsor card PNG for Beta" }] }}
+      />
+    );
+
+    expect(screen.getByRole("alert", { name: "Missing cover-maker assets" })).toHaveTextContent("Missing sponsor card PNG for Beta");
+    expect(screen.getByRole("link", { name: "Open cover-maker Actions" })).toHaveAttribute(
+      "href",
+      "https://github.com/dev-bcn/cover-maker/actions/workflows/generate-cards.yml"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  });
 });

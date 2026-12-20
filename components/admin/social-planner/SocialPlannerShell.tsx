@@ -87,15 +87,7 @@ function renderOverviewTab(
   onSelectTab: (tab: PlannerTabId) => void
 ) {
   if (activeTab === "calendar") {
-    return (
-      <PlannerCalendarView
-        edition={snapshot.edition}
-        slots={snapshot.slots}
-        missingAssets={snapshot.missingAssets}
-        onToast={onToast}
-        onJumpToReview={() => onSelectTab("review")}
-      />
-    );
+    return <PlannerCalendarView edition={snapshot.edition} slots={snapshot.slots} onToast={onToast} onJumpToReview={() => onSelectTab("review")} />;
   }
 
   if (activeTab === "media") {
@@ -225,6 +217,21 @@ export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerSh
         <div className="planner-warning-banner" role="alert">
           <i className="fas fa-exclamation-triangle" aria-hidden="true"></i>
           <span>{initialSnapshot.loadWarning}</span>
+        </div>
+      )}
+
+      {initialSnapshot.missingAssets.length > 0 && (
+        <div className="planner-warning-banner planner-warning-banner--assets" role="alert" aria-label="Missing cover-maker assets">
+          <i className="fas fa-exclamation-triangle" aria-hidden="true"></i>
+          <div>
+            <strong>Missing cover-maker assets:</strong> {initialSnapshot.missingAssets.map((item) => item.label).join(" · ")}
+          </div>
+          <a href="https://github.com/dev-bcn/cover-maker/actions/workflows/generate-cards.yml" target="_blank" rel="noreferrer">
+            Open cover-maker Actions
+          </a>
+          <button type="button" className="planner-assets-refresh" onClick={() => router.refresh()}>
+            Refresh
+          </button>
         </div>
       )}
 

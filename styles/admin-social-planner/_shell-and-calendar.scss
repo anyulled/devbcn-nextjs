@@ -71,6 +71,25 @@
     background: #fffbeb;
     color: #92400e;
     font-size: 14px;
+
+    &--assets {
+      flex-wrap: wrap;
+    }
+
+    a,
+    .planner-assets-refresh {
+      color: #78350f;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    .planner-assets-refresh {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      font: inherit;
+      cursor: pointer;
+    }
   }
 
   .planner-toast-region {
