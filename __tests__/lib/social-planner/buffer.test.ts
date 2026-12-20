@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import {
   BufferRejectedError,
   BufferUncertainResultError,
+  createBufferTag,
   createBufferPost,
   fetchBufferCategoryHistory,
   fetchBufferDirectoryAndTags,
@@ -82,6 +83,24 @@ describe("Buffer GraphQL and upload client", () => {
     const posts = await fetchBufferCategoryHistory("org-1", ["ch-li"], "tag-ticket");
     expect(posts).toHaveLength(1);
     expect(posts[0].id).toBe("buf-hist-1");
+  });
+
+  it("creates editorial tags using Buffer's createTag mutation", async () => {
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: { createTag: { tag: { id: "tag-community", name: "DevBcn / Community", color: "#A478FF" } } } }));
+    globalThis.fetch = fetchMock;
+
+    await expect(createBufferTag("org-1", "DevBcn / Community", "#A478FF")).resolves.toEqual({
+      id: "tag-community",
+      name: "DevBcn / Community",
+      color: "#A478FF",
+      organizationId: "org-1",
+    });
+    const payload = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+      variables: { input: { organizationId: string; tag: { name: string; color: string } } };
+    };
+    expect(payload.variables.input).toEqual({ organizationId: "org-1", tag: { name: "DevBcn / Community", color: "#A478FF" } });
   });
 
   it("uploads public image via 200 and polls 202 uploads until ready", async () => {

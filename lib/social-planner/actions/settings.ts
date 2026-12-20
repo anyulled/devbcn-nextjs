@@ -8,6 +8,7 @@ import type { ActionResult, PostCategory, SocialNetwork } from "@/lib/shared/soc
 import {
   fetchBufferCategoryHistory,
   fetchBufferDirectoryAndTags,
+  createBufferTag,
   type BufferChannelSummary,
   type BufferOrganization,
   type BufferTagSummary,
@@ -30,33 +31,72 @@ export interface SyncBufferDirectoryResult {
   disconnectedChannelNames: string[];
 }
 
-const CATEGORY_TAG_PATTERNS: ReadonlyArray<readonly [PostCategory, RegExp]> = [
-  ["ticket", /^tickets?$/i],
-  ["cfp", /^cfp$/i],
-  ["sponsor", /^sponsors?$/i],
-  ["speaker", /^speakers?$/i],
-  ["general", /^(general|conference\s+day)$/i],
+const CATEGORY_TAG_NAMES: ReadonlyArray<readonly [PostCategory, readonly string[]]> = [
+  ["ticket", ["ticket", "tickets"]],
+  ["cfp", ["cfp"]],
+  ["sponsor", ["sponsor", "sponsors"]],
+  ["speaker", ["speaker", "speakers"]],
+  ["general", ["general", "community", "conference day"]],
+];
+
+const EDITORIAL_TAGS: ReadonlyArray<readonly [PostCategory, string, string]> = [
+  ["ticket", "DevBcn / Tickets", "#00D8FF"],
+  ["cfp", "DevBcn / CFP", "#16D9E3"],
+  ["sponsor", "DevBcn / Sponsors", "#2378FF"],
+  ["speaker", "DevBcn / Speakers", "#5CCB78"],
+  ["general", "DevBcn / Community", "#A478FF"],
 ];
 
 function matchChannelForNetwork(channels: BufferChannelSummary[], network: SocialNetwork): BufferChannelSummary | undefined {
   return channels.find((ch) => !ch.isDisconnected && ch.normalizedNetwork === network) ?? channels.find((ch) => ch.normalizedNetwork === network);
 }
 
+function normalizedTagName(name: string): string {
+  const parts = name.split("/").map((part) => part.trim().toLowerCase());
+  const withoutPrefix = parts[0] === "devbcn" ? parts.slice(1).join(" ") : parts.join(" ");
+  return withoutPrefix.split(" ").filter(Boolean).join(" ");
+}
+
+function matchesCategoryTag(category: PostCategory, tagName: string): boolean {
+  const aliases = CATEGORY_TAG_NAMES.find(([candidate]) => candidate === category)?.[1] ?? [];
+  return aliases.includes(normalizedTagName(tagName));
+}
+
 function mergeAutoDetectedTagMappings(existing: Partial<Record<PostCategory, string>> | null, tags: BufferTagSummary[]): Partial<Record<PostCategory, string>> {
   const entries = new Map<PostCategory, string>(Object.entries(existing ?? {}).filter((entry): entry is [PostCategory, string] => Boolean(entry[1])));
 
-  for (const [category, pattern] of CATEGORY_TAG_PATTERNS) {
+  for (const [category] of CATEGORY_TAG_NAMES) {
     if (entries.has(category)) {
       continue;
     }
 
-    const matchedTag = tags.find((tag) => pattern.test(tag.name.trim()));
+    const matchedTag = tags.find((tag) => matchesCategoryTag(category, tag.name));
     if (matchedTag) {
       entries.set(category, matchedTag.id);
     }
   }
 
   return Object.fromEntries(entries) as Partial<Record<PostCategory, string>>;
+}
+
+async function ensureEditorialTags(organizationId: string, tags: BufferTagSummary[]): Promise<BufferTagSummary[]> {
+  const resolvedTags = [...tags];
+
+  for (const [category] of CATEGORY_TAG_NAMES) {
+    if (resolvedTags.some((tag) => matchesCategoryTag(category, tag.name))) continue;
+
+    const definition = EDITORIAL_TAGS.find(([tagCategory]) => tagCategory === category);
+    if (!definition) continue;
+    const [, name, color] = definition;
+
+    try {
+      resolvedTags.push(await createBufferTag(organizationId, name, color));
+    } catch (error) {
+      console.error(`[Settings Action] Could not create Buffer editorial tag ${name}:`, error instanceof Error ? error.message : error);
+    }
+  }
+
+  return resolvedTags;
 }
 
 function resolveTargetOrganization(organizations: BufferOrganization[], configuredOrgId: string | null, dbChannels: RawChannelRow[]): BufferOrganization {
@@ -312,7 +352,7 @@ export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResul
     const dbChannels = channelsRes.data ?? [];
     const { organizations, tagsByOrgId } = await fetchBufferDirectoryAndTags(settingsRes.data?.buffer_organization_id);
     const targetOrg = resolveTargetOrganization(organizations, settingsRes.data?.buffer_organization_id ?? null, dbChannels);
-    const tags = tagsByOrgId.get(targetOrg.id) ?? [];
+    const tags = await ensureEditorialTags(targetOrg.id, tagsByOrgId.get(targetOrg.id) ?? []);
     const mergedTagMappings = mergeAutoDetectedTagMappings(settingsRes.data?.buffer_tag_mappings ?? null, tags);
 
     const nowIso = new Date().toISOString();
