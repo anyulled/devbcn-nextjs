@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { endOfMonth, format, parseISO } from "date-fns";
 
 import { socialPlannerFallbackAiProvider, socialPlannerImageProvider } from "@/flags";
-import type { AiProviderChoice, MissingAssetAlert, MonthCalendarSlot, PlannerSnapshot, SlotStatus, TriggerType } from "@/lib/shared/social-planner-types";
+import type { AiProviderChoice, MonthCalendarSlot, PlannerSnapshot, SlotStatus, TriggerType } from "@/lib/shared/social-planner-types";
 import {
   mapCampaignSlotRow,
   mapChannelRow,
@@ -16,6 +16,9 @@ import {
   type RawSyncRunRow,
 } from "@/lib/social-planner/mappers";
 import { computeProviderMetrics, type RawLlmLogRow, type RawPostOutcomeRow } from "@/lib/social-planner/metrics";
+import { fetchConfirmedSessions } from "@/lib/social-planner/sessionize-all";
+import { findMissingSpeakerCards, findMissingSponsorCards, type CardIdentity, type AnnouncementIdentity } from "@/lib/social-planner/missing-assets";
+import { getEditionConfig } from "@/config/editions";
 
 interface RawMonthSlotRow {
   id: string;
@@ -59,6 +62,47 @@ async function loadProviderMetrics(supabase: SupabaseClient) {
   }
 
   return computeProviderMetrics(logsRes.data ?? [], decidedPostsRes.data ?? []);
+}
+
+async function loadCardWarnings(supabase: SupabaseClient, edition: string, sponsors: Array<{ id: string; name: string }>) {
+  const pageSize = 500;
+  async function collect<T>(read: (start: number, end: number) => PromiseLike<{ data: T[] | null; error: unknown }>, start = 0): Promise<T[]> {
+    const { data, error } = await read(start, start + pageSize - 1);
+    if (error || !data) throw error ?? new Error("Missing card inventory");
+    return data.length < pageSize ? data : data.concat(await collect(read, start + pageSize));
+  }
+  const [cards, slots, sessions] = await Promise.all([
+    collect<CardIdentity>((start, end) =>
+      supabase
+        .from("social_media_assets")
+        .select("edition,assetKind:asset_kind,sourceRef:source_ref,variant,curationStatus:curation_status,storageStatus:storage_status")
+        .eq("edition", edition)
+        .in("asset_kind", ["speaker_card", "sponsor_card"])
+        .order("id")
+        .range(start, end)
+        .returns<CardIdentity[]>()
+    ),
+    collect<AnnouncementIdentity>((start, end) =>
+      supabase
+        .from("social_campaign_slots")
+        .select("edition,triggerType:trigger_type,entityId:entity_id,status")
+        .eq("edition", edition)
+        .in("trigger_type", ["speaker", "sponsor"])
+        .order("id")
+        .range(start, end)
+        .returns<AnnouncementIdentity[]>()
+    ),
+    getEditionConfig(edition).sessionizeUrl
+      ? fetchConfirmedSessions(edition).catch((error: unknown) => {
+          console.error("[Social Planner] Unable to check confirmed sessions", error);
+          return null;
+        })
+      : [],
+  ]);
+  return {
+    missingAssets: [...findMissingSponsorCards(edition, sponsors, cards, slots), ...findMissingSpeakerCards(edition, sessions ?? [], cards, slots)],
+    warning: sessions === null ? "Sessionize is unavailable. Speaker cards could not be checked." : null,
+  };
 }
 
 export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition: string): Promise<PlannerSnapshot> {
@@ -126,19 +170,11 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
   );
 
   const mediaAssets = (mediaRes.data ?? []).map(mapMediaAssetRow);
-  const readySponsorIds = new Set(
-    mediaAssets
-      .filter((asset) => asset.assetKind === "sponsor_card" && (asset.storageStatus === "active" || asset.storageStatus === "pending_upload"))
-      .map((asset) => asset.sourceRef)
-  );
-
-  const missingAssets: MissingAssetAlert[] = (sponsorsRes.data ?? [])
-    .filter((sponsor) => !readySponsorIds.has(sponsor.id))
-    .map((sponsor) => ({
-      triggerType: "sponsor",
-      entityId: sponsor.id,
-      label: `Missing sponsor card PNG for ${sponsor.name}`,
-    }));
+  const mappedSlots = mergedSlots.map(mapCampaignSlotRow);
+  const { missingAssets, warning } = await loadCardWarnings(supabase, edition, sponsorsRes.data ?? []).catch((error: unknown) => {
+    console.error("[Social Planner] Card inventory unavailable", error);
+    return { missingAssets: [], warning: "Could not check cover-maker cards. Refresh to retry." };
+  });
 
   return {
     edition,
@@ -146,12 +182,12 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
     imageProvider,
     settings: mapSettingsRow(settingsRes.data ?? null),
     channels: (channelsRes.data ?? []).map(mapChannelRow),
-    slots: mergedSlots.map(mapCampaignSlotRow),
+    slots: mappedSlots,
     mediaAssets,
     missingAssets,
     metrics,
     latestSyncRun: mapSyncRunRow(syncRunRes.data ?? null),
-    loadWarning: errors.length > 0 ? "Social planner database tables returned a query warning. Apply pending Supabase migrations before syncing." : null,
+    loadWarning: errors.length > 0 ? "Social planner database tables returned a query warning. Apply pending Supabase migrations before syncing." : warning,
   };
 }
 
