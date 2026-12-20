@@ -63,6 +63,23 @@ export function ReviewQueueView({ slots, channels, mediaAssets, onToast, onMutat
   return (
     <div className="review-queue-view">
       <div className="planner-panel-card">
+        <section className="review-attention-summary" aria-labelledby="review-attention-title">
+          <div>
+            <h3 id="review-attention-title">Needs Attention</h3>
+            <p className="panel-subtitle">
+              {attentionCount === 0 ? "No posts need attention." : `${attentionCount} slot${attentionCount === 1 ? "" : "s"} need a delivery check or retry.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="planner-secondary-button"
+            disabled={attentionCount === 0}
+            aria-label="Show posts needing attention"
+            onClick={() => setBucket("attention")}
+          >
+            Review {attentionCount} {attentionCount === 1 ? "slot" : "slots"}
+          </button>
+        </section>
         <div className="review-toolbar-row">
           <div>
             <h3>Post Review &amp; Dispatch Queue</h3>
