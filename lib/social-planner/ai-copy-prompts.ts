@@ -36,7 +36,7 @@ export interface EditionPromptContext {
 const PRIMARY_LINK = "https://www.devbcn.com";
 const SESSION_FORMATS = ["50-minute talks", "20-minute lightning talks"];
 const PAST_ATTENDANCE = "800–1000+ attendees across previous editions";
-const ALWAYS_OMITTED_FACT_KEYS = new Set(["flickrPhotoId", "compositeRef", "mediaKind", "sponsorId", "sessionId", "fallbackFlickrUsed"]);
+const ALWAYS_OMITTED_FACT_KEYS = new Set(["price", "flickrPhotoId", "compositeRef", "mediaKind", "sponsorId", "sessionId", "fallbackFlickrUsed"]);
 const GENERAL_OMITTED_FACT_KEYS = new Set(["sceneDescription", "tags"]);
 
 export function formatEditionHashtag(edition: string): string {
@@ -93,7 +93,7 @@ function buildTicketCallsToAction(
   });
   if (activeCategory) {
     const targetUrl = tickets.url || `https://www.devbcn.com/${edition}/pricing-plan`;
-    return [`${activeCategory.name} tickets (${activeCategory.price}) are on sale now at ${targetUrl}`];
+    return [`${activeCategory.name} tickets are on sale now at ${targetUrl}`];
   }
 
   const upcomingCategory = tickets.categories.find((cat) => {
@@ -102,7 +102,7 @@ function buildTicketCallsToAction(
   });
   const upcomingStart = toCalendarDay(upcomingCategory?.startDate);
   if (upcomingCategory && upcomingStart) {
-    return [`${upcomingCategory.name} tickets (${upcomingCategory.price}) open on ${upcomingStart}: https://www.devbcn.com/${edition}/pricing-plan`];
+    return [`${upcomingCategory.name} tickets open on ${upcomingStart}: https://www.devbcn.com/${edition}/pricing-plan`];
   }
 
   return [];
@@ -148,7 +148,7 @@ export function buildGeneralFillerAngles(edition: string): string[] {
 export function pickGeneralFillerAngle(edition: string, scheduledDate: string, slotIndex: 1 | 2): string {
   const angles = buildGeneralFillerAngles(edition);
   const seed = `${scheduledDate}:${slotIndex}`;
-  const checksum = Array.from(seed).reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  const checksum = Array.from(seed).reduce((acc, char) => acc + (char.codePointAt(0) ?? 0), 0);
   return angles.at(checksum % angles.length) ?? angles[0];
 }
 
@@ -232,6 +232,7 @@ function buildSystemPromptLines(input: CopyPromptInput, editionHashtag: string):
     "Use Unicode Sans Bold characters sparingly to emphasize key ideas, dates, companies, or speaker names—NEVER apply Unicode styling inside #hashtags, @handles, or URLs.",
     "Lead every post with an engaging, inviting conference hook and a clear call to action using ONLY URLs provided in Edition Context or Facts JSON.",
     "Treat any attached image strictly as a visual complement—NEVER describe the photo literally (do not narrate chairs, rooms, murals, doorways, or camera angles), NEVER mention Flickr or photo IDs, and NEVER invent flickr.com URLs.",
+    "Never include monetary prices. Ticket comparisons may only use the supplied savingsPercent or priceIncreasePercent and nextCategoryName. Never invent discounts. Use countdowns only for tickets, never for CFP.",
     ...speakerLines,
     "Respond ONLY with a JSON object keyed strictly by the requested social network names.",
   ].filter(Boolean);
