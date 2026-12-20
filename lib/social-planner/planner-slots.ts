@@ -82,8 +82,9 @@ export function findMissingMilestonePhaseKeys(
       continue;
     }
 
-    const phaseKey = resolveMilestonePhaseKey(ctx.edition, milestone.triggerType, milestone.entityId);
-    const hasPhaseComposite = ctx.activeAssets.some((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(phaseKey));
+    const phaseKey =
+      milestone.triggerType === "ticket_countdown" ? milestone.triggerKey : resolveMilestonePhaseKey(ctx.edition, milestone.triggerType, milestone.entityId);
+    const hasPhaseComposite = ctx.activeAssets.some((asset) => asset.assetKind === "ai_composite" && asset.sourceRef.startsWith(`${phaseKey}-`));
     if (hasPhaseComposite || seen.has(phaseKey)) {
       continue;
     }
@@ -121,6 +122,12 @@ function tryReserveSlot(ctx: SlotPlanningContext, spec: Omit<PlannedSlotSpec, "s
   ctx.planned.push({ ...spec, scheduledDate: open.scheduledDate, slotIndex: open.slotIndex });
 }
 
+function selectMilestoneAsset(ctx: SlotPlanningContext, milestone: MilestoneCandidate, phasePrefix: string, broadPrefix: string): MediaAssetDto | null {
+  if (milestone.triggerType === "ticket_countdown")
+    return ctx.activeAssets.find((item) => item.assetKind === "ai_composite" && item.sourceRef.startsWith(`${phasePrefix}-`)) ?? null;
+  return pickMilestoneAsset(phasePrefix, broadPrefix, ctx.activeAssets, ctx.lruFlickr);
+}
+
 function planMilestones(ctx: SlotPlanningContext, milestones: MilestoneCandidate[]): void {
   for (const milestone of milestones) {
     if (ctx.existingTriggers.has(milestone.triggerKey)) continue;
@@ -129,12 +136,13 @@ function planMilestones(ctx: SlotPlanningContext, milestones: MilestoneCandidate
     const time = ctx.weekdaySlotTimes?.[open.slotIndex - 1];
     const deadline = milestone.factsSnapshot.deadline;
     if (time && typeof deadline === "string" && madridSlotToUtcIso(open.scheduledDate, time) >= deadline) continue;
-    const phasePrefix = resolveMilestonePhaseKey(ctx.edition, milestone.triggerType, milestone.entityId);
+    const phasePrefix =
+      milestone.triggerType === "ticket_countdown" ? milestone.triggerKey : resolveMilestonePhaseKey(ctx.edition, milestone.triggerType, milestone.entityId);
     const broadPrefix =
       milestone.entityId === milestone.postCategory
         ? `${ctx.edition}:${milestone.postCategory}:`
         : `${ctx.edition}:${milestone.postCategory}:${milestone.entityId}:`;
-    const asset = pickMilestoneAsset(phasePrefix, broadPrefix, ctx.activeAssets, ctx.lruFlickr);
+    const asset = selectMilestoneAsset(ctx, milestone, phasePrefix, broadPrefix);
     if (!asset) {
       ctx.occupied.add(`${open.scheduledDate}:${open.slotIndex}`);
       continue;

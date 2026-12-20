@@ -5,7 +5,7 @@ import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork
 import { generateChannelCopy, type StyleExampleInput } from "@/lib/social-planner/ai-copy";
 import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
 import { mapChannelRow, mapMediaAssetRow, mapSettingsRow, type RawChannelRow, type RawMediaAssetRow, type RawSettingsRow } from "@/lib/social-planner/mappers";
-import { buildWeekdayWindow, madridSlotToUtcIso, toMadridCalendarDate } from "@/lib/social-planner/planner-dates";
+import { collectEditionMilestones, buildWeekdayWindow, madridSlotToUtcIso, toMadridCalendarDate } from "@/lib/social-planner/planner-dates";
 import {
   buildPrioritizedSlotPlan,
   findMissingMilestonePhaseKeys,
@@ -258,7 +258,14 @@ async function ensureUpcomingMilestoneComposites(supabase: SupabaseClient, ctx: 
   const datesLabel = formatEditionDatesLabel(ctx.edition);
   const settled = await Promise.allSettled(
     missingPhaseKeys.map(async (phaseKey, idx) => {
-      const option = findMilestoneCompositeOption(ctx.edition, phaseKey);
+      const milestone = collectEditionMilestones(ctx.edition, ctx.todayStr, ctx.windowDates).find((candidate) => candidate.triggerKey === phaseKey);
+      const option =
+        milestone?.triggerType === "ticket_countdown"
+          ? {
+              defaultHeadline: `${String(milestone.factsSnapshot.categoryName)} tickets`,
+              defaultCta: milestone.factsSnapshot.daysRemaining === 0 ? "Ends today" : `${String(milestone.factsSnapshot.daysRemaining)} days left`,
+            }
+          : findMilestoneCompositeOption(ctx.edition, phaseKey);
       const base = ctx.lruFlickr[idx % ctx.lruFlickr.length];
       const baseSourceUrl = base?.publicUrl ?? base?.remotePreviewUrl ?? null;
       if (!option) {
