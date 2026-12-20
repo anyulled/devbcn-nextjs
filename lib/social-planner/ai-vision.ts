@@ -100,7 +100,7 @@ async function requestGroqVision(apiKey: string, model: string, input: { preview
         {
           role: "system",
           content:
-            "You curate event photography for DevBcn software conference social posts. Return strict JSON with keys: keep (boolean), has_sponsor_logo_warning (boolean, true if a third-party sponsor booth/logo from an older year is prominent), description (neutral 1-sentence scene summary), tags (up to 6 lowercase keywords).",
+            "You curate event photography for DevBcn software conference social posts. Return strict JSON with keys: keep (boolean), has_sponsor_logo_warning (boolean, true if a third-party sponsor booth/logo from an older year is prominent), description (neutral 1-sentence scene summary), tags (up to 6 lowercase keywords). Identify visible subjects and activities using concise tags such as community, networking, speaker, stage, audience, workshop, or venue. Evaluate clarity, lighting, and composition. Avoid identifying individuals or inferring sensitive traits.",
         },
         {
           role: "user",
@@ -126,6 +126,7 @@ export async function screenFlickrCandidate(
   const model = process.env.GROQ_VISION_MODEL ?? DEFAULT_VISION_MODEL;
   const startedAt = Date.now();
 
+  const state = { loggedHttpError: false };
   try {
     const response = await requestGroqVision(apiKey, model, input);
 
@@ -140,6 +141,7 @@ export async function screenFlickrCandidate(
         completionTokens: 0,
         totalTokens: 0,
       });
+      state.loggedHttpError = true;
       throw new Error(`Groq Vision API returned HTTP ${response.status}`);
     }
 
@@ -158,12 +160,12 @@ export async function screenFlickrCandidate(
 
     return assessment;
   } catch (error) {
-    if (error instanceof SyntaxError || error instanceof z.ZodError) {
+    if (!state.loggedHttpError) {
       await insertVisionLog(supabase, {
         mediaAssetId: input.mediaAssetId,
         model,
         status: "error",
-        errorCode: "INVALID_JSON",
+        errorCode: error instanceof SyntaxError || error instanceof z.ZodError ? "INVALID_JSON" : "REQUEST_FAILED",
         latencyMs: Date.now() - startedAt,
         promptTokens: 0,
         completionTokens: 0,
