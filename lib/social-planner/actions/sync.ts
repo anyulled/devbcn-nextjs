@@ -1,58 +1,14 @@
 "use server";
 
-import { after } from "next/server";
-
 import { CURRENT_EDITION } from "@/config/editions";
 import { assertGlobalAdmin } from "@/lib/auth/portal-access";
 import type { ActionResult, MonthCalendarSlot, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
 import { mapSyncRunRow, type RawSyncRunRow } from "@/lib/social-planner/mappers";
-import { runDailySocialSync } from "@/lib/social-planner/planner";
+import { startSocialSync } from "@/lib/social-planner/start-sync";
 import { getMonthCalendarSlots } from "@/lib/social-planner/queries";
 import { monthSlotsQuerySchema, triggerSyncSchema } from "@/lib/social-planner/schemas";
-import { createAdminClient } from "@/lib/supabase/admin";
+
 import { createClient } from "@/lib/supabase/server";
-
-async function findActiveSyncRun(supabase: Awaited<ReturnType<typeof createClient>>, edition: string): Promise<string | null> {
-  const fiveMinutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
-  const { data: activeRun } = await supabase
-    .from("social_sync_runs")
-    .select("id")
-    .eq("edition", edition)
-    .eq("status", "running")
-    .gte("started_at", fiveMinutesAgo)
-    .limit(1)
-    .maybeSingle<{ id: string }>();
-
-  return activeRun?.id ?? null;
-}
-
-function scheduleBackgroundSync(edition: string, runId: string): void {
-  after(() => {
-    const adminClient = createAdminClient();
-    return runDailySocialSync(adminClient, edition, runId).catch((error) => {
-      console.error("[Sync Action] Background after() sync failed:", error);
-    });
-  });
-}
-
-async function createManualSyncRun(supabase: Awaited<ReturnType<typeof createClient>>, edition: string, userId: string | null): Promise<ActionResult<string>> {
-  const { data: createdRun, error: insertError } = await supabase
-    .from("social_sync_runs")
-    .insert({
-      edition,
-      trigger_source: "manual",
-      status: "running",
-      triggered_by: userId,
-    })
-    .select("id")
-    .single<{ id: string }>();
-
-  if (insertError || !createdRun) {
-    return { ok: false, error: insertError?.message ?? "Failed to start sync run" };
-  }
-
-  return { ok: true, value: createdRun.id };
-}
 
 export async function triggerSyncAction(rawInput?: { edition?: string }): Promise<ActionResult<{ runId: string; status: "running" }>> {
   const parsed = triggerSyncSchema.safeParse(rawInput ?? {});
@@ -67,18 +23,13 @@ export async function triggerSyncAction(rawInput?: { edition?: string }): Promis
   }
 
   const edition = parsed.data.edition ?? CURRENT_EDITION;
-  const activeRunId = await findActiveSyncRun(supabase, edition);
-  if (activeRunId) {
-    return { ok: true, value: { runId: activeRunId, status: "running" }, message: "A 7-day sync run is already in progress." };
-  }
-
-  const created = await createManualSyncRun(supabase, edition, auth.access.user?.id ?? null);
-  if (!created.ok) {
-    return created;
-  }
-
-  scheduleBackgroundSync(edition, created.value);
-  return { ok: true, value: { runId: created.value, status: "running" }, message: "7-day draft sync started in background." };
+  const run = await startSocialSync(edition, "manual", auth.access.user?.id ?? null);
+  if (!run) return { ok: false, error: "Failed to start sync run" };
+  return {
+    ok: true,
+    value: { runId: run.runId, status: run.status },
+    message: run.deduplicated ? "A 7-day sync run is already in progress." : "7-day draft sync started in background.",
+  };
 }
 
 export async function getSyncRunStatusAction(runId: string): Promise<ActionResult<SyncRunSnapshot>> {

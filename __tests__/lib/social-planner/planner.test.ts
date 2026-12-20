@@ -241,7 +241,7 @@ describe("7-day rolling planner & pending card promotion", () => {
         if (table === "social_posts") {
           return { insert: () => ({ select: () => ({ returns: async () => ({ data: [{ id: "post-1", network: "twitter" }], error: null }) }) }) };
         }
-        return { update: () => ({ eq: async () => ({ error: null }) }) };
+        return { update: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }) };
       },
     } as unknown as SupabaseClient;
 
@@ -382,7 +382,7 @@ describe("7-day rolling planner & pending card promotion", () => {
           if (table === "social_posts") {
             return { insert: () => ({ select: () => ({ returns: async () => ({ data: [{ id: "post-1", network: "twitter" }], error: null }) }) }) };
           }
-          return { update: () => ({ eq: async () => ({ error: null }) }) };
+          return { update: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }) };
         },
       }) as unknown as SupabaseClient;
 
