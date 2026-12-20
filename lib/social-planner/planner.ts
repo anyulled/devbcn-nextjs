@@ -74,12 +74,14 @@ async function createSlotWithDrafts(
   spec: PlannedSlotSpec,
   settings: PlannerSettingsDto,
   channels: ChannelSettingDto[],
-  examplesByCategory: Map<PostCategory, StyleExampleInput[]>
+  examplesByCategory: Map<PostCategory, StyleExampleInput[]>,
+  runId?: string
 ): Promise<number> {
   const { data: slotRow, error: slotError } = await supabase
     .from("social_campaign_slots")
     .insert({
       edition,
+      sync_run_id: runId,
       trigger_type: spec.triggerType,
       post_category: spec.postCategory,
       trigger_key: spec.triggerKey,
@@ -97,63 +99,55 @@ async function createSlotWithDrafts(
     throw new Error(slotError?.message ?? "Failed to insert campaign slot");
   }
 
-  try {
-    const hhmm = settings.weekdaySlotTimes.at(spec.slotIndex - 1) ?? "10:00";
-    const dueAt = madridSlotToUtcIso(spec.scheduledDate, hhmm);
-    const generation = await generateChannelCopy(supabase, {
-      campaignSlotId: slotRow.id,
-      edition,
-      postCategory: spec.postCategory,
-      globalSystemPrompt: settings.globalSystemPrompt,
-      channels,
-      factsSnapshot: spec.factsSnapshot,
-      styleExamples: examplesByCategory.get(spec.postCategory) ?? [],
-      referenceDate: new Date(dueAt),
-    });
+  const hhmm = settings.weekdaySlotTimes.at(spec.slotIndex - 1) ?? "10:00";
+  const dueAt = madridSlotToUtcIso(spec.scheduledDate, hhmm);
+  const generation = await generateChannelCopy(supabase, {
+    campaignSlotId: slotRow.id,
+    edition,
+    postCategory: spec.postCategory,
+    globalSystemPrompt: settings.globalSystemPrompt,
+    channels,
+    factsSnapshot: spec.factsSnapshot,
+    styleExamples: examplesByCategory.get(spec.postCategory) ?? [],
+    referenceDate: new Date(dueAt),
+  });
 
-    const bufferTagId = getTagForCategory(settings, spec.postCategory);
+  const bufferTagId = getTagForCategory(settings, spec.postCategory);
 
-    const postRows = channels.map((channel) => {
-      const content = generation.copies.get(channel.network) ?? "";
-      return {
-        campaign_slot_id: slotRow.id,
-        network: channel.network,
-        status: "pending_review",
-        generated_content: content,
-        content,
-        was_edited: false,
-        generation_provider: generation.provider,
-        generation_model: generation.model,
-        due_at: dueAt,
-        buffer_channel_id: channel.bufferChannelId,
-        buffer_tag_id: bufferTagId,
-      };
-    });
+  const postRows = channels.map((channel) => {
+    const content = generation.copies.get(channel.network) ?? "";
+    return {
+      campaign_slot_id: slotRow.id,
+      network: channel.network,
+      status: "pending_review",
+      generated_content: content,
+      content,
+      was_edited: false,
+      generation_provider: generation.provider,
+      generation_model: generation.model,
+      due_at: dueAt,
+      buffer_channel_id: channel.bufferChannelId,
+      buffer_tag_id: bufferTagId,
+    };
+  });
 
-    const { data: insertedPosts, error: postsError } = await supabase
-      .from("social_posts")
-      .insert(postRows)
-      .select("id, network")
-      .returns<Array<{ id: string; network: SocialNetwork }>>();
+  const { data: insertedPosts, error: postsError } = await supabase
+    .from("social_posts")
+    .insert(postRows)
+    .select("id, network")
+    .returns<Array<{ id: string; network: SocialNetwork }>>();
 
-    if (postsError) {
-      throw new Error(postsError.message);
-    }
-
-    const logUpdates = (insertedPosts ?? []).flatMap((insertedPost) => {
-      const logId = generation.logIds.get(insertedPost.network);
-      return logId ? [supabase.from("social_llm_generation_logs").update({ post_id: insertedPost.id }).eq("id", logId)] : [];
-    });
-    await Promise.all(logUpdates);
-
-    return (insertedPosts ?? []).length;
-  } catch (error) {
-    const { error: rollbackError } = await supabase.from("social_campaign_slots").delete().eq("id", slotRow.id);
-    if (rollbackError) {
-      console.error("[Social Planner Sync] Failed to roll back empty campaign slot:", { slotId: slotRow.id, rollbackError });
-    }
-    throw error;
+  if (postsError) {
+    throw new Error(postsError.message);
   }
+
+  const logUpdates = (insertedPosts ?? []).flatMap((insertedPost) => {
+    const logId = generation.logIds.get(insertedPost.network);
+    return logId ? [supabase.from("social_llm_generation_logs").update({ post_id: insertedPost.id }).eq("id", logId)] : [];
+  });
+  await Promise.all(logUpdates);
+
+  return (insertedPosts ?? []).length;
 }
 
 function buildSlotIndexes(
@@ -201,7 +195,8 @@ async function executePlannedBatches(
   planned: PlannedSlotSpec[],
   settings: PlannerSettingsDto,
   enabledChannels: ChannelSettingDto[],
-  examplesByCategory: Map<PostCategory, StyleExampleInput[]>
+  examplesByCategory: Map<PostCategory, StyleExampleInput[]>,
+  runId?: string
 ): Promise<SyncExecutionResult> {
   const batchCount = Math.ceil(planned.length / BATCH_CONCURRENCY);
   const batches = Array.from({ length: batchCount }, (_, i) => planned.slice(i * BATCH_CONCURRENCY, (i + 1) * BATCH_CONCURRENCY));
@@ -209,7 +204,9 @@ async function executePlannedBatches(
   const failures: unknown[] = [];
 
   for (const batch of batches) {
-    const settled = await Promise.allSettled(batch.map((spec) => createSlotWithDrafts(supabase, edition, spec, settings, enabledChannels, examplesByCategory)));
+    const settled = await Promise.allSettled(
+      batch.map((spec) => createSlotWithDrafts(supabase, edition, spec, settings, enabledChannels, examplesByCategory, runId))
+    );
 
     for (const item of settled) {
       if (item.status === "fulfilled") {
@@ -222,9 +219,9 @@ async function executePlannedBatches(
     }
   }
 
-  if (planned.length > 0 && totals.slotsCreated === 0 && failures.length > 0) {
+  if (failures.length > 0) {
     const first = failures[0];
-    throw first instanceof Error ? first : new Error("All planned slot draft batches failed");
+    throw first instanceof Error ? first : new Error("One or more slot drafts failed");
   }
 
   return totals;
@@ -238,7 +235,8 @@ async function persistSyncRunTerminalState(
   const { error } = await supabase
     .from("social_sync_runs")
     .update({ ...payload, finished_at: new Date().toISOString() })
-    .eq("id", runId);
+    .eq("id", runId)
+    .eq("status", "running");
 
   if (!error) {
     return;
@@ -373,7 +371,7 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
 
     await ensureUpcomingMilestoneComposites(supabase, ctx);
     const planned = buildPrioritizedSlotPlan(ctx, sponsorsRes.data ?? [], sessions);
-    const totals = await executePlannedBatches(supabase, edition, planned, settings, enabledChannels, groupExamples(examplesRes.data ?? []));
+    const totals = await executePlannedBatches(supabase, edition, planned, settings, enabledChannels, groupExamples(examplesRes.data ?? []), runId);
 
     if (runId) {
       await persistSyncRunTerminalState(supabase, runId, {

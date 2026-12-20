@@ -157,6 +157,7 @@ describe("sessionize-all & sync actions", () => {
     mockAfter.mockImplementation((fn) => callbacks.push(fn));
 
     const supabaseStub = {
+      rpc: () => ({ single: async () => ({ data: { run_id: "run-1", created: true }, error: null }) }),
       from: (table: string) => {
         if (table === "social_sync_runs") {
           return {

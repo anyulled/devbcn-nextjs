@@ -5,6 +5,7 @@ import type { NextRequest } from "next/server";
 
 const mockRunDailySocialSync = jest.fn<() => Promise<{ slotsCreated: number; postsCreated: number }>>();
 const mockAfterCallbacks: Array<() => unknown> = [];
+const mockClaim = jest.fn<() => Promise<{ data: { run_id: string; created: boolean } | null; error: Error | null }>>();
 const mockUpsert = jest.fn<() => Promise<{ error: null }>>();
 const mockCreateSignedUploadUrl = jest.fn<() => Promise<{ data: { signedUrl: string; token: string }; error: null }>>();
 
@@ -27,6 +28,7 @@ jest.mock("@/lib/social-planner/planner", () => ({
 jest.mock("@/lib/supabase/admin", () => ({
   __esModule: true,
   createAdminClient: () => ({
+    rpc: () => ({ single: mockClaim }),
     storage: {
       from: () => ({
         getPublicUrl: (pathValue: string) => ({ data: { publicUrl: `https://supabase.test/${pathValue}` } }),
@@ -34,12 +36,6 @@ jest.mock("@/lib/supabase/admin", () => ({
       }),
     },
     from: (table: string) => {
-      if (table === "social_sync_runs") {
-        return {
-          select: () => ({ eq: () => ({ eq: () => ({ gte: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) }) }),
-          insert: () => ({ select: () => ({ single: async () => ({ data: { id: "run-cron-1" }, error: null }) }) }),
-        };
-      }
       if (table === "social_media_assets") {
         return {
           select: () => ({
@@ -73,6 +69,7 @@ describe("Social planner cron routes", () => {
     process.env.CRON_SECRET = "cron-secret";
     process.env.API_AUTH_TOKEN = "api-token";
     mockAfterCallbacks.length = 0;
+    mockClaim.mockReset().mockResolvedValue({ data: { run_id: "run-cron-1", created: true }, error: null });
     mockRunDailySocialSync.mockReset().mockResolvedValue({ slotsCreated: 2, postsCreated: 8 });
     mockUpsert.mockReset().mockResolvedValue({ error: null });
     mockCreateSignedUploadUrl.mockReset().mockResolvedValue({ data: { signedUrl: "https://upload.signed/1", token: "tok-1" }, error: null });
@@ -97,6 +94,16 @@ describe("Social planner cron routes", () => {
     expect(okResponse.status).toBe(202);
     await expect(okResponse.json()).resolves.toEqual({ runId: "run-cron-1", status: "running" });
 
+    mockClaim.mockResolvedValueOnce({ data: { run_id: "run-cron-1", created: false }, error: null });
+    const duplicate = await POST(
+      new Request("https://www.devbcn.com/api/cron/social-planner", {
+        method: "POST",
+        headers: { authorization: "Bearer cron-secret" },
+      }) as unknown as NextRequest
+    );
+    expect(duplicate.status).toBe(202);
+    await expect(duplicate.json()).resolves.toMatchObject({ runId: "run-cron-1", deduplicated: true });
+    expect(mockRunDailySocialSync).not.toHaveBeenCalled();
     expect(mockAfterCallbacks).toHaveLength(1);
     await mockAfterCallbacks[0]();
     expect(mockRunDailySocialSync).toHaveBeenCalledTimes(1);
