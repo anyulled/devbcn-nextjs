@@ -6,7 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const mockAssertGlobalAdmin = jest.fn<() => Promise<{ ok: true; access: { user: { id: string } } } | { ok: false; error: "Forbidden" }>>();
 const mockCreateClient = jest.fn<() => Promise<SupabaseClient>>();
 const mockRevalidatePath = jest.fn();
-const mockGenerateChannelCopy = jest.fn<() => Promise<{ provider: "openai"; model: string; copies: Map<string, string>; logIds: Map<string, string> }>>();
+const mockGenerateChannelCopy =
+  jest.fn<(input: Record<string, unknown>) => Promise<{ provider: "openai"; model: string; copies: Map<string, string>; logIds: Map<string, string> }>>();
 const mockLinkSupersededCopyLog = jest.fn<() => Promise<void>>();
 const mockApproveAndSchedulePost = jest.fn<() => Promise<{ postId: string; bufferPostId: string; dueAt: string; dueAtAdvanced: boolean }>>();
 const mockFetchBufferDirectoryAndTags = jest.fn<() => Promise<Record<string, unknown>>>();
@@ -29,7 +30,7 @@ jest.mock("@/lib/supabase/server", () => ({
 
 jest.mock("@/lib/social-planner/ai-copy", () => ({
   __esModule: true,
-  generateChannelCopy: () => mockGenerateChannelCopy(),
+  generateChannelCopy: (_client: unknown, input: Record<string, unknown>) => mockGenerateChannelCopy(input),
   linkSupersededCopyLog: () => mockLinkSupersededCopyLog(),
 }));
 
@@ -172,6 +173,7 @@ describe("post and settings Server Actions", () => {
     const result = await regeneratePostAction({ postId: POST_UUID, provider: "openai" });
 
     expect(result.ok).toBe(true);
+    expect(mockGenerateChannelCopy).toHaveBeenCalledWith(expect.objectContaining({ referenceDate: new Date("2027-03-02T09:00:00Z") }));
     expect(mockLinkSupersededCopyLog).toHaveBeenCalledTimes(1);
     expect(postUpdates[0].was_edited).toBe(false);
     expect(postUpdates[0].generation_provider).toBe("openai");

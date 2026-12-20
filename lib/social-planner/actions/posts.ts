@@ -318,6 +318,7 @@ async function runPostRegeneration(supabase: SupabaseClient, input: { postId: st
   const copyResult = await generateChannelCopy(supabase, {
     campaignSlotId: slotRes.data.id,
     postId: post.id,
+    referenceDate: new Date(post.due_at),
     edition: slotRes.data.edition,
     postCategory: slotRes.data.post_category,
     globalSystemPrompt: settingsRes.data?.global_system_prompt ?? "",
