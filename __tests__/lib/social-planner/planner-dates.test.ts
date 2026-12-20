@@ -37,7 +37,7 @@ describe("planner calendar dates and milestone math", () => {
     expect(isoToMadridLocalInput(utcIso ?? "")).toBe("2027-10-31T01:30");
   });
 
-  it("builds Monday-Friday windows and skips Saturday/Sunday milestones without shifting", () => {
+  it("builds weekday windows and moves weekend milestones to actionable weekdays", () => {
     const windowAroundBlindEnd = buildWeekdayWindow("2027-02-24", 7);
     expect(windowAroundBlindEnd).toEqual(["2027-02-24", "2027-02-25", "2027-02-26", "2027-03-01", "2027-03-02"]);
     expect(buildGeneralLookaheadDates("2027-02-24", 2)).toEqual(["2027-02-24", "2027-02-25"]);
@@ -47,9 +47,22 @@ describe("planner calendar dates and milestone math", () => {
     const milestones = collectEditionMilestones("2027", "2027-02-24", windowAroundBlindEnd);
     const keys = milestones.map((item) => item.triggerKey);
 
+    expect(keys).toContain("2027:ticket:blind:countdown-2d");
     expect(keys).not.toContain("2027:ticket:blind:countdown-1d");
     expect(keys).toContain("2027:ticket:blind:countdown-3d");
     expect(keys).toContain("2027:ticket:early-bird:launch");
-    expect(keys).toContain("2027:cfp:end-3d");
+    expect(keys).toContain("2027:cfp:end");
+    expect(keys.filter((key) => key.startsWith("2027:cfp:end-")).length).toBe(0);
+
+    const blind = milestones.find((item) => item.triggerKey === "2027:ticket:blind:countdown-2d");
+    expect(blind?.factsSnapshot).toMatchObject({
+      nextCategoryName: "Early Bird",
+      savingsPercent: 18,
+      priceIncreasePercent: 23,
+    });
+    expect(blind?.factsSnapshot).not.toHaveProperty("price");
+
+    const earlyBirdEnd = collectEditionMilestones("2027", "2027-03-31", ["2027-03-31"]);
+    expect(earlyBirdEnd.map((item) => item.triggerKey)).toContain("2027:ticket:early-bird:countdown-0d");
   });
 });

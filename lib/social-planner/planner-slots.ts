@@ -1,10 +1,8 @@
 import { resolveMilestonePhaseKey } from "@/lib/shared/social-planner-milestones";
 import type { MediaAssetDto, PostCategory, TriggerType } from "@/lib/shared/social-planner-types";
 import { pickGeneralFillerAngle } from "@/lib/social-planner/ai-copy-prompts";
-import { collectEditionMilestones } from "@/lib/social-planner/planner-dates";
+import { collectEditionMilestones, isWeekdayCalendarDate, madridSlotToUtcIso, type MilestoneCandidate } from "@/lib/social-planner/planner-dates";
 import type { ConfirmedSessionCandidate } from "@/lib/social-planner/sessionize-all";
-
-export const MAX_SLOTS_PER_RUN = 6;
 
 export interface PlannedSlotSpec {
   triggerType: TriggerType;
@@ -32,7 +30,8 @@ export interface SlotPlanningContext {
   edition: string;
   todayStr: string;
   windowDates: string[];
-  lookaheadDates: string[];
+  nowMs?: number;
+  weekdaySlotTimes?: readonly string[];
   occupied: Set<string>;
   existingTriggers: Set<string>;
   activeAssets: MediaAssetDto[];
@@ -100,12 +99,18 @@ function pickSpeakerAsset(sessionId: string, activeAssets: MediaAssetDto[]): Med
   return cutout ?? activeAssets.find((asset) => asset.assetKind === "speaker_card" && asset.sourceRef === sessionId && asset.variant === "circle") ?? null;
 }
 
-function tryReserveSlot(ctx: SlotPlanningContext, spec: Omit<PlannedSlotSpec, "scheduledDate" | "slotIndex">, minDate: string): void {
-  if (ctx.planned.length >= MAX_SLOTS_PER_RUN || ctx.existingTriggers.has(spec.triggerKey)) {
+function tryReserveSlot(ctx: SlotPlanningContext, spec: Omit<PlannedSlotSpec, "scheduledDate" | "slotIndex">, minDate: string, exactDate = false): void {
+  if (ctx.existingTriggers.has(spec.triggerKey)) {
     return;
   }
 
-  const open = findNextOpenSlot(ctx.occupied, ctx.windowDates, minDate);
+  const open = exactDate
+    ? findNextOpenSlot(
+        ctx.occupied,
+        ctx.windowDates.filter((date) => date === minDate),
+        minDate
+      )
+    : findNextOpenSlot(ctx.occupied, ctx.windowDates, minDate);
   if (!open) {
     return;
   }
@@ -115,15 +120,24 @@ function tryReserveSlot(ctx: SlotPlanningContext, spec: Omit<PlannedSlotSpec, "s
   ctx.planned.push({ ...spec, scheduledDate: open.scheduledDate, slotIndex: open.slotIndex });
 }
 
-function planMilestones(ctx: SlotPlanningContext): void {
-  for (const milestone of collectEditionMilestones(ctx.edition, ctx.todayStr, ctx.windowDates)) {
+function planMilestones(ctx: SlotPlanningContext, milestones: MilestoneCandidate[]): void {
+  for (const milestone of milestones) {
+    if (ctx.existingTriggers.has(milestone.triggerKey)) continue;
+    const open = findNextOpenSlot(ctx.occupied, [milestone.targetDate], milestone.targetDate);
+    if (!open) continue;
+    const time = ctx.weekdaySlotTimes?.[open.slotIndex - 1];
+    const deadline = milestone.factsSnapshot.deadline;
+    if (time && typeof deadline === "string" && madridSlotToUtcIso(open.scheduledDate, time) >= deadline) continue;
     const phasePrefix = resolveMilestonePhaseKey(ctx.edition, milestone.triggerType, milestone.entityId);
     const broadPrefix =
       milestone.entityId === milestone.postCategory
         ? `${ctx.edition}:${milestone.postCategory}:`
         : `${ctx.edition}:${milestone.postCategory}:${milestone.entityId}:`;
     const asset = pickMilestoneAsset(phasePrefix, broadPrefix, ctx.activeAssets, ctx.lruFlickr);
-    if (!asset) continue;
+    if (!asset) {
+      ctx.occupied.add(`${open.scheduledDate}:${open.slotIndex}`);
+      continue;
+    }
     tryReserveSlot(
       ctx,
       {
@@ -134,7 +148,8 @@ function planMilestones(ctx: SlotPlanningContext): void {
         mediaAssetId: asset.id,
         factsSnapshot: { ...milestone.factsSnapshot, fallbackFlickrUsed: asset.assetKind !== "ai_composite" },
       },
-      milestone.targetDate
+      milestone.targetDate,
+      true
     );
   }
 }
@@ -195,15 +210,11 @@ function planSpeakers(ctx: SlotPlanningContext, sessions: ConfirmedSessionCandid
 function planGeneralFillers(ctx: SlotPlanningContext): void {
   const usedFillerIds = new Set<string>();
   const fillerPool = [...(ctx.lruGeneralComposites ?? []), ...ctx.lruFlickr];
-  const openLookaheadSlots = ctx.lookaheadDates.flatMap((dateStr) =>
-    ([1, 2] as const).filter((slotIndex) => !ctx.occupied.has(`${dateStr}:${slotIndex}`)).map((slotIndex) => ({ dateStr, slotIndex }))
-  );
+  const openLookaheadSlots = ctx.windowDates
+    .filter(isWeekdayCalendarDate)
+    .flatMap((dateStr) => ([1, 2] as const).filter((slotIndex) => !ctx.occupied.has(`${dateStr}:${slotIndex}`)).map((slotIndex) => ({ dateStr, slotIndex })));
 
   for (const { dateStr, slotIndex } of openLookaheadSlots) {
-    if (ctx.planned.length >= MAX_SLOTS_PER_RUN) {
-      break;
-    }
-
     const nextAsset = fillerPool.find((asset) => !usedFillerIds.has(asset.id));
     if (!nextAsset) continue;
 
@@ -229,10 +240,36 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
   }
 }
 
+type SlotPlanningHandler = (ctx: SlotPlanningContext) => void;
+
+function chainHandlers(...handlers: SlotPlanningHandler[]): SlotPlanningHandler {
+  return handlers.reduceRight<SlotPlanningHandler>(
+    (next, handle) => (context) => {
+      handle(context);
+      if (findNextOpenSlot(context.occupied, context.windowDates, context.todayStr)) next(context);
+    },
+    () => undefined
+  );
+}
+
 export function buildPrioritizedSlotPlan(ctx: SlotPlanningContext, sponsors: PublishedSponsorRow[], sessions: ConfirmedSessionCandidate[]): PlannedSlotSpec[] {
-  planMilestones(ctx);
-  planSponsors(ctx, sponsors);
-  planSpeakers(ctx, sessions);
-  planGeneralFillers(ctx);
+  ctx.windowDates = ctx.windowDates.filter((date) => date >= ctx.todayStr && isWeekdayCalendarDate(date));
+  for (const index of [1, 2] as const) {
+    const time = ctx.weekdaySlotTimes?.[index - 1];
+    if (time && ctx.nowMs !== undefined && Date.parse(madridSlotToUtcIso(ctx.todayStr, time)) <= ctx.nowMs) ctx.occupied.add(`${ctx.todayStr}:${index}`);
+  }
+  const milestones = collectEditionMilestones(ctx.edition, ctx.todayStr, ctx.windowDates);
+  const isCountdown = (item: MilestoneCandidate) => item.triggerType === "ticket_countdown" && !item.factsSnapshot.finalOpportunity;
+  chainHandlers(
+    (context) =>
+      planMilestones(
+        context,
+        milestones.filter((item) => !isCountdown(item))
+      ),
+    (context) => planMilestones(context, milestones.filter(isCountdown)),
+    (context) => planSponsors(context, sponsors),
+    (context) => planSpeakers(context, sessions),
+    planGeneralFillers
+  )(ctx);
   return ctx.planned;
 }
