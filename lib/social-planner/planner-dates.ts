@@ -1,4 +1,4 @@
-import { addDays, format, getDay, parseISO, subDays } from "date-fns";
+import { differenceInCalendarDays, addDays, format, getDay, parseISO, subDays } from "date-fns";
 
 import { getEditionConfig } from "@/config/editions";
 import type { PostCategory, TriggerType } from "@/lib/shared/social-planner-types";
@@ -101,90 +101,95 @@ export function normalizeTicketSlug(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
+function publishingDay(date: string, direction: -1 | 1): string {
+  if (isWeekdayCalendarDate(date)) return date;
+  const adjacent = shiftCalendarDate(date, direction);
+  return isWeekdayCalendarDate(adjacent) ? adjacent : shiftCalendarDate(adjacent, direction);
+}
+
+function ticketComparison(current: string, next?: { name: string; price: string }) {
+  const parse = (value: string) => Number(value.replace(/€$/, "").trim().replace(",", "."));
+  if (!next) return {};
+  const from = parse(current);
+  const to = parse(next.price);
+  if (!Number.isFinite(to) || !(from > 0 && to > from)) return {};
+  return {
+    nextCategoryName: next.name,
+    savingsPercent: Math.floor(((to - from) * 100) / to),
+    priceIncreasePercent: Math.floor(((to - from) * 100) / from),
+  };
+}
+
 function buildTicketMilestones(edition: string): MilestoneCandidate[] {
-  const config = getEditionConfig(edition);
-  const countdownDays = [1, 3, 7];
-  const countdowns: MilestoneCandidate[] = [];
-  const launches: MilestoneCandidate[] = [];
-
-  for (const category of config.tickets.categories) {
-    const slug = normalizeTicketSlug(category.name);
-    const startStr = toEditionCalendarDate(category.startDate);
-    const endStr = toEditionCalendarDate(category.endDate);
-
-    for (const daysLeft of countdownDays) {
-      countdowns.push({
-        triggerType: "ticket_countdown",
-        postCategory: "ticket",
-        triggerKey: `${edition}:ticket:${slug}:countdown-${daysLeft}d`,
-        entityId: slug,
-        targetDate: shiftCalendarDate(endStr, -daysLeft),
-        factsSnapshot: {
-          categoryName: category.name,
-          price: category.price,
-          startDate: startStr,
-          endDate: endStr,
-          daysRemaining: daysLeft,
-          ticketUrl: config.tickets.url,
-          venue: config.venue.name,
-        },
-      });
-    }
-
-    launches.push({
+  const { tickets, venue } = getEditionConfig(edition);
+  const milestones: MilestoneCandidate[] = [];
+  const categories = [...tickets.categories].sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+  for (const [index, category] of categories.entries()) {
+    const entityId = normalizeTicketSlug(category.name);
+    const startDate = toEditionCalendarDate(category.startDate);
+    const endDate = toEditionCalendarDate(category.endDate);
+    const opening = publishingDay(startDate, 1);
+    if (opening > endDate) continue;
+    const facts = {
+      categoryName: category.name,
+      startDate,
+      endDate,
+      ticketUrl: tickets.url,
+      venue: venue.name,
+      ...ticketComparison(category.price, categories[index + 1]),
+    };
+    const prefix = `${edition}:ticket:${entityId}`;
+    milestones.push({
       triggerType: "ticket_start",
       postCategory: "ticket",
-      triggerKey: `${edition}:ticket:${slug}:launch`,
-      entityId: slug,
-      targetDate: startStr,
-      factsSnapshot: {
-        categoryName: category.name,
-        price: category.price,
-        startDate: startStr,
-        endDate: endStr,
-        ticketUrl: config.tickets.url,
-        venue: config.venue.name,
-      },
+      entityId,
+      triggerKey: `${prefix}:launch`,
+      targetDate: opening,
+      factsSnapshot: facts,
     });
+    for (const offset of [0, 1, 3, 7]) {
+      const targetDate = publishingDay(shiftCalendarDate(endDate, -offset), -1);
+      if (targetDate < opening) continue;
+      const daysRemaining = differenceInCalendarDays(parseISO(endDate), parseISO(targetDate));
+      milestones.push({
+        triggerType: "ticket_countdown",
+        postCategory: "ticket",
+        entityId,
+        triggerKey: `${prefix}:countdown-${daysRemaining}d`,
+        targetDate,
+        factsSnapshot: { ...facts, daysRemaining, finalOpportunity: offset === 0 },
+      });
+    }
   }
-
-  return [...countdowns, ...launches];
+  return milestones;
 }
 
 function buildCfpMilestones(edition: string): MilestoneCandidate[] {
-  const config = getEditionConfig(edition);
-  const cfpStartStr = toEditionCalendarDate(config.cfp.startDay);
-  const cfpEndStr = toEditionCalendarDate(config.cfp.endDay);
-  const countdowns = [1, 3, 7].map((daysLeft) => ({
-    triggerType: "cfp_end" as const,
-    postCategory: "cfp" as const,
-    triggerKey: `${edition}:cfp:end-${daysLeft}d`,
-    entityId: "cfp",
-    targetDate: shiftCalendarDate(cfpEndStr, -daysLeft),
-    factsSnapshot: {
-      cfpStartDate: cfpStartStr,
-      cfpEndDate: cfpEndStr,
-      daysRemaining: daysLeft,
-      cfpLink: config.cfp.link,
-      tracks: config.tracks,
+  const { cfp, tracks } = getEditionConfig(edition);
+  const cfpStartDate = toEditionCalendarDate(cfp.startDay);
+  const cfpEndDate = toEditionCalendarDate(cfp.endDay);
+  const opening = publishingDay(cfpStartDate, 1);
+  const closing = publishingDay(toMadridCalendarDate(new Date(cfp.endDay.getTime() - 1)), -1);
+  if (closing < opening) return [];
+  const facts = { cfpStartDate, cfpEndDate, cfpLink: cfp.link, tracks, deadline: cfp.endDay.toISOString() };
+  return [
+    {
+      triggerType: "cfp_start",
+      postCategory: "cfp",
+      triggerKey: `${edition}:cfp:start`,
+      entityId: "cfp",
+      targetDate: opening,
+      factsSnapshot: { ...facts, phase: "opening" },
     },
-  }));
-
-  const launch: MilestoneCandidate = {
-    triggerType: "cfp_start",
-    postCategory: "cfp",
-    triggerKey: `${edition}:cfp:start`,
-    entityId: "cfp",
-    targetDate: cfpStartStr,
-    factsSnapshot: {
-      cfpStartDate: cfpStartStr,
-      cfpEndDate: cfpEndStr,
-      cfpLink: config.cfp.link,
-      tracks: config.tracks,
+    {
+      triggerType: "cfp_end",
+      postCategory: "cfp",
+      triggerKey: `${edition}:cfp:end`,
+      entityId: "cfp",
+      targetDate: closing,
+      factsSnapshot: { ...facts, phase: "final call" },
     },
-  };
-
-  return [...countdowns, launch];
+  ];
 }
 
 export function collectEditionMilestones(edition: string, todayStr: string, windowWeekdays: string[]): MilestoneCandidate[] {

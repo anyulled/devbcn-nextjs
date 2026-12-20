@@ -31,6 +31,69 @@ function makeAsset(overrides: Partial<MediaAssetDto>): MediaAssetDto {
 }
 
 describe("planner-slots general filler selection", () => {
+  it("fills all ten weekday slots across a seven day window", () => {
+    const assets = Array.from({ length: 10 }, (_, index) => makeAsset({ id: `asset-${index}`, sourceRef: `photo-${index}` }));
+    const ctx: SlotPlanningContext = {
+      edition: "2027",
+      todayStr: "2027-04-05",
+      windowDates: ["2027-04-05", "2027-04-06", "2027-04-07", "2027-04-08", "2027-04-09"],
+      occupied: new Set(),
+      existingTriggers: new Set(),
+      activeAssets: assets,
+      lruFlickr: assets,
+      planned: [],
+    };
+
+    const planned = buildPrioritizedSlotPlan(ctx, [], []);
+    expect(planned).toHaveLength(10);
+    expect(new Set(planned.map((slot) => slot.scheduledDate)).size).toBe(5);
+  });
+
+  it("preserves occupied slots and skips dates before today", () => {
+    const assets = Array.from({ length: 10 }, (_, index) => makeAsset({ id: `asset-${index}` }));
+    const occupiedKey = "2027-04-06:1";
+    const ctx: SlotPlanningContext = {
+      edition: "2027",
+      todayStr: "2027-04-05",
+      windowDates: ["2027-04-04", "2027-04-05", "2027-04-06"],
+      nowMs: Date.parse("2027-04-05T10:00:00Z"),
+      weekdaySlotTimes: ["10:00", "16:00"],
+      occupied: new Set([occupiedKey]),
+      existingTriggers: new Set(),
+      activeAssets: assets,
+      lruFlickr: assets,
+      planned: [],
+    };
+
+    const planned = buildPrioritizedSlotPlan(ctx, [], []);
+    expect(planned).toHaveLength(2);
+    expect(planned[0].slotIndex).toBe(2);
+    expect(planned.every((slot) => slot.scheduledDate >= "2027-04-05")).toBe(true);
+    expect(planned.some((slot) => `${slot.scheduledDate}:${slot.slotIndex}` === occupiedKey)).toBe(false);
+  });
+
+  it("does not move a milestone past its target date when its exact slot is occupied", () => {
+    const asset = makeAsset({
+      id: "milestone-asset",
+      assetKind: "ai_composite",
+      sourceRef: "2027:ticket:super-last-minute:countdown:phase",
+      variant: "ai_composite",
+    });
+    const ctx: SlotPlanningContext = {
+      edition: "2027",
+      todayStr: "2027-06-29",
+      windowDates: ["2027-06-29", "2027-06-30", "2027-07-01", "2027-07-02", "2027-07-05"],
+      occupied: new Set(["2027-06-29:1", "2027-06-29:2"]),
+      existingTriggers: new Set(),
+      activeAssets: [asset],
+      lruFlickr: [],
+      planned: [],
+    };
+
+    const planned = buildPrioritizedSlotPlan(ctx, [], []);
+    expect(planned.some((slot) => slot.triggerKey.endsWith("countdown-1d"))).toBe(false);
+  });
+
   it("prefers approved general AI composites and falls back to raw Flickr photos for remaining slots", () => {
     const generalComposite = makeAsset({
       id: "asset-gen-comp-1",
@@ -52,7 +115,6 @@ describe("planner-slots general filler selection", () => {
       edition: "2027",
       todayStr: "2027-04-06",
       windowDates: ["2027-04-06", "2027-04-07"],
-      lookaheadDates: ["2027-04-06"],
       occupied: new Set(),
       existingTriggers: new Set(),
       activeAssets: [generalComposite, flickrFallback],

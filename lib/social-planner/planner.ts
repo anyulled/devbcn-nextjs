@@ -5,7 +5,7 @@ import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork
 import { generateChannelCopy, type StyleExampleInput } from "@/lib/social-planner/ai-copy";
 import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
 import { mapChannelRow, mapMediaAssetRow, mapSettingsRow, type RawChannelRow, type RawMediaAssetRow, type RawSettingsRow } from "@/lib/social-planner/mappers";
-import { buildGeneralLookaheadDates, buildWeekdayWindow, madridSlotToUtcIso, toMadridCalendarDate } from "@/lib/social-planner/planner-dates";
+import { buildWeekdayWindow, madridSlotToUtcIso, toMadridCalendarDate } from "@/lib/social-planner/planner-dates";
 import {
   buildPrioritizedSlotPlan,
   findMissingMilestonePhaseKeys,
@@ -98,6 +98,8 @@ async function createSlotWithDrafts(
   }
 
   try {
+    const hhmm = settings.weekdaySlotTimes.at(spec.slotIndex - 1) ?? "10:00";
+    const dueAt = madridSlotToUtcIso(spec.scheduledDate, hhmm);
     const generation = await generateChannelCopy(supabase, {
       campaignSlotId: slotRow.id,
       edition,
@@ -106,10 +108,9 @@ async function createSlotWithDrafts(
       channels,
       factsSnapshot: spec.factsSnapshot,
       styleExamples: examplesByCategory.get(spec.postCategory) ?? [],
+      referenceDate: new Date(dueAt),
     });
 
-    const hhmm = settings.weekdaySlotTimes.at(spec.slotIndex - 1) ?? "10:00";
-    const dueAt = madridSlotToUtcIso(spec.scheduledDate, hhmm);
     const bufferTagId = getTagForCategory(settings, spec.postCategory);
 
     const postRows = channels.map((channel) => {
@@ -352,7 +353,8 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
       edition,
       todayStr,
       windowDates: buildWeekdayWindow(todayStr, 7),
-      lookaheadDates: buildGeneralLookaheadDates(todayStr, 2),
+      nowMs,
+      weekdaySlotTimes: settings.weekdaySlotTimes,
       occupied,
       existingTriggers,
       activeAssets,
