@@ -8,6 +8,8 @@
 
 ## Summary
 
+[ADR 0002](../adr/0002-social-planner-ownership.md) describes the scheduling chain, database migration and recovery behavior. The shared planner header lists missing speaker and sponsor cards across all views. It links to the [cover-maker workflow](https://github.com/dev-bcn/cover-maker/actions/workflows/generate-cards.yml). After generation, run Sync now to verify pending uploads and refresh the planner to check readiness.
+
 The DevBcn Social Media Community Manager will add an authenticated planning and scheduling workspace under `/admin/social-planner` inside `devbcn-nextjs`. Modeled on the review-first workflow in `anyulled/findly`, it will run daily to generate channel-specific post drafts for the next 7 calendar days (`[today, today + 6 days]`, up to 10 Monday–Friday slots at 2 slots per weekday, totaling roughly 40 channel posts per week or ~1,120–1,200 channel posts across a 7-month conference cycle) across four Buffer channels: Instagram, LinkedIn, Twitter/X, and Bluesky, authenticated via one Buffer organization API token (`BUFFER_API_KEY`).
 
 Every post will include an attached image across all four networks. Content will draw from ticket category dates and Call for Papers (CFP) dates in `config/editions/[year].ts`, published sponsor records (`status = 'published'`) and social handles in Supabase, confirmed speakers and sessions from Sessionize (`/view/All`), past sent Buffer posts imported by Buffer category tag, and a curated Supabase media pool populated from DevBcn's Flickr Pro account (filtered to `social_planner_settings.flickr_source_year`, defaulting to `2026`). Deterministic speaker and sponsor cards will remain in the separate `dev-bcn/cover-maker` Python/GitHub Actions pipeline and upload to a public Supabase Storage bucket (`social_media_assets`) using short-lived signed upload URLs, giving the workspace direct unauthenticated image URLs valid until retention cleanup and ready for Buffer ingestion (`https://uploads.buffer.com`). For milestone visuals without `2027` templates, admins will generate AI composite images combining a curated Flickr photo from the configured source year, the DevBcn logo (`public/assets/img/logo/logo.png`), and edition copy via OpenAI or Gemini (whichever is enabled on a Vercel Flags feature flag). Lifecycle cleanup will remove expired `cover-maker` cards and Flickr photos from Supabase Storage while backing up AI-generated composite images to a Google Drive Shared Drive before Supabase Storage deletion. No post will be sent to Buffer (`https://api.buffer.com`) until a `global_admin` reviews and approves it.
@@ -26,7 +28,7 @@ Managing conference communications across a 6-to-7-month cycle across four socia
 ## Goals
 
 - **G1 — Two-role admin authentication with Google OAuth**: Protect `/admin/social-planner` behind Supabase Auth with Google OAuth added alongside email/password on `/admin/login`, preserving the existing boundary where `global_admin` accesses `/admin` (including `/admin/social-planner`) and sponsor `contact` accounts remain isolated to assigned sponsors under `/sponsor`.
-- **G2 — Asynchronous daily 7-day rolling weekday generation and dual calendar views**: Run a daily authenticated sync triggered by `cron-job.org` (`POST /api/cron/social-planner` with `CRON_SECRET`), plus a manual "Sync now" Server Action (`triggerSyncAction`), using Next.js 16 `after()` and `social_sync_runs` status tracking to return immediately (`HTTP 202` / `{ runId }`), generate up to 10 Monday–Friday slots in `[today, today + 6 days]` across Instagram, LinkedIn, Twitter/X, and Bluesky, and notify the admin UI with an in-app toast and browser notification when ready. Provide both weekly (7-day) and monthly calendar views in `/admin/social-planner`.
+- **G2 — Asynchronous daily 7-day rolling weekday generation and three calendar views**: Run a daily authenticated sync triggered by `cron-job.org` (`POST /api/cron/social-planner` with `CRON_SECRET`), plus a manual "Sync now" Server Action (`triggerSyncAction`), using Next.js 16 `after()` and `social_sync_runs` status tracking to return immediately (`HTTP 202` / `{ runId }`), generate up to 10 Monday–Friday slots in `[today, today + 6 days]` across Instagram, LinkedIn, Twitter/X, and Bluesky, and notify the admin UI with an in-app toast and browser notification when ready. Provide weekly, two-week and monthly calendar views in `/admin/social-planner`.
 - **G3 — Priority-ordered, duplicate-free content triggers**:
   - Process triggers in strict priority order: **`critical milestones` -> `ticket countdowns` -> `sponsors` -> `speakers` -> `general_flickr`**.
   - Publish Monday through Friday. Move weekend launches to Monday and reminders to Friday, then recompute the remaining days.
@@ -106,8 +108,10 @@ flowchart TD
     CronJob["cron-job.org (07:00 UTC Sync / 03:00 UTC Archive + CRON_SECRET)"] --> CronSync["/api/cron/social-planner (202 + after)"]
     CronJob --> CronArchive["/api/cron/social-planner/archive"]
     PlannerUI -->|Server Actions + RLS createClient| AdminActions["lib/social-planner/actions"]
-    AdminActions -->|after background run| SlotPlanner["7-Day Weekday Planner"]
-    CronSync --> SlotPlanner
+    AdminActions -->|Sync now| Claim["claim_social_sync per edition"]
+    CronSync --> Claim
+    Claim -->|New owner only, after response| SlotPlanner["7-Day Weekday Planner"]
+    Claim -->|Existing run ID| SyncRuns
     SlotPlanner --> SyncRuns["social_sync_runs (Notify UI)"]
     SyncRuns --> PlannerUI
 
