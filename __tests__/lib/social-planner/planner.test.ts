@@ -306,7 +306,7 @@ describe("7-day rolling planner & pending card promotion", () => {
       driveWarning: null,
     }));
 
-    const buildMilestoneSyncStub = () =>
+    const buildMilestoneSyncStub = (withFlickr = true) =>
       ({
         from: (table: string) => {
           if (table === "social_planner_settings") {
@@ -358,7 +358,7 @@ describe("7-day rolling planner & pending card promotion", () => {
                 eq: () => ({
                   eq: (col2: string) => {
                     if (col2 === "storage_status") return { returns: async () => ({ data: [] }) };
-                    return { eq: () => ({ returns: async () => ({ data: [flickrRow] }) }) };
+                    return { eq: () => ({ returns: async () => ({ data: withFlickr ? [flickrRow] : [] }) }) };
                   },
                 }),
               }),
@@ -387,7 +387,7 @@ describe("7-day rolling planner & pending card promotion", () => {
       }) as unknown as SupabaseClient;
 
     const { runDailySocialSync } = await import("@/lib/social-planner/planner");
-    await runDailySocialSync(buildMilestoneSyncStub(), "2027", "run-auto-1");
+    await runDailySocialSync(buildMilestoneSyncStub(false), "2027", "run-auto-1");
 
     expect(mockGenerateMilestoneComposite).toHaveBeenCalledTimes(2);
     const milestoneSlots = insertedSlots.filter((slot) => slot.trigger_key.startsWith("2027:ticket:") || slot.trigger_key.startsWith("2027:cfp:"));

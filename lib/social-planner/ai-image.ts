@@ -9,6 +9,7 @@ import { downloadImageWithinLimit } from "@/lib/social-planner/flickr";
 import { uploadToSharedDrive } from "@/lib/social-planner/gdrive";
 import { mapMediaAssetRow, type RawMediaAssetRow } from "@/lib/social-planner/mappers";
 import { resolveOpenAiImageModel } from "@/lib/social-planner/openai-models";
+import { renderWtcMilestone } from "@/lib/social-planner/wtc-milestone";
 import { estimateImageCostUsd } from "@/lib/social-planner/pricing";
 
 const OPENAI_IMAGE_EDIT_URL = "https://api.openai.com/v1/images/edits";
@@ -211,28 +212,39 @@ async function renderCompositeBuffer(
   return normalizeJpegWithinLimit(rawBuffer);
 }
 
-export async function renderWtcMilestone(input: { headline: string; datesLabel: string; ctaText: string }): Promise<Buffer> {
-  const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
-  const lines = (text: string, width: number) => text.trim().split(/\s+/).reduce<string[]>((result, word) => {
-    const last = result.at(-1);
-    if (last && `${last} ${word}`.length <= width) result[result.length - 1] = `${last} ${word}`;
-    else if (word) result.push(word);
-    return result;
-  }, []);
-  const headline = lines(input.headline, 25);
-  const dates = lines(input.datesLabel, 40);
-  const cta = lines(input.ctaText, 40);
-  if (headline.length > 4 || dates.length > 3 || cta.length > 3 || [...headline, ...dates, ...cta].some((line) => line.length > 40)) {
-    throw new Error("Milestone text is too long for the WTC image");
-  }
-  const text = (items: string[], y: number, size: number, color: string) => items.map((line, index) => `<text x="80" y="${y + index * (size + 12)}" fill="${color}" font-family="sans-serif" font-size="${size}" font-weight="700">${escape(line)}</text>`).join("");
-  const overlay = Buffer.from(`<svg width="1024" height="1536" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="shade" x2="0" y2="1"><stop offset="0" stop-color="#081b33" stop-opacity=".2"/><stop offset=".48" stop-color="#081b33" stop-opacity=".72"/><stop offset="1" stop-color="#081b33" stop-opacity=".98"/></linearGradient></defs><rect width="1024" height="1536" fill="url(#shade)"/>${text(headline, 850, 64, "#ffffff")}${text(dates, 1200, 35, "#ffffff")}${text(cta, 1380, 32, "#ff4e98")}</svg>`);
-  const [background, logo] = await Promise.all([
-    readFile("public/assets/img/all-images/venue/wtc.webp"),
-    readDevBcnLogoPng(),
-  ]);
-  const logoBuffer = await sharp(logo).resize({ width: 280 }).png().toBuffer();
-  return sharp(background).resize(1024, 1536, { fit: "cover" }).composite([{ input: overlay }, { input: logoBuffer, left: 80, top: 70 }]).jpeg({ quality: 85 }).toBuffer();
+async function prepareMilestoneImage(
+  supabase: SupabaseClient,
+  input: { useWtc?: boolean; baseSourceUrl: string; datesLabel: string },
+  headline: string,
+  ctaText: string
+) {
+  const provider = input.useWtc ? null : await resolveImageProviderChoice();
+  const model =
+    provider === "gemini"
+      ? (process.env.GEMINI_IMAGE_MODEL ?? DEFAULT_GEMINI_IMAGE_MODEL)
+      : provider
+        ? await resolveOpenAiImageModel(process.env.OPENAI_API_KEY ?? "")
+        : "";
+  const startedAt = Date.now();
+  const jpegBuffer = input.useWtc
+    ? await renderWtcMilestone({ headline, datesLabel: input.datesLabel, ctaText })
+    : await (async () => {
+        const [baseImage, logoPng] = await Promise.all([downloadImageWithinLimit(input.baseSourceUrl), readDevBcnLogoPng()]);
+        const prompt = buildCompositionPrompt({ headline, datesLabel: input.datesLabel, ctaText });
+        if (!provider) throw new Error("Image provider is missing");
+        return renderCompositeBuffer(provider, model, baseImage, logoPng, prompt).catch(async (error: unknown) => {
+          await recordImageLog(supabase, {
+            provider,
+            model,
+            status: "error",
+            errorCode: error instanceof Error ? error.message.slice(0, 80) : "IMAGE_FAILED",
+            latencyMs: Date.now() - startedAt,
+          });
+          throw error;
+        });
+      })();
+
+  return { provider, model, startedAt, jpegBuffer };
 }
 
 export async function generateMilestoneComposite(
@@ -249,20 +261,7 @@ export async function generateMilestoneComposite(
 ): Promise<{ asset: MediaAssetDto; driveWarning: string | null }> {
   const headline = (input.headline ?? "").trim();
   const ctaText = (input.ctaText ?? "").trim();
-  const provider = input.useWtc ? null : await resolveImageProviderChoice();
-  const model = provider === "gemini" ? (process.env.GEMINI_IMAGE_MODEL ?? DEFAULT_GEMINI_IMAGE_MODEL) : provider ? await resolveOpenAiImageModel(process.env.OPENAI_API_KEY ?? "") : "";
-  const startedAt = Date.now();
-  const jpegBuffer = input.useWtc
-    ? await renderWtcMilestone({ headline, datesLabel: input.datesLabel, ctaText })
-    : await (async () => {
-        const [baseImage, logoPng] = await Promise.all([downloadImageWithinLimit(input.baseSourceUrl), readDevBcnLogoPng()]);
-        const prompt = buildCompositionPrompt({ headline, datesLabel: input.datesLabel, ctaText });
-        if (!provider) throw new Error("Image provider is missing");
-        return renderCompositeBuffer(provider, model, baseImage, logoPng, prompt).catch(async (error: unknown) => {
-          await recordImageLog(supabase, { provider, model, status: "error", errorCode: error instanceof Error ? error.message.slice(0, 80) : "IMAGE_FAILED", latencyMs: Date.now() - startedAt });
-          throw error;
-        });
-      })();
+  const { provider, model, startedAt, jpegBuffer } = await prepareMilestoneImage(supabase, input, headline, ctaText);
 
   const safeSlug = input.milestoneSlug.toLowerCase().replace(/[^a-z0-9:-]+/g, "-");
   const sourceRef = `${safeSlug}-${Date.now()}`;
@@ -303,14 +302,15 @@ export async function generateMilestoneComposite(
     throw new Error(insertError?.message ?? "Failed to persist AI composite row");
   }
 
-  if (provider) await recordImageLog(supabase, {
-    provider,
-    model,
-    status: "success",
-    errorCode: null,
-    latencyMs: Date.now() - startedAt,
-    mediaAssetId: insertedRow.id,
-  });
+  if (provider)
+    await recordImageLog(supabase, {
+      provider,
+      model,
+      status: "success",
+      errorCode: null,
+      latencyMs: Date.now() - startedAt,
+      mediaAssetId: insertedRow.id,
+    });
 
   return finalizeDriveBackup(supabase, insertedRow, input.edition, filename, jpegBuffer);
 }
