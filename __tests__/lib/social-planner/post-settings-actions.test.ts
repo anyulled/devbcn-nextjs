@@ -11,7 +11,8 @@ const mockGenerateChannelCopy =
 const mockLinkSupersededCopyLog = jest.fn<() => Promise<void>>();
 const mockApproveAndSchedulePost = jest.fn<() => Promise<{ postId: string; bufferPostId: string; dueAt: string; dueAtAdvanced: boolean }>>();
 const mockFetchBufferDirectoryAndTags = jest.fn<() => Promise<Record<string, unknown>>>();
-const mockFetchBufferCategoryHistory = jest.fn<() => Promise<Array<{ id: string; text: string; dueAt: string; channelId: string }>>>();
+const mockFetchBufferCategoryHistory =
+  jest.fn<(organizationId: string, channelIds: string[], tagId: string) => Promise<Array<{ id: string; text: string; dueAt: string; channelId: string }>>>();
 const mockCreateBufferTag =
   jest.fn<(organizationId: string, name: string, color: string) => Promise<{ id: string; name: string; color: string; organizationId: string }>>();
 
@@ -51,7 +52,7 @@ jest.mock("@/lib/social-planner/buffer", () => ({
   __esModule: true,
   createBufferTag: (...args: Parameters<typeof mockCreateBufferTag>) => mockCreateBufferTag(...args),
   fetchBufferDirectoryAndTags: () => mockFetchBufferDirectoryAndTags(),
-  fetchBufferCategoryHistory: () => mockFetchBufferCategoryHistory(),
+  fetchBufferCategoryHistory: (...args: Parameters<typeof mockFetchBufferCategoryHistory>) => mockFetchBufferCategoryHistory(...args),
 }));
 
 function chainWith(data: unknown, error: { message: string } | null = null) {
@@ -227,7 +228,9 @@ describe("post and settings Server Actions", () => {
       ],
       tagsByOrgId: new Map([["org-1", [{ id: "tag-cfp", name: "CFP", color: "#0088ff", organizationId: "org-1" }]]]),
     });
-    mockFetchBufferCategoryHistory.mockResolvedValueOnce([{ id: "hist-1", text: "CFP closes next week!", dueAt: "2026-03-01T09:00:00Z", channelId: "buf-li" }]);
+    mockFetchBufferCategoryHistory.mockImplementation(async (_organizationId, _channelIds, tagId) =>
+      tagId === "tag-cfp" ? [{ id: "hist-1", text: "CFP closes next week!", dueAt: "2026-03-01T09:00:00Z", channelId: "buf-li" }] : []
+    );
 
     const settingsUpdates: Array<Record<string, unknown>> = [];
     const channelUpdates: Array<Record<string, unknown>> = [];
