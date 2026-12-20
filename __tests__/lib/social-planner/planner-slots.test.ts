@@ -153,4 +153,24 @@ describe("planner-slots general filler selection", () => {
       })
     );
   });
+
+  it("matches community angles to people photos and speaker angles to stage photos, with stable LRU ties", () => {
+    const people = makeAsset({ id: "people", visionDescription: "Developers networking in a group", visionTags: ["community", "people"] });
+    const stage = makeAsset({ id: "stage", visionDescription: "Speaker presenting on stage", visionTags: ["speaker", "talk", "microphone"] });
+    const mural = makeAsset({ id: "mural", visionDescription: "Colorful mural in a doorway", visionTags: ["art"] });
+    const ctx: SlotPlanningContext = {
+      edition: "2027",
+      todayStr: "2027-04-06",
+      windowDates: ["2027-04-06"],
+      occupied: new Set(),
+      existingTriggers: new Set(),
+      activeAssets: [people, stage, mural],
+      lruFlickr: [mural, people, stage],
+      planned: [],
+    };
+
+    const first = buildPrioritizedSlotPlan(ctx, [], []);
+    expect(first.map((slot) => slot.mediaAssetId)).toEqual(["people", "stage"]);
+    expect(buildPrioritizedSlotPlan({ ...ctx, occupied: new Set(), planned: [] }, [], []).map((slot) => slot.mediaAssetId)).toEqual(["people", "stage"]);
+  });
 });
