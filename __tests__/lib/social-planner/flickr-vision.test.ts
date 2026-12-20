@@ -251,4 +251,13 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
       })
     );
   });
+  it("logs transport failures without hiding the original error", async () => {
+    globalThis.fetch = jest.fn<typeof fetch>().mockRejectedValue(new Error("network down"));
+    const insert = jest.fn(async (_row: Record<string, unknown>) => ({ error: null }));
+    const supabase = { from: () => ({ insert }) } as unknown as SupabaseClient;
+    await expect(screenFlickrCandidate(supabase, { mediaAssetId: "failed-asset", previewUrl: "data:image/jpeg;base64,YQ==", title: "Photo" })).rejects.toThrow(
+      "network down"
+    );
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ status: "error", error_code: "REQUEST_FAILED" }));
+  });
 });

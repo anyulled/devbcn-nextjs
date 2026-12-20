@@ -250,10 +250,6 @@ async function persistSyncRunTerminalState(
 }
 
 async function ensureUpcomingMilestoneComposites(supabase: SupabaseClient, ctx: SlotPlanningContext): Promise<void> {
-  if (ctx.lruFlickr.length === 0) {
-    return;
-  }
-
   const missingPhaseKeys = findMissingMilestonePhaseKeys(ctx, 2);
   if (missingPhaseKeys.length === 0) {
     return;
@@ -265,14 +261,15 @@ async function ensureUpcomingMilestoneComposites(supabase: SupabaseClient, ctx: 
       const option = findMilestoneCompositeOption(ctx.edition, phaseKey);
       const base = ctx.lruFlickr[idx % ctx.lruFlickr.length];
       const baseSourceUrl = base?.publicUrl ?? base?.remotePreviewUrl ?? null;
-      if (!option || !baseSourceUrl) {
+      if (!option) {
         return null;
       }
 
       try {
         const generated = await generateMilestoneComposite(supabase, {
           edition: ctx.edition,
-          baseSourceUrl,
+          baseSourceUrl: baseSourceUrl ?? "",
+          useWtc: true,
           milestoneSlug: phaseKey,
           headline: option.defaultHeadline,
           datesLabel,
