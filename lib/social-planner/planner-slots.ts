@@ -1,6 +1,7 @@
 import { resolveMilestonePhaseKey } from "@/lib/shared/social-planner-milestones";
 import type { MediaAssetDto, PostCategory, TriggerType } from "@/lib/shared/social-planner-types";
 import { pickGeneralFillerAngle } from "@/lib/social-planner/ai-copy-prompts";
+import { chooseFillerAsset } from "@/lib/social-planner/filler-matching";
 import { collectEditionMilestones, isWeekdayCalendarDate, madridSlotToUtcIso, type MilestoneCandidate } from "@/lib/social-planner/planner-dates";
 import type { ConfirmedSessionCandidate } from "@/lib/social-planner/sessionize-all";
 
@@ -215,7 +216,8 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
     .flatMap((dateStr) => ([1, 2] as const).filter((slotIndex) => !ctx.occupied.has(`${dateStr}:${slotIndex}`)).map((slotIndex) => ({ dateStr, slotIndex })));
 
   for (const { dateStr, slotIndex } of openLookaheadSlots) {
-    const nextAsset = fillerPool.find((asset) => !usedFillerIds.has(asset.id));
+    const editorialAngle = pickGeneralFillerAngle(ctx.edition, dateStr, slotIndex);
+    const nextAsset = chooseFillerAsset(editorialAngle, fillerPool, usedFillerIds);
     if (!nextAsset) continue;
 
     usedFillerIds.add(nextAsset.id);
@@ -229,7 +231,7 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
       slotIndex,
       mediaAssetId: nextAsset.id,
       factsSnapshot: {
-        editorialAngle: pickGeneralFillerAngle(ctx.edition, dateStr, slotIndex),
+        editorialAngle,
         mediaKind: nextAsset.assetKind,
         flickrPhotoId: nextAsset.assetKind === "general_flickr" ? nextAsset.sourceRef : null,
         compositeRef: nextAsset.assetKind === "ai_composite" ? nextAsset.sourceRef : null,
