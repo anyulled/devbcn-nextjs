@@ -48,6 +48,26 @@ function getFilterLabel(filterKey: AssetFilterKind): string {
   return "All";
 }
 
+function flickrStorageLabel(asset: MediaAssetDto): string {
+  return asset.assetKind === "general_flickr" && asset.storageStatus === "remote_only" ? "Flickr only" : asset.storageStatus;
+}
+
+function SponsorLogoWarning({ asset }: Readonly<{ asset: MediaAssetDto }>) {
+  if (!asset.hasSponsorLogoWarning) return null;
+  const name = asset.sponsorLogoName ? `Possible ${asset.sponsorLogoName} logo` : "Possible sponsor logo. The model couldn’t identify it";
+  const location = asset.sponsorLogoLocation ? `Location: ${asset.sponsorLogoLocation}.` : "Location unavailable.";
+  return (
+    <div className="sponsor-logo-warning" role="note">
+      {name}. {location}
+    </div>
+  );
+}
+
+function FlickrStorageNote({ asset }: Readonly<{ asset: MediaAssetDto }>) {
+  if (flickrStorageLabel(asset) !== "Flickr only") return null;
+  return <p className="asset-desc">Preview from Flickr. Approving copies the photo to DevBcn storage.</p>;
+}
+
 function AssetInventoryCard({
   asset,
   isBusy,
@@ -65,22 +85,19 @@ function AssetInventoryCard({
         {previewUrl ? (
           <img src={previewUrl} alt={asset.visionDescription ?? asset.sourceRef} />
         ) : (
-          <span className="asset-expired-placeholder">{asset.storageStatus}</span>
+          <span className="asset-expired-placeholder">{flickrStorageLabel(asset)}</span>
         )}
       </div>
       <div className="asset-body">
         <div className="asset-badges">
           <span className="status-pill status-pill--active">{asset.assetKind}</span>
-          <span className="status-pill status-pill--muted">{asset.storageStatus}</span>
+          <span className="status-pill status-pill--muted">{flickrStorageLabel(asset)}</span>
           <span className="status-pill status-pill--muted">{asset.curationStatus}</span>
         </div>
         <strong>{asset.sourceRef}</strong>
         {asset.visionDescription && <p className="asset-desc">{asset.visionDescription}</p>}
-        {asset.hasSponsorLogoWarning && (
-          <div className="sponsor-logo-warning" role="note">
-            Sponsor logo warning
-          </div>
-        )}
+        <FlickrStorageNote asset={asset} />
+        <SponsorLogoWarning asset={asset} />
         <div className="asset-actions">
           {asset.assetKind === "general_flickr" && (
             <>
