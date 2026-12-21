@@ -225,7 +225,7 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
 
   for (const { dateStr, slotIndex } of openLookaheadSlots) {
     const { editorialAngle, editorialTheme } = pickGeneralFillerContent(ctx.edition, dateStr, slotIndex);
-    const nextAsset = chooseFillerAsset(editorialAngle, fillerPool, usedFillerIds);
+    const nextAsset = chooseFillerAsset(editorialAngle, fillerPool, usedFillerIds, editorialTheme);
     if (!nextAsset) continue;
 
     usedFillerIds.add(nextAsset.id);

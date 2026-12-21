@@ -1,4 +1,4 @@
-import type { MediaAssetDto } from "@/lib/shared/social-planner-types";
+import type { EditorialTheme, MediaAssetDto } from "@/lib/shared/social-planner-types";
 
 const ANGLE_TERMS: ReadonlyArray<{ terms: readonly string[]; signals: readonly string[] }> = [
   {
@@ -13,6 +13,14 @@ const ANGLE_TERMS: ReadonlyArray<{ terms: readonly string[]; signals: readonly s
   { terms: ["calendar", "join", "devbcn"], signals: ["conference", "venue", "barcelona", "event", "people", "stage"] },
 ];
 
+const THEME_SIGNALS: Record<EditorialTheme, readonly string[]> = {
+  community: ["people", "attendees", "attendee", "group", "networking", "conversation", "talking"],
+  features: ["workshop", "mentoring", "panel", "demo", "stage"],
+  talk_quality: ["speaker", "presenter", "microphone", "presentation", "slides"],
+  attendee_benefits: ["workshop", "mentoring", "learning", "networking", "discussion"],
+  devbcn_difference: ["barcelona", "venue", "waterfront", "community", "workshop"],
+};
+
 function words(value: string): Set<string> {
   return new Set(value.toLowerCase().match(/[a-z0-9]+/g) ?? []);
 }
@@ -24,9 +32,20 @@ export function scoreFillerAsset(angle: string, asset: MediaAssetDto): number {
   return new Set(matchingSignals).size === 0 ? 0 : [...new Set(matchingSignals)].filter((signal) => assetWords.has(signal)).length;
 }
 
-export function chooseFillerAsset(angle: string, candidates: readonly MediaAssetDto[], usedIds: ReadonlySet<string>): MediaAssetDto | undefined {
+function scoreThemePhoto(theme: EditorialTheme | undefined, asset: MediaAssetDto): number {
+  if (!theme || asset.assetKind !== "general_flickr") return 0;
+  const assetWords = words(`${asset.visionDescription ?? ""} ${asset.visionTags.join(" ")}`);
+  return THEME_SIGNALS[theme].filter((signal) => assetWords.has(signal)).length;
+}
+
+export function chooseFillerAsset(
+  angle: string,
+  candidates: readonly MediaAssetDto[],
+  usedIds: ReadonlySet<string>,
+  theme?: EditorialTheme
+): MediaAssetDto | undefined {
   return candidates
-    .map((asset, index) => ({ asset, index, score: scoreFillerAsset(angle, asset) }))
+    .map((asset, index) => ({ asset, index, score: scoreFillerAsset(angle, asset), themeScore: scoreThemePhoto(theme, asset) }))
     .filter(({ asset }) => !usedIds.has(asset.id))
-    .sort((a, b) => b.score - a.score || a.index - b.index)[0]?.asset;
+    .sort((a, b) => b.themeScore - a.themeScore || b.score - a.score || a.index - b.index)[0]?.asset;
 }
