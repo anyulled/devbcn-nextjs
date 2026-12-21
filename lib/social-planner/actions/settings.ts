@@ -87,7 +87,11 @@ async function ensureEditorialTags(
 ): Promise<{ tags: BufferTagSummary[]; warnings: string[] }> {
   const resolvedTags = [...tags];
   const warnings: string[] = [];
-  const mappedCategories = new Set(Object.keys(existingMappings));
+  const mappedCategories = new Set(
+    Object.entries(existingMappings)
+      .filter(([, tagId]) => Boolean(tagId))
+      .map(([category]) => category)
+  );
 
   for (const [category] of CATEGORY_TAG_NAMES) {
     if (mappedCategories.has(category) || resolvedTags.some((tag) => matchesCategoryTag(category, tag.name))) continue;

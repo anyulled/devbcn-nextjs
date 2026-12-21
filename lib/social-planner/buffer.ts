@@ -203,7 +203,9 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
 }
 
 async function fetchTagPages(organizationId: string, after: string | null = null, cursors = new Set<string>(), page = 0): Promise<BufferTagSummary[]> {
-  if (page >= 20) return [];
+  if (page >= 20) {
+    throw new BufferRejectedError("Buffer tag discovery exceeded its pagination limit; no tags were changed");
+  }
 
   const rawTags = await executeBufferGraphQl(
     `query BufferTags($organizationId: OrganizationId!, $after: String) {
@@ -222,7 +224,10 @@ async function fetchTagPages(organizationId: string, after: string | null = null
     organizationId,
   }));
   const nextCursor = parsedTags.pageInfo?.endCursor;
-  if (!parsedTags.pageInfo?.hasNextPage || !nextCursor || cursors.has(nextCursor)) return tags;
+  if (!parsedTags.pageInfo?.hasNextPage) return tags;
+  if (!nextCursor || cursors.has(nextCursor)) {
+    throw new BufferRejectedError("Buffer tag discovery returned an incomplete pagination cursor; no tags were changed");
+  }
 
   const nextCursors = new Set(cursors);
   nextCursors.add(nextCursor);

@@ -119,6 +119,16 @@ describe("Buffer GraphQL and upload client", () => {
     expect(payload.variables.input).toEqual({ organizationId: "org-1", tag: { name: "DevBcn / Community", color: "#A478FF" } });
   });
 
+  it("fails tag discovery when Buffer reports more pages without a cursor", async () => {
+    globalThis.fetch = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: { account: { organizations: [{ id: "org-1" }] } } }))
+      .mockResolvedValueOnce(Response.json({ data: { channels: [] } }))
+      .mockResolvedValueOnce(Response.json({ data: { tagsV2: { edges: [], pageInfo: { hasNextPage: true, endCursor: null } } } }));
+
+    await expect(fetchBufferDirectoryAndTags()).rejects.toThrow("incomplete pagination cursor");
+  });
+
   it("uploads public image via 200 and polls 202 uploads until ready", async () => {
     const fetchMock = jest
       .fn<typeof fetch>()
