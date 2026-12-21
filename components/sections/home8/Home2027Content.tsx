@@ -2,7 +2,6 @@ import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
 import type { Sponsor, Sponsors } from "@/config/editions/types";
 import { AGENTIC_THESIS, agenticConcepts, homeExperiences, homeFaqItems } from "@/config/home/home2027";
-import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { ArrowDownRight, ArrowRight, Handshake, Ticket } from "lucide-react";
