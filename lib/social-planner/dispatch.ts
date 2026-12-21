@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { BufferRejectedError, BufferUncertainResultError, createBufferPost } from "@/lib/social-planner/buffer";
+import { getBufferTagForSlot } from "@/lib/social-planner/editorial-theme-routing";
 import { isValidCampaignCopy } from "./campaign-copy";
 import { reconcileStaleLeaseIfNeeded } from "@/lib/social-planner/dispatch-reconcile";
 
@@ -263,7 +264,8 @@ export async function approveAndSchedulePost(
   const effectiveDue = await resolveScheduleTiming(supabase, context, now, input.dueAtOverride);
 
   const attemptId = crypto.randomUUID();
-  const tagId = new Map(Object.entries(context.settings.bufferTagMappings)).get(context.slot.post_category) ?? null;
+  const tagId =
+    context.post.buffer_tag_id ?? getBufferTagForSlot(context.settings.bufferTagMappings, context.slot.post_category, context.slot.facts_snapshot ?? {});
 
   await claimPostForScheduling(supabase, {
     postId: context.post.id,
