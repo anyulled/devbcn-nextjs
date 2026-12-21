@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { CompositeGeneratorPanel } from "@/components/admin/social-planner/CompositeGeneratorPanel";
 import { FLICKR_PER_PAGE_OPTIONS, FlickrPaginationControls } from "@/components/admin/social-planner/FlickrPaginationControls";
+import { FlickrBulkScreening } from "./FlickrBulkScreening";
 import type { AiProviderChoice, FlickrCandidatePhoto, FlickrGalleryPage, MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { curateMediaAction, importAndScreenFlickrAction, listFlickrGalleryAction } from "@/lib/social-planner/actions/media";
 
@@ -245,6 +246,7 @@ export function MediaPoolView({ edition, defaultFlickrYear, imageProvider, media
 
           {galleryPage && (
             <>
+              <FlickrBulkScreening edition={edition} gallery={galleryPage} disabled={loadingGallery || screening} onToast={onToast} onMutated={onMutated} />
               <div className="flickr-candidate-grid">
                 {galleryPage.photos.map((photo) => {
                   const isSelected = selectedIds.includes(photo.id);
