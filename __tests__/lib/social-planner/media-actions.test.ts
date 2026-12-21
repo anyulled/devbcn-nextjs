@@ -247,7 +247,7 @@ describe("media Server Actions", () => {
         }
         return {
           upsert: () => ({ select: () => ({ maybeSingle: async () => ({ data: stagedRow, error: null }) }) }),
-          update: () => ({ eq: () => ({ select: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }) }),
+          update: () => ({ eq: jest.fn().mockReturnThis(), select: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }),
           select: () => ({ eq: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }),
         };
       },
