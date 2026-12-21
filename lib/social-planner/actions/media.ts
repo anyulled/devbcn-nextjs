@@ -49,9 +49,27 @@ export async function listFlickrGalleryAction(rawInput: {
   }
 }
 
+async function loadExistingFlickrAsset(supabase: Awaited<ReturnType<typeof createClient>>, edition: string, photoId: string) {
+  const { data, error } = await supabase
+    .from("social_media_assets")
+    .select("*")
+    .eq("edition", edition)
+    .eq("asset_kind", "general_flickr")
+    .eq("source_ref", photoId)
+    .eq("variant", "flickr")
+    .single<RawMediaAssetRow>();
+  if (error || !data) throw new Error(error?.message ?? "Failed to load existing Flickr candidate");
+  return data;
+}
+
+function isUnscreenedCandidate(row: RawMediaAssetRow): boolean {
+  return row.curation_status === "pending" && !row.vision_description;
+}
+
 export async function importAndScreenFlickrAction(rawInput: {
   edition: string;
   candidates: Array<{ flickrPhotoId: string; title: string; previewUrl: string }>;
+  refreshAnalysis?: boolean;
 }): Promise<ActionResult<MediaAssetDto[]>> {
   const parsed = importAndScreenFlickrSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -82,19 +100,9 @@ export async function importAndScreenFlickrAction(rawInput: {
         .maybeSingle<RawMediaAssetRow>();
 
       if (upsertError) throw new Error(upsertError.message);
-      if (!stagedRow) {
-        const { data: existing, error } = await supabase
-          .from("social_media_assets")
-          .select("*")
-          .eq("edition", parsed.data.edition)
-          .eq("asset_kind", "general_flickr")
-          .eq("source_ref", candidate.flickrPhotoId)
-          .eq("variant", "flickr")
-          .single<RawMediaAssetRow>();
-        if (error || !existing) throw new Error(error?.message ?? "Failed to load existing Flickr candidate");
-        return mapMediaAssetRow(existing);
-      }
-      const upsertedRow = stagedRow;
+      const row = stagedRow ?? (await loadExistingFlickrAsset(supabase, parsed.data.edition, candidate.flickrPhotoId));
+      if (!stagedRow && (!rawInput.refreshAnalysis || row.flickr_analysis_version === 1)) return mapMediaAssetRow(row);
+      const upsertedRow = row;
 
       const assessment = await screenFlickrCandidate(supabase, {
         mediaAssetId: upsertedRow.id,
@@ -106,12 +114,14 @@ export async function importAndScreenFlickrAction(rawInput: {
       const { data: updatedRow, error: updateError } = await supabase
         .from("social_media_assets")
         .update({
-          curation_status: nextStatus,
+          ...(isUnscreenedCandidate(row) ? { curation_status: nextStatus } : {}),
+          flickr_analysis_version: 1,
           vision_description: assessment.description,
           vision_tags: assessment.tags,
           has_sponsor_logo_warning: assessment.has_sponsor_logo_warning,
         })
         .eq("id", upsertedRow.id)
+        .eq("curation_status", row.curation_status)
         .select("*")
         .single<RawMediaAssetRow>();
 

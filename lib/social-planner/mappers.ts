@@ -51,6 +51,7 @@ export interface RawMediaAssetRow {
   storage_path: string | null;
   public_url: string | null;
   remote_preview_url: string | null;
+  flickr_analysis_version?: number;
   vision_description: string | null;
   vision_tags: string[] | null;
   has_sponsor_logo_warning: boolean;
