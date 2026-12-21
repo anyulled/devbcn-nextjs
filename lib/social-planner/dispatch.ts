@@ -206,7 +206,8 @@ function assertPostApprovalPrereqs(context: Awaited<ReturnType<typeof loadPostDi
     throw new Error("Post content cannot be empty");
   }
 
-  if (!isValidCampaignCopy(context.slot.post_category, finalContent)) throw new Error("Remove monetary ticket prices or CFP countdowns before approval");
+  if (!isValidCampaignCopy(context.slot.post_category, finalContent))
+    throw new Error("Remove monetary prices, em dashes, extra links, or CFP countdowns before approval");
   return { organizationId: context.settings.bufferOrganizationId, channelId: context.channel.bufferChannelId, finalContent };
 }
 

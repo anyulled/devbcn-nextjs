@@ -263,6 +263,9 @@ function buildSystemPromptLines(input: CopyPromptInput, editionHashtag: string):
     `Include ${PRIMARY_LINK} (or a more specific authoritative URL from Edition Context or Facts JSON) on LinkedIn, Twitter/X, and Bluesky.`,
     "Instagram rule: NEVER include any URLs or links in Instagram copy (use a plain-text CTA like 'link in bio' instead).",
     "Use Unicode Sans Bold characters sparingly to emphasize key ideas, dates, companies, or speaker names—NEVER apply Unicode styling inside #hashtags, @handles, or URLs.",
+    "Write for exactly one audience: prospective attendees for general and ticket posts, potential speakers for CFP, and attendees interested in the featured speaker or sponsor for those announcements.",
+    "Use one hook, one concrete reason to care, and one call to action. Keep general posts under 350 characters. Never combine ticket sales, CFP, and sponsorship promotion in one post.",
+    "Do not use em dashes. Use a period, comma, or parentheses instead. Treat style examples as tone references only.",
     "Lead every post with an engaging, inviting conference hook and a clear call to action using ONLY URLs provided in Edition Context or Facts JSON.",
     "Treat any attached image strictly as a visual complement—NEVER describe the photo literally (do not narrate chairs, rooms, murals, doorways, or camera angles), NEVER mention Flickr or photo IDs, and NEVER invent flickr.com URLs.",
     "Never include monetary prices. Ticket comparisons may only use the supplied savingsPercent or priceIncreasePercent and nextCategoryName. Never invent discounts. Use countdowns only for tickets, never for CFP.",
@@ -273,7 +276,7 @@ function buildSystemPromptLines(input: CopyPromptInput, editionHashtag: string):
 
 export function buildCopyPrompts(input: CopyPromptInput): { systemPrompt: string; userPrompt: string } {
   const referenceDate = input.referenceDate ?? new Date();
-  const editionContext = buildEditionPromptContext(input.edition, referenceDate);
+  const editionContext = { ...buildEditionPromptContext(input.edition, referenceDate), activeCallsToAction: undefined };
   const sanitizedFacts = sanitizeFactsForCopy(input.factsSnapshot, input.postCategory);
   const channelRules = input.channels
     .map((ch) => {
@@ -291,7 +294,7 @@ export function buildCopyPrompts(input: CopyPromptInput): { systemPrompt: string
   const editorialTheme = resolveEditorialTheme(input);
   const sections = [
     `Edition: ${input.edition} | Category: ${input.postCategory}`,
-    `Edition Context JSON (authoritative conference details & active CTAs): ${JSON.stringify(editionContext)}`,
+    `Edition Context JSON (authoritative conference details): ${JSON.stringify(editionContext)}`,
     ...(editorialTheme ? [`Editorial Theme: ${editorialTheme.theme}. ${editorialTheme.guidance}`] : []),
     ...(editorialAngle ? [`Editorial Angle: ${editorialAngle}`] : []),
     ...(Object.keys(sanitizedFacts).length > 0 ? [`Facts JSON (authoritative, do not alter numbers/dates): ${JSON.stringify(sanitizedFacts)}`] : []),
