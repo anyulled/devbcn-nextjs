@@ -26,31 +26,63 @@ async function screenPhoto(
   return screenPhoto(input, onBackoff, remaining);
 }
 
-async function screenGallery(edition: string, gallery: FlickrGalleryPage, onProgress: (progress: string) => void) {
-  const counts: Array<{ processed: number; failed: number }> = [];
-  for (const page of Array.from({ length: gallery.pages }, (_, index) => index + 1)) {
-    onProgress(`Screening page ${page} of ${gallery.pages}…`);
-    const result = await listFlickrGalleryAction({
-      year: gallery.year,
-      photosetId: gallery.photosetId ?? undefined,
-      perPage: gallery.perPage,
-      page,
-    });
-    if (!result.ok) throw new Error(result.error);
+function getCheckpointKey(edition: string, gallery: FlickrGalleryPage): string {
+  return `devbcn:flickr-screening:v1:${edition}:${gallery.year}:${gallery.photosetId}:${gallery.perPage}:${gallery.total}`;
+}
 
-    for (const { id, title, previewUrl } of result.value.photos) {
-      const label = `Screening page ${page} of ${gallery.pages}…`;
-      onProgress(label);
-      const candidates = [{ flickrPhotoId: id, title, previewUrl }];
-      const screened = await screenPhoto({ edition, candidates, refreshAnalysis: true }, (seconds) => {
-        onProgress(`Page ${page} of ${gallery.pages} · retrying in ${seconds}s…`);
-      });
-      counts.push({ processed: screened.ok ? screened.value.length : 0, failed: screened.ok ? 0 : 1 });
-    }
+function readNextPage(key: string, pages: number): number {
+  try {
+    const next = Number(localStorage.getItem(key));
+    return Number.isInteger(next) && next >= 1 && next <= pages ? next : 1;
+  } catch (error) {
+    console.warn("Could not read the Flickr screening checkpoint", error);
+    return 1;
   }
-  const processed = counts.reduce((total, batch) => total + batch.processed, 0);
-  const failures = counts.reduce((total, batch) => total + batch.failed, 0);
-  return `${processed} photos ready or already analyzed. ${failures} failed.`;
+}
+
+function saveNextPage(key: string, next: number | null): void {
+  try {
+    if (next === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(next));
+  } catch (error) {
+    console.warn("Could not save the Flickr screening checkpoint", error);
+  }
+}
+
+async function screenGalleryPage(edition: string, gallery: FlickrGalleryPage, page: number, onProgress: (progress: string) => void) {
+  const label = `Screening page ${page} of ${gallery.pages}…`;
+  onProgress(label);
+  const result = await listFlickrGalleryAction({
+    year: gallery.year,
+    photosetId: gallery.photosetId ?? undefined,
+    perPage: gallery.perPage,
+    page,
+  });
+  if (!result.ok) throw new Error(result.error);
+
+  const failures: string[] = [];
+  for (const { id, title, previewUrl } of result.value.photos) {
+    onProgress(label);
+    const candidates = [{ flickrPhotoId: id, title, previewUrl }];
+    const screened = await screenPhoto({ edition, candidates, refreshAnalysis: true }, (seconds) => {
+      onProgress(`Page ${page} of ${gallery.pages} · retrying in ${seconds}s…`);
+    });
+    if (!screened.ok) failures.push(screened.error);
+  }
+
+  if (failures.length > 0) {
+    throw new Error(`Page ${page}: ${failures.length} photo(s) failed. ${failures[0]} Run the gallery again to retry this page.`);
+  }
+}
+
+async function screenGallery(edition: string, gallery: FlickrGalleryPage, onProgress: (progress: string) => void) {
+  const key = getCheckpointKey(edition, gallery);
+  const start = readNextPage(key, gallery.pages);
+  for (const page of Array.from({ length: Math.max(0, gallery.pages - start + 1) }, (_, index) => start + index)) {
+    await screenGalleryPage(edition, gallery, page, onProgress);
+    saveNextPage(key, page === gallery.pages ? null : page + 1);
+  }
+  return "Gallery screening complete. Photos that passed screening are ready for review.";
 }
 
 export function FlickrBulkScreening({
