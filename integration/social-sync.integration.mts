@@ -57,17 +57,25 @@ test("social sync claims work against PostgreSQL 16", async (context) => {
     });
 
     await context.test("dispatch and media swaps serialize on the parent slot", async () => {
-      const { rows: [asset] } = await pool.query<{ id: string }>(
+      const {
+        rows: [asset],
+      } = await pool.query<{ id: string }>(
         "INSERT INTO public.social_media_assets (edition, asset_kind, source_ref, variant, curation_status, storage_status) VALUES ('2027', 'general_flickr', 'before', 'flickr', 'approved', 'active') RETURNING id"
       );
-      const { rows: [replacement] } = await pool.query<{ id: string }>(
+      const {
+        rows: [replacement],
+      } = await pool.query<{ id: string }>(
         "INSERT INTO public.social_media_assets (edition, asset_kind, source_ref, variant, curation_status, storage_status) VALUES ('2027', 'general_flickr', 'after', 'flickr', 'approved', 'active') RETURNING id"
       );
-      const { rows: [slot] } = await pool.query<{ id: string }>(
+      const {
+        rows: [slot],
+      } = await pool.query<{ id: string }>(
         "INSERT INTO public.social_campaign_slots (edition, trigger_type, post_category, trigger_key, scheduled_date, slot_index, media_asset_id) VALUES ('2027', 'general', 'general', 'race-slot', '2027-03-01', 1, $1) RETURNING id",
         [asset.id]
       );
-      const { rows: [post] } = await pool.query<{ id: string }>(
+      const {
+        rows: [post],
+      } = await pool.query<{ id: string }>(
         "INSERT INTO public.social_posts (campaign_slot_id, network, generated_content, content, generation_provider, generation_model, due_at) VALUES ($1, 'linkedin', 'Draft', 'Draft', 'fallback', 'test', '2027-03-01T10:00:00Z') RETURNING id",
         [slot.id]
       );
@@ -77,7 +85,10 @@ test("social sync claims work against PostgreSQL 16", async (context) => {
         [post.id, asset.id]
       );
       assert.equal(claim.rows[0]?.claimed, true);
-      await assert.rejects(pool.query("SELECT public.swap_social_slot_media($1, $2)", [slot.id, replacement.id]), /scheduled, dispatching, or needs reconciliation/);
+      await assert.rejects(
+        pool.query("SELECT public.swap_social_slot_media($1, $2)", [slot.id, replacement.id]),
+        /scheduled, dispatching, or needs reconciliation/
+      );
     });
   } finally {
     try {
