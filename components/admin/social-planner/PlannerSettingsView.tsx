@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import type { BufferTagMappings, ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { listBufferTagsAction, syncBufferDirectoryAndHistoryAction, updateSettingsAction } from "@/lib/social-planner/actions/settings";
 import type { BufferChannelSummary, BufferTagSummary } from "@/lib/social-planner/buffer";
 
@@ -104,8 +104,8 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
   const [cooldownDays, setCooldownDays] = useState(settings.flickrReuseCooldownDays);
   const [cardTtlDays, setCardTtlDays] = useState(settings.cardExpirationDays);
   const [generalTtlDays, setGeneralTtlDays] = useState(settings.generalExpirationDays);
-  const [tagMappings, setTagMappings] = useState<Map<PostCategory, string>>(
-    () => new Map(Object.entries(settings.bufferTagMappings) as Array<[PostCategory, string]>)
+  const [tagMappings, setTagMappings] = useState<Map<keyof BufferTagMappings, string>>(
+    () => new Map(Object.entries(settings.bufferTagMappings) as Array<[keyof BufferTagMappings, string]>)
   );
   const [channelDrafts, setChannelDrafts] = useState<ChannelSettingDto[]>(channels);
   const [discoveredTags, setDiscoveredTags] = useState<BufferTagSummary[]>([]);
@@ -183,7 +183,7 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
           };
         })
       );
-      setTagMappings(new Map(Object.entries(res.value.tagMappings) as Array<[PostCategory, string]>));
+      setTagMappings(new Map(Object.entries(res.value.tagMappings) as Array<[keyof BufferTagMappings, string]>));
       setDiscoveredTags(sortTagsByName(res.value.tags));
       setTagsLoadError(null);
       setLoadingTags(false);
@@ -200,9 +200,7 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
     setSaving(true);
 
     try {
-      const mappedTagsObject = Object.fromEntries(Array.from(tagMappings.entries()).filter(([, tagId]) => tagId.trim().length > 0)) as Partial<
-        Record<PostCategory, string>
-      >;
+      const mappedTagsObject = Object.fromEntries(Array.from(tagMappings.entries()).filter(([, tagId]) => tagId.trim().length > 0)) as BufferTagMappings;
 
       const res = await updateSettingsAction({
         bufferOrganizationId: bufferOrgId.trim() || null,

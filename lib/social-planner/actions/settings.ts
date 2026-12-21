@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 
 import { assertGlobalAdmin } from "@/lib/auth/portal-access";
-import type { ActionResult, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import type { ActionResult, BufferTagMappings, EditorialTheme, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import {
   fetchBufferCategoryHistory,
   fetchBufferDirectoryAndTags,
@@ -26,7 +26,7 @@ export interface SyncBufferDirectoryResult {
   organizationId: string;
   organizations: BufferOrganization[];
   tags: BufferTagSummary[];
-  tagMappings: Partial<Record<PostCategory, string>>;
+  tagMappings: BufferTagMappings;
   importedExamplesCount: number;
   disconnectedChannelNames: string[];
   tagWarnings: string[];
@@ -48,6 +48,14 @@ const EDITORIAL_TAGS: ReadonlyArray<readonly [PostCategory, string, string]> = [
   ["general", "DevBcn / Community", "#A478FF"],
 ];
 
+const EDITORIAL_THEME_TAGS: ReadonlyArray<readonly [EditorialTheme, string, string]> = [
+  ["community", "DevBcn / Community", "#A478FF"],
+  ["features", "DevBcn / Features", "#16D9E3"],
+  ["talk_quality", "DevBcn / Talk Quality", "#2378FF"],
+  ["attendee_benefits", "DevBcn / Attendee Benefits", "#5CCB78"],
+  ["devbcn_difference", "DevBcn / Why DevBcn", "#A478FF"],
+];
+
 function matchChannelForNetwork(channels: BufferChannelSummary[], network: SocialNetwork): BufferChannelSummary | undefined {
   return channels.find((ch) => !ch.isDisconnected && ch.normalizedNetwork === network) ?? channels.find((ch) => ch.normalizedNetwork === network);
 }
@@ -63,8 +71,15 @@ function matchesCategoryTag(category: PostCategory, tagName: string): boolean {
   return aliases.includes(normalizedTagName(tagName));
 }
 
-function mergeAutoDetectedTagMappings(existing: Partial<Record<PostCategory, string>> | null, tags: BufferTagSummary[]): Partial<Record<PostCategory, string>> {
-  const entries = new Map<PostCategory, string>(Object.entries(existing ?? {}).filter((entry): entry is [PostCategory, string] => Boolean(entry[1])));
+function matchesEditorialThemeTag(theme: EditorialTheme, tagName: string): boolean {
+  const editorialTag = EDITORIAL_THEME_TAGS.find(([candidate]) => candidate === theme);
+  return Boolean(editorialTag && normalizedTagName(editorialTag[1]) === normalizedTagName(tagName));
+}
+
+function mergeAutoDetectedTagMappings(existing: BufferTagMappings | null, tags: BufferTagSummary[]): BufferTagMappings {
+  const entries = new Map<keyof BufferTagMappings, string>(
+    Object.entries(existing ?? {}).filter((entry): entry is [keyof BufferTagMappings, string] => Boolean(entry[1]))
+  );
 
   for (const [category] of CATEGORY_TAG_NAMES) {
     if (entries.has(category)) {
@@ -77,13 +92,19 @@ function mergeAutoDetectedTagMappings(existing: Partial<Record<PostCategory, str
     }
   }
 
-  return Object.fromEntries(entries) as Partial<Record<PostCategory, string>>;
+  for (const [theme] of EDITORIAL_THEME_TAGS) {
+    if (entries.has(theme)) continue;
+    const matchedTag = tags.find((tag) => matchesEditorialThemeTag(theme, tag.name));
+    if (matchedTag) entries.set(theme, matchedTag.id);
+  }
+
+  return Object.fromEntries(entries) as BufferTagMappings;
 }
 
 async function ensureEditorialTags(
   organizationId: string,
   tags: BufferTagSummary[],
-  existingMappings: Partial<Record<PostCategory, string>>
+  existingMappings: BufferTagMappings
 ): Promise<{ tags: BufferTagSummary[]; warnings: string[] }> {
   const resolvedTags = [...tags];
   const warnings: string[] = [];
@@ -100,6 +121,17 @@ async function ensureEditorialTags(
     if (!definition) continue;
     const [, name, color] = definition;
 
+    try {
+      resolvedTags.push(await createBufferTag(organizationId, name, color));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown Buffer error";
+      console.error(`[Settings Action] Could not create Buffer editorial tag ${name}:`, message);
+      warnings.push(`${name}: ${message}`);
+    }
+  }
+
+  for (const [theme, name, color] of EDITORIAL_THEME_TAGS) {
+    if (mappedCategories.has(theme) || resolvedTags.some((tag) => matchesEditorialThemeTag(theme, tag.name))) continue;
     try {
       resolvedTags.push(await createBufferTag(organizationId, name, color));
     } catch (error) {
@@ -148,7 +180,8 @@ async function importHistoryExamplesForCategory(
   organizationId: string,
   channelMap: Map<string, SocialNetwork>,
   category: PostCategory,
-  tagId: string
+  tagId: string,
+  editorialTheme: EditorialTheme | null = null
 ): Promise<number> {
   const channelIds = Array.from(channelMap.keys());
   const posts = await fetchBufferCategoryHistory(organizationId, channelIds, tagId);
@@ -162,12 +195,10 @@ async function importHistoryExamplesForCategory(
   }
 
   const externalIds = candidates.map((item) => item.post.id);
-  const { data: existingRows } = await supabase
-    .from("social_style_examples")
-    .select("external_id")
-    .eq("post_category", category)
-    .in("external_id", externalIds)
-    .returns<Array<{ external_id: string | null }>>();
+  const existingQuery = supabase.from("social_style_examples").select("external_id").eq("post_category", category).in("external_id", externalIds);
+  const { data: existingRows } = await (
+    editorialTheme ? existingQuery.eq("editorial_theme", editorialTheme) : existingQuery.is("editorial_theme", null)
+  ).returns<Array<{ external_id: string | null }>>();
 
   const existingSet = new Set((existingRows ?? []).map((row) => row.external_id).filter((id): id is string => Boolean(id)));
   const newRows = candidates
@@ -175,6 +206,7 @@ async function importHistoryExamplesForCategory(
     .map((item) => ({
       network: item.network,
       post_category: category,
+      editorial_theme: editorialTheme,
       source: "buffer_history",
       external_id: item.post.id,
       content: item.post.text.trim(),
@@ -198,7 +230,7 @@ export async function updateSettingsAction(rawInput: {
   bufferOrganizationId?: string | null;
   globalSystemPrompt: string;
   weekdaySlotTimes: [string, string];
-  bufferTagMappings: Partial<Record<PostCategory, string>>;
+  bufferTagMappings: BufferTagMappings;
   flickrSourceYear: number;
   flickrReuseCooldownDays: number;
   cardExpirationDays: number;
@@ -271,7 +303,7 @@ async function syncChannelDirectoryAndHistory(
   supabase: SupabaseClient,
   targetOrg: BufferOrganization,
   dbChannels: RawChannelRow[],
-  rawMappings: Partial<Record<PostCategory, string>> | null,
+  rawMappings: BufferTagMappings | null,
   nowIso: string
 ) {
   const disconnectedChannelNames = targetOrg.channels.filter((ch) => ch.isDisconnected).map((ch) => ch.name || ch.service);
@@ -308,11 +340,18 @@ async function syncChannelDirectoryAndHistory(
     }
   }
 
-  const tagMappings = Object.entries(rawMappings ?? {}) as Array<[PostCategory, string]>;
+  const tagMappings = Object.entries(rawMappings ?? {}) as Array<[PostCategory | EditorialTheme, string]>;
+  const communityTagId = rawMappings?.community;
   const importedCounts = await Promise.all(
     tagMappings
       .filter(([, tagId]) => Boolean(tagId))
-      .map(([category, tagId]) => importHistoryExamplesForCategory(supabase, targetOrg.id, activeNetworkMap, category, tagId))
+      .flatMap(([key, tagId]) => {
+        if (key === "general" && communityTagId === tagId) return [];
+        if (key === "community" || key === "features" || key === "talk_quality" || key === "attendee_benefits" || key === "devbcn_difference") {
+          return [importHistoryExamplesForCategory(supabase, targetOrg.id, activeNetworkMap, "general", tagId, key)];
+        }
+        return [importHistoryExamplesForCategory(supabase, targetOrg.id, activeNetworkMap, key, tagId)];
+      })
   );
 
   return {
@@ -351,7 +390,7 @@ async function performBufferDirectoryAndHistorySync(supabase: SupabaseClient): P
       .from("social_planner_settings")
       .select("buffer_organization_id, buffer_tag_mappings")
       .eq("id", 1)
-      .maybeSingle<{ buffer_organization_id: string | null; buffer_tag_mappings: Partial<Record<PostCategory, string>> | null }>(),
+      .maybeSingle<{ buffer_organization_id: string | null; buffer_tag_mappings: BufferTagMappings | null }>(),
     supabase.from("social_channel_settings").select("*").returns<RawChannelRow[]>(),
   ]);
 

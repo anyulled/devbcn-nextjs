@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const socialNetworkSchema = z.enum(["instagram", "linkedin", "twitter", "bluesky"]);
 export const postCategorySchema = z.enum(["ticket", "cfp", "sponsor", "speaker", "general"]);
+export const editorialThemeSchema = z.enum(["community", "features", "talk_quality", "attendee_benefits", "devbcn_difference"]);
 export const aiProviderChoiceSchema = z.enum(["openai", "gemini"]);
 export const aiCopyProviderOptionSchema = z.enum(["groq", "openai", "gemini"]);
 
@@ -76,7 +77,7 @@ export const updateSettingsSchema = z.object({
   bufferOrganizationId: z.string().trim().min(1).max(120).nullable().optional(),
   globalSystemPrompt: z.string().trim().min(1).max(4000),
   weekdaySlotTimes: z.tuple([z.string().regex(hhmmRegex), z.string().regex(hhmmRegex)]),
-  bufferTagMappings: z.partialRecord(postCategorySchema, z.string().trim().min(1).max(120)),
+  bufferTagMappings: z.partialRecord(z.union([postCategorySchema, editorialThemeSchema]), z.string().trim().min(1).max(120)),
   flickrSourceYear: z.number().int().min(2023).max(2035),
   flickrReuseCooldownDays: z.number().int().min(0).max(365),
   cardExpirationDays: z.number().int().min(1).max(365),

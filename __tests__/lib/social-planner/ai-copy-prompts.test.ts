@@ -90,6 +90,7 @@ describe("ai-copy-prompts", () => {
       globalSystemPrompt: "DevBcn voice",
       channels: SAMPLE_CHANNELS,
       factsSnapshot: {
+        editorialTheme: "devbcn_difference",
         editorialAngle: 'Spotlight the "Java & JVM" track at DevBcn 2027.',
         flickrPhotoId: "55349428958",
         sceneDescription: "Empty hallway chairs",
@@ -99,6 +100,7 @@ describe("ai-copy-prompts", () => {
     });
 
     expect(userPrompt).toContain('Editorial Angle: Spotlight the "Java & JVM" track at DevBcn 2027.');
+    expect(userPrompt).toContain("Editorial Theme: devbcn_difference. Describe DevBcn positively as a developer-focused Barcelona conference");
     expect(userPrompt).not.toContain("Empty hallway chairs");
 
     const angles = new Set([

@@ -19,6 +19,7 @@ import { rollUpSlotStatus, type RawDispatchPostRow, type RawDispatchSlotRow } fr
 import { mapChannelRow, type RawChannelRow } from "@/lib/social-planner/mappers";
 import { postIdSchema, regeneratePostSchema, slotIdSchema, swapSlotMediaSchema, updatePostSchema } from "@/lib/social-planner/schemas";
 import { createClient } from "@/lib/supabase/server";
+import { resolveEditorialTheme } from "@/lib/social-planner/editorial-theme-routing";
 
 const BLOCKED_DISCARD_STATUSES = new Set<PostStatus>(["scheduled", "scheduling", "needs_reconciliation"]);
 const approvePostInputSchema = z.object({
@@ -286,6 +287,23 @@ async function persistRegeneratedPost(
   return nextContent;
 }
 
+async function loadRegenerationStyleExamples(
+  supabase: SupabaseClient,
+  input: { network: SocialNetwork; postCategory: PostCategory; factsSnapshot: Record<string, unknown> }
+): Promise<Array<{ network: SocialNetwork; content: string }>> {
+  const editorialTheme = resolveEditorialTheme(input.factsSnapshot);
+  const baseQuery = supabase
+    .from("social_style_examples")
+    .select("network, content")
+    .eq("network", input.network)
+    .eq("post_category", input.postCategory)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  const query = editorialTheme ? baseQuery.eq("editorial_theme", editorialTheme) : baseQuery.is("editorial_theme", null);
+  const { data } = await query.returns<Array<{ network: SocialNetwork; content: string }>>();
+  return data ?? [];
+}
+
 async function runPostRegeneration(supabase: SupabaseClient, input: { postId: string; provider?: "groq" | "openai" | "gemini" }) {
   const { data: post } = await supabase.from("social_posts").select("*").eq("id", input.postId).maybeSingle<RawDispatchPostRow>();
   if (!post || (post.status !== "pending_review" && post.status !== "failed")) {
@@ -306,14 +324,11 @@ async function runPostRegeneration(supabase: SupabaseClient, input: { postId: st
     throw new Error("Slot or channel configuration missing");
   }
 
-  const { data: exampleRows } = await supabase
-    .from("social_style_examples")
-    .select("network, content")
-    .eq("network", post.network)
-    .eq("post_category", slotRes.data.post_category)
-    .order("created_at", { ascending: false })
-    .limit(5)
-    .returns<Array<{ network: SocialNetwork; content: string }>>();
+  const exampleRows = await loadRegenerationStyleExamples(supabase, {
+    network: post.network,
+    postCategory: slotRes.data.post_category,
+    factsSnapshot: slotRes.data.facts_snapshot,
+  });
 
   const copyResult = await generateChannelCopy(supabase, {
     campaignSlotId: slotRes.data.id,
@@ -324,7 +339,7 @@ async function runPostRegeneration(supabase: SupabaseClient, input: { postId: st
     globalSystemPrompt: settingsRes.data?.global_system_prompt ?? "",
     channels: [mapChannelRow(channelRes.data)],
     factsSnapshot: slotRes.data.facts_snapshot,
-    styleExamples: exampleRows ?? [],
+    styleExamples: exampleRows,
     explicitProvider: input.provider,
   });
 
