@@ -5,6 +5,10 @@ import { downloadImageWithinLimit } from "@/lib/social-planner/flickr";
 import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
+const DEFAULT_OPENAI_VISION_MODEL = "gpt-5-mini";
+type VisionProvider = "groq" | "openai";
+
 const DEFAULT_VISION_MODEL = "qwen/qwen3.8-27b";
 const VISION_TIMEOUT_MS = 15_000;
 
@@ -17,7 +21,7 @@ const visionOutputSchema = z.object({
 
 export type VisionAssessment = z.infer<typeof visionOutputSchema>;
 
-const groqChoiceSchema = z.object({
+const visionResponseSchema = z.object({
   choices: z
     .array(
       z.object({
@@ -40,6 +44,7 @@ async function insertVisionLog(
   supabase: SupabaseClient,
   entry: {
     mediaAssetId: string;
+    provider: VisionProvider;
     model: string;
     status: "success" | "error";
     errorCode: string | null;
@@ -52,7 +57,7 @@ async function insertVisionLog(
   const { error } = await supabase.from("social_llm_generation_logs").insert({
     media_asset_id: entry.mediaAssetId,
     task_type: "vision",
-    provider: "groq",
+    provider: entry.provider,
     model: entry.model,
     status: entry.status,
     error_code: entry.errorCode,
@@ -68,7 +73,7 @@ async function insertVisionLog(
   }
 }
 
-function extractUsageCounts(parsed: z.infer<typeof groqChoiceSchema>): { promptTokens: number; completionTokens: number; totalTokens: number } {
+function extractUsageCounts(parsed: z.infer<typeof visionResponseSchema>): { promptTokens: number; completionTokens: number; totalTokens: number } {
   const promptTokens = parsed.usage?.prompt_tokens ?? 0;
   const completionTokens = parsed.usage?.completion_tokens ?? 0;
   const totalTokens = parsed.usage?.total_tokens ?? promptTokens + completionTokens;
@@ -84,9 +89,9 @@ async function resolveVisionImageUrl(previewUrl: string): Promise<string> {
   return `data:${contentType};base64,${buffer.toString("base64")}`;
 }
 
-async function requestGroqVision(apiKey: string, model: string, input: { previewUrl: string; title: string }): Promise<Response> {
-  const imageDataUrl = await resolveVisionImageUrl(input.previewUrl);
-  return fetch(GROQ_CHAT_URL, {
+function requestVision(config: VisionConfig, input: { imageDataUrl: string; title: string }): Promise<Response> {
+  const { provider, apiKey, model } = config;
+  return fetch(provider === "groq" ? GROQ_CHAT_URL : OPENAI_CHAT_URL, {
     method: "POST",
     signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
     headers: {
@@ -95,6 +100,7 @@ async function requestGroqVision(apiKey: string, model: string, input: { preview
     },
     body: JSON.stringify({
       model,
+      ...(provider === "openai" ? { reasoning_effort: "minimal", max_completion_tokens: 600 } : {}),
       response_format: { type: "json_object" },
       messages: [
         {
@@ -106,7 +112,7 @@ async function requestGroqVision(apiKey: string, model: string, input: { preview
           role: "user",
           content: [
             { type: "text", text: `Evaluate this conference photo titled "${input.title}" for general promotional posts.` },
-            { type: "image_url", image_url: { url: imageDataUrl } },
+            { type: "image_url", image_url: { url: input.imageDataUrl } },
           ],
         },
       ],
@@ -114,25 +120,29 @@ async function requestGroqVision(apiKey: string, model: string, input: { preview
   });
 }
 
-export async function screenFlickrCandidate(
-  supabase: SupabaseClient,
-  input: { mediaAssetId: string; previewUrl: string; title: string }
-): Promise<VisionAssessment> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error("Missing GROQ_API_KEY configuration");
-  }
+interface VisionConfig {
+  provider: VisionProvider;
+  apiKey: string;
+  model: string;
+}
 
-  const model = process.env.GROQ_VISION_MODEL ?? DEFAULT_VISION_MODEL;
+async function assessPhoto(
+  supabase: SupabaseClient,
+  config: VisionConfig,
+  input: { mediaAssetId: string; imageDataUrl: string; title: string }
+): Promise<VisionAssessment> {
+  const { provider, model } = config;
+  const providerName = provider === "groq" ? "Groq" : "OpenAI";
   const startedAt = Date.now();
 
   const state = { loggedHttpError: false };
   try {
-    const response = await requestGroqVision(apiKey, model, input);
+    const response = await requestVision(config, input);
 
     if (!response.ok) {
       await insertVisionLog(supabase, {
         mediaAssetId: input.mediaAssetId,
+        provider,
         model,
         status: "error",
         errorCode: `HTTP_${response.status}`,
@@ -145,15 +155,16 @@ export async function screenFlickrCandidate(
       const retryAfter = response.headers.get("retry-after");
       const delay = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
       const hint = response.status === 429 && delay !== null ? `; retry after ${delay}s` : "";
-      throw new Error(`Groq Vision API returned HTTP ${response.status}${hint}`);
+      throw new Error(`${providerName} Vision API returned HTTP ${response.status}${hint}`);
     }
 
-    const parsedResponse = groqChoiceSchema.parse(await response.json());
+    const parsedResponse = visionResponseSchema.parse(await response.json());
     const assessment = visionOutputSchema.parse(JSON.parse(parsedResponse.choices[0].message.content));
     const usage = extractUsageCounts(parsedResponse);
 
     await insertVisionLog(supabase, {
       mediaAssetId: input.mediaAssetId,
+      provider,
       model,
       status: "success",
       errorCode: null,
@@ -166,6 +177,7 @@ export async function screenFlickrCandidate(
     if (!state.loggedHttpError) {
       await insertVisionLog(supabase, {
         mediaAssetId: input.mediaAssetId,
+        provider,
         model,
         status: "error",
         errorCode: error instanceof SyntaxError || error instanceof z.ZodError ? "INVALID_JSON" : "REQUEST_FAILED",
@@ -177,4 +189,27 @@ export async function screenFlickrCandidate(
     }
     throw error;
   }
+}
+
+export async function screenFlickrCandidate(
+  supabase: SupabaseClient,
+  input: { mediaAssetId: string; previewUrl: string; title: string }
+): Promise<VisionAssessment> {
+  const groqKey = process.env.GROQ_API_KEY;
+  const openAiKey = process.env.OPENAI_API_KEY;
+  if (!groqKey && !openAiKey) throw new Error("Configure GROQ_API_KEY or OPENAI_API_KEY to analyze Flickr photos.");
+
+  const photo = { ...input, imageDataUrl: await resolveVisionImageUrl(input.previewUrl) };
+  const openAiModel = process.env.OPENAI_VISION_MODEL ?? DEFAULT_OPENAI_VISION_MODEL;
+
+  if (groqKey) {
+    try {
+      return await assessPhoto(supabase, { provider: "groq", apiKey: groqKey, model: process.env.GROQ_VISION_MODEL ?? DEFAULT_VISION_MODEL }, photo);
+    } catch (error) {
+      if (!openAiKey) throw error;
+      return assessPhoto(supabase, { provider: "openai", apiKey: openAiKey, model: openAiModel }, photo);
+    }
+  }
+
+  return assessPhoto(supabase, { provider: "openai", apiKey: openAiKey!, model: openAiModel }, photo);
 }
