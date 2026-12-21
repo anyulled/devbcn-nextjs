@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { findMilestoneCompositeOption, formatEditionDatesLabel, getGeneralFillerMilestoneKey } from "@/lib/shared/social-planner-milestones";
-import type { ChannelSettingDto, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import type { ChannelSettingDto, EditorialTheme, PlannerSettingsDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { generateChannelCopy, type StyleExampleInput } from "@/lib/social-planner/ai-copy";
 import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
 import { mapChannelRow, mapMediaAssetRow, mapSettingsRow, type RawChannelRow, type RawMediaAssetRow, type RawSettingsRow } from "@/lib/social-planner/mappers";
@@ -15,6 +15,7 @@ import {
   type SlotPlanningContext,
 } from "@/lib/social-planner/planner-slots";
 import { fetchConfirmedSessions } from "@/lib/social-planner/sessionize-all";
+import { getBufferTagForSlot, getStyleExamplesForSlot, groupEditorialStyleExamples } from "@/lib/social-planner/editorial-theme-routing";
 
 const BATCH_CONCURRENCY = 3;
 const HEAD_TIMEOUT_MS = 5_000;
@@ -53,28 +54,13 @@ export async function promotePendingCoverMakerAssets(supabase: SupabaseClient, e
   return readyIds.length;
 }
 
-function getTagForCategory(settings: PlannerSettingsDto, category: PostCategory): string | null {
-  switch (category) {
-    case "ticket":
-      return settings.bufferTagMappings.ticket ?? null;
-    case "cfp":
-      return settings.bufferTagMappings.cfp ?? null;
-    case "sponsor":
-      return settings.bufferTagMappings.sponsor ?? null;
-    case "speaker":
-      return settings.bufferTagMappings.speaker ?? null;
-    case "general":
-      return settings.bufferTagMappings.general ?? null;
-  }
-}
-
 async function createSlotWithDrafts(
   supabase: SupabaseClient,
   edition: string,
   spec: PlannedSlotSpec,
   settings: PlannerSettingsDto,
   channels: ChannelSettingDto[],
-  examplesByCategory: Map<PostCategory, StyleExampleInput[]>,
+  examplesByCategory: Map<string, StyleExampleInput[]>,
   runId?: string
 ): Promise<number> {
   const { data: slotRow, error: slotError } = await supabase
@@ -108,11 +94,11 @@ async function createSlotWithDrafts(
     globalSystemPrompt: settings.globalSystemPrompt,
     channels,
     factsSnapshot: spec.factsSnapshot,
-    styleExamples: examplesByCategory.get(spec.postCategory) ?? [],
+    styleExamples: getStyleExamplesForSlot(examplesByCategory, spec.postCategory, spec.factsSnapshot),
     referenceDate: new Date(dueAt),
   });
 
-  const bufferTagId = getTagForCategory(settings, spec.postCategory);
+  const bufferTagId = getBufferTagForSlot(settings.bufferTagMappings, spec.postCategory, spec.factsSnapshot);
 
   const postRows = channels.map((channel) => {
     const content = generation.copies.get(channel.network) ?? "";
@@ -170,18 +156,6 @@ function buildSlotIndexes(
   return { occupied, existingTriggers };
 }
 
-function groupExamples(rows: Array<{ network: SocialNetwork; post_category: PostCategory; content: string }>): Map<PostCategory, StyleExampleInput[]> {
-  const map = new Map<PostCategory, StyleExampleInput[]>();
-  for (const row of rows) {
-    const current = map.get(row.post_category) ?? [];
-    if (current.length < 12) {
-      current.push({ network: row.network, content: row.content });
-      map.set(row.post_category, current);
-    }
-  }
-  return map;
-}
-
 function assertSyncInputsOk(results: Array<{ label: string; error: { message: string } | null | undefined }>): void {
   const firstError = results.find((entry) => entry.error);
   if (firstError?.error) {
@@ -195,7 +169,7 @@ async function executePlannedBatches(
   planned: PlannedSlotSpec[],
   settings: PlannerSettingsDto,
   enabledChannels: ChannelSettingDto[],
-  examplesByCategory: Map<PostCategory, StyleExampleInput[]>,
+  examplesByCategory: Map<string, StyleExampleInput[]>,
   runId?: string
 ): Promise<SyncExecutionResult> {
   const batchCount = Math.ceil(planned.length / BATCH_CONCURRENCY);
@@ -326,10 +300,10 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
       fetchConfirmedSessions(edition),
       supabase
         .from("social_style_examples")
-        .select("network, post_category, content")
+        .select("network, post_category, editorial_theme, content")
         .order("created_at", { ascending: false })
         .limit(50)
-        .returns<Array<{ network: SocialNetwork; post_category: PostCategory; content: string }>>(),
+        .returns<Array<{ network: SocialNetwork; post_category: PostCategory; editorial_theme: EditorialTheme | null; content: string }>>(),
     ]);
 
     assertSyncInputsOk([
@@ -375,7 +349,15 @@ export async function runDailySocialSync(supabase: SupabaseClient, edition: stri
 
     await ensureUpcomingMilestoneComposites(supabase, ctx);
     const planned = buildPrioritizedSlotPlan(ctx, sponsorsRes.data ?? [], sessions);
-    const totals = await executePlannedBatches(supabase, edition, planned, settings, enabledChannels, groupExamples(examplesRes.data ?? []), runId);
+    const totals = await executePlannedBatches(
+      supabase,
+      edition,
+      planned,
+      settings,
+      enabledChannels,
+      groupEditorialStyleExamples(examplesRes.data ?? []),
+      runId
+    );
 
     if (runId) {
       await persistSyncRunTerminalState(supabase, runId, {

@@ -33,6 +33,23 @@ export interface EditionPromptContext {
   activeCallsToAction: string[];
 }
 
+const EDITORIAL_THEME_GUIDANCE = new Map<EditorialTheme, string>([
+  [
+    "community",
+    "Spotlight developer community, peer connection, and the shared experience of meeting at DevBcn. Keep belonging claims grounded in supplied facts.",
+  ],
+  ["features", "Promote a concrete DevBcn feature supported by Edition Context or Facts JSON. Do not invent facilities, services, or program details."],
+  ["talk_quality", "Emphasize technical depth, speaker expertise, session titles, and practical takeaways when supplied. Avoid unsupported superlatives."],
+  [
+    "attendee_benefits",
+    "Explain a concrete attendee benefit such as learning, exchanging ideas, or meeting peers, grounded in the supplied conference details.",
+  ],
+  [
+    "devbcn_difference",
+    "Describe DevBcn positively as a developer-focused Barcelona conference with technical content and community. Do not name or disparage other events or assert unverified comparisons.",
+  ],
+]);
+
 const PRIMARY_LINK = "https://www.devbcn.com";
 const SESSION_FORMATS = ["50-minute talks", "20-minute lightning talks"];
 const PAST_ATTENDANCE = "800–1000+ attendees across previous editions";
@@ -222,6 +239,14 @@ function resolveEditorialAngle(input: CopyPromptInput, referenceDate: Date): str
   return pickGeneralFillerAngle(input.edition, toMadridCalendarDate(referenceDate), 1);
 }
 
+function resolveEditorialTheme(input: CopyPromptInput): { theme: EditorialTheme; guidance: string } | null {
+  if (input.postCategory !== "general") return null;
+  const value = input.factsSnapshot.editorialTheme;
+  if (typeof value !== "string") return null;
+  const guidance = EDITORIAL_THEME_GUIDANCE.get(value as EditorialTheme);
+  return guidance ? { theme: value as EditorialTheme, guidance } : null;
+}
+
 function buildSystemPromptLines(input: CopyPromptInput, editionHashtag: string): string[] {
   const speakerLines =
     input.postCategory === "speaker"
@@ -263,9 +288,11 @@ export function buildCopyPrompts(input: CopyPromptInput): { systemPrompt: string
 
   const systemPrompt = buildSystemPromptLines(input, editionContext.editionHashtag).join("\n");
   const editorialAngle = resolveEditorialAngle(input, referenceDate);
+  const editorialTheme = resolveEditorialTheme(input);
   const sections = [
     `Edition: ${input.edition} | Category: ${input.postCategory}`,
     `Edition Context JSON (authoritative conference details & active CTAs): ${JSON.stringify(editionContext)}`,
+    ...(editorialTheme ? [`Editorial Theme: ${editorialTheme.theme}. ${editorialTheme.guidance}`] : []),
     ...(editorialAngle ? [`Editorial Angle: ${editorialAngle}`] : []),
     ...(Object.keys(sanitizedFacts).length > 0 ? [`Facts JSON (authoritative, do not alter numbers/dates): ${JSON.stringify(sanitizedFacts)}`] : []),
     `Style examples:\n${examplesBlock}`,

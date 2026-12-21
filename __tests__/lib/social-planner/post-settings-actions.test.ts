@@ -57,7 +57,7 @@ jest.mock("@/lib/social-planner/buffer", () => ({
 
 function chainWith(data: unknown, error: { message: string } | null = null) {
   const resolved = Promise.resolve({ data, error });
-  const methods = ["select", "insert", "update", "eq", "in", "order", "limit", "returns"];
+  const methods = ["select", "insert", "update", "eq", "is", "in", "order", "limit", "returns"];
   const chain: Record<string, unknown> = Object.fromEntries(methods.map((name) => [name, jest.fn(() => chain)]));
   Object.assign(chain, {
     then: resolved.then.bind(resolved),
@@ -155,7 +155,7 @@ describe("post and settings Server Actions", () => {
         }
         if (table === "social_campaign_slots") {
           return {
-            select: () => chainWith({ id: SLOT_UUID, edition: "2027", post_category: "cfp", facts_snapshot: { cfpEndDate: "2027-03-01" } }),
+            select: () => chainWith({ id: SLOT_UUID, edition: "2027", post_category: "general", facts_snapshot: { editorialTheme: "features" } }),
           };
         }
         if (table === "social_planner_settings") {
@@ -176,6 +176,9 @@ describe("post and settings Server Actions", () => {
               }),
           };
         }
+        if (table === "social_style_examples") {
+          return { select: () => chainWith([{ network: "linkedin", content: "Past feature focused post" }]) };
+        }
         return { select: () => chainWith([]) };
       }),
     } as unknown as SupabaseClient);
@@ -184,7 +187,13 @@ describe("post and settings Server Actions", () => {
     const result = await regeneratePostAction({ postId: POST_UUID, provider: "openai" });
 
     expect(result.ok).toBe(true);
-    expect(mockGenerateChannelCopy).toHaveBeenCalledWith(expect.objectContaining({ referenceDate: new Date("2027-03-02T09:00:00Z") }));
+    expect(mockGenerateChannelCopy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        referenceDate: new Date("2027-03-02T09:00:00Z"),
+        factsSnapshot: { editorialTheme: "features" },
+        styleExamples: [{ network: "linkedin", content: "Past feature focused post" }],
+      })
+    );
     expect(mockLinkSupersededCopyLog).toHaveBeenCalledTimes(1);
     expect(postUpdates[0].was_edited).toBe(false);
     expect(postUpdates[0].generation_provider).toBe("openai");
@@ -229,7 +238,11 @@ describe("post and settings Server Actions", () => {
       tagsByOrgId: new Map([["org-1", [{ id: "tag-cfp", name: "CFP", color: "#0088ff", organizationId: "org-1" }]]]),
     });
     mockFetchBufferCategoryHistory.mockImplementation(async (_organizationId, _channelIds, tagId) =>
-      tagId === "tag-cfp" ? [{ id: "hist-1", text: "CFP closes next week!", dueAt: "2026-03-01T09:00:00Z", channelId: "buf-li" }] : []
+      tagId === "tag-cfp"
+        ? [{ id: "hist-1", text: "CFP closes next week!", dueAt: "2026-03-01T09:00:00Z", channelId: "buf-li" }]
+        : tagId === "tag-features"
+          ? [{ id: "hist-features", text: "Explore DevBcn features", dueAt: "2026-03-02T09:00:00Z", channelId: "buf-li" }]
+          : []
     );
 
     const settingsUpdates: Array<Record<string, unknown>> = [];
@@ -292,29 +305,24 @@ describe("post and settings Server Actions", () => {
         sponsor: "tag-sponsors",
         speaker: "tag-speakers",
         general: "tag-community",
+        community: "tag-community",
+        features: "tag-features",
+        talk_quality: "tag-talk quality",
+        attendee_benefits: "tag-attendee benefits",
+        devbcn_difference: "tag-why devbcn",
       });
       expect(result.value.disconnectedChannelNames).toEqual(["DevBcn IG"]);
-      expect(result.value.importedExamplesCount).toBe(1);
+      expect(result.value.importedExamplesCount).toBe(2);
     }
-    expect(settingsUpdates[0]).toEqual(
-      expect.objectContaining({
-        buffer_organization_id: "org-1",
-        buffer_tag_mappings: {
-          ticket: "tag-tickets",
-          cfp: "tag-cfp",
-          sponsor: "tag-sponsors",
-          speaker: "tag-speakers",
-          general: "tag-community",
-        },
-      })
-    );
+    expect(settingsUpdates[0].buffer_tag_mappings).toEqual(result.ok ? result.value.tagMappings : {});
     expect(channelUpdates[0]).toEqual(
       expect.objectContaining({
         buffer_channel_id: "buf-li",
         buffer_channel_name: "DevBcn LI",
       })
     );
-    expect(insertedExamples).toHaveLength(1);
+    expect(insertedExamples).toHaveLength(2);
+    expect(insertedExamples).toContainEqual(expect.objectContaining({ external_id: "hist-features", post_category: "general", editorial_theme: "features" }));
   });
 
   it("lists sorted Buffer tags for the resolved organization via listBufferTagsAction", async () => {
