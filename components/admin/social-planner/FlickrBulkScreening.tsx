@@ -13,13 +13,13 @@ async function screenPhoto(
   retries: readonly number[] = BACKOFF_SECONDS
 ): ReturnType<typeof importAndScreenFlickrAction> {
   const result = await importAndScreenFlickrAction(input);
-  if (result.ok || !result.error.includes("Groq Vision API returned HTTP 429")) return result;
+  if (result.ok || !/Vision API returned HTTP 429/.test(result.error)) return result;
 
   const [fallback, ...remaining] = retries;
-  if (fallback === undefined) throw new Error("Groq Vision is still rate limiting this gallery. Run it again to resume.");
+  if (fallback === undefined) throw new Error("Photo analysis is still rate limiting this gallery. Run it again to resume.");
   const suggested = Number(result.error.match(/retry after (\d+)s/)?.[1] ?? 0);
   const seconds = Math.max(fallback, suggested);
-  if (seconds > 300) throw new Error(`Groq Vision asked to retry in ${seconds}s. Run this gallery again after that delay to resume.`);
+  if (seconds > 300) throw new Error(`The vision provider asked to retry in ${seconds}s. Run this gallery again after that delay to resume.`);
 
   onBackoff(seconds);
   await new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));

@@ -148,7 +148,7 @@ export function MediaPoolView({ edition, defaultFlickrYear, imageProvider, media
       }
 
       if (prev.length >= 5) {
-        onToast("Select up to 5 Flickr photos per Groq Vision batch.");
+        onToast("Select up to 5 Flickr photos per photo analysis batch.");
         return prev;
       }
 
@@ -198,7 +198,7 @@ export function MediaPoolView({ edition, defaultFlickrYear, imageProvider, media
       <div className="media-tools-grid">
         <section className="planner-panel-card" aria-label="Flickr Pro Curation">
           <h3>Flickr Pro Vision Screening</h3>
-          <p className="panel-subtitle">Fetch DevBcn galleries by source year and screen up to 5 photos with Groq Vision before mirroring to Storage.</p>
+          <p className="panel-subtitle">Fetch DevBcn galleries by source year and screen up to 5 photos with AI vision before mirroring to Storage.</p>
 
           <div className="media-toolbar-row">
             <label htmlFor="flickr-year-input">Source Year</label>

@@ -139,14 +139,13 @@ export async function importAndScreenFlickrAction(rawInput: {
   revalidatePath("/admin/social-planner");
 
   if (screened.length === 0) {
-    return { ok: false, error: failures[0] ?? "All Groq Vision checks failed" };
+    return { ok: false, error: failures[0] ?? "All photo analysis checks failed" };
   }
 
   return {
     ok: true,
     value: screened,
-    message:
-      failures.length > 0 ? `Screened ${screened.length} photo(s); ${failures.length} failed.` : `Screened ${screened.length} photo(s) with Groq Vision.`,
+    message: failures.length > 0 ? `Screened ${screened.length} photo(s); ${failures.length} failed.` : `Screened ${screened.length} photo(s) with AI vision.`,
   };
 }
 
