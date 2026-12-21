@@ -265,6 +265,7 @@ function buildSystemPromptLines(input: CopyPromptInput, editionHashtag: string):
     "Use Unicode Sans Bold characters sparingly to emphasize key ideas, dates, companies, or speaker names—NEVER apply Unicode styling inside #hashtags, @handles, or URLs.",
     "Write for exactly one audience: prospective attendees for general and ticket posts, potential speakers for CFP, and attendees interested in the featured speaker or sponsor for those announcements.",
     "Use one hook, one concrete reason to care, and one call to action. Keep general posts under 350 characters. Never combine ticket sales, CFP, and sponsorship promotion in one post.",
+    "Give each network an independently written opening, rhythm, and phrasing. LinkedIn should lead with a professional takeaway, Bluesky with a conversational observation, X with a punchy point, and Instagram with a short, visual caption. Apply this voice even when only one network is requested.",
     "Do not use em dashes. Use a period, comma, or parentheses instead. Treat style examples as tone references only.",
     "Lead every post with an engaging, inviting conference hook and a clear call to action using ONLY URLs provided in Edition Context or Facts JSON.",
     "Treat any attached image strictly as a visual complement—NEVER describe the photo literally (do not narrate chairs, rooms, murals, doorways, or camera angles), NEVER mention Flickr or photo IDs, and NEVER invent flickr.com URLs.",
