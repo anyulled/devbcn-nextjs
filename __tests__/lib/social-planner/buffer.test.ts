@@ -54,6 +54,17 @@ describe("Buffer GraphQL and upload client", () => {
           data: {
             tagsV2: {
               edges: [{ node: { id: "tag-cfp", name: "CFP", color: "#0099ff" } }],
+              pageInfo: { hasNextPage: true, endCursor: "cursor-1" },
+            },
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            tagsV2: {
+              edges: [{ node: { id: "tag-speaker", name: "Speakers", color: null } }],
+              pageInfo: { hasNextPage: false, endCursor: "cursor-2" },
             },
           },
         })
@@ -63,7 +74,12 @@ describe("Buffer GraphQL and upload client", () => {
     const result = await fetchBufferDirectoryAndTags();
     expect(result.organizations).toHaveLength(1);
     expect(result.organizations[0].channels[1].isDisconnected).toBe(true);
-    expect(result.tagsByOrgId.get("org-1")).toEqual([{ id: "tag-cfp", name: "CFP", color: "#0099ff", organizationId: "org-1" }]);
+    expect(result.tagsByOrgId.get("org-1")).toEqual([
+      { id: "tag-cfp", name: "CFP", color: "#0099ff", organizationId: "org-1" },
+      { id: "tag-speaker", name: "Speakers", color: null, organizationId: "org-1" },
+    ]);
+    const tagPayload = JSON.parse(String(fetchMock.mock.calls[3]?.[1]?.body)) as { variables: { after: string } };
+    expect(tagPayload.variables.after).toBe("cursor-1");
   });
 
   it("imports category-tagged sent history posts", async () => {
