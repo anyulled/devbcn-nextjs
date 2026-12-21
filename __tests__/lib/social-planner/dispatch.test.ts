@@ -62,6 +62,7 @@ describe("dispatch due_at advancement and asset retry", () => {
             was_edited: false,
             due_at: "2027-02-26T09:00:00.000Z",
             buffer_channel_id: null,
+            buffer_tag_id: "tag-features",
             buffer_post_id: null,
           },
         })
@@ -97,6 +98,7 @@ describe("dispatch due_at advancement and asset retry", () => {
                   media_asset_id: "asset-1",
                   status: "pending_review",
                   announced_at: null,
+                  facts_snapshot: { editorialTheme: "features" },
                 },
               });
             },
@@ -150,7 +152,7 @@ describe("dispatch due_at advancement and asset retry", () => {
                   buffer_organization_id: "org-1",
                   global_system_prompt: "Tone",
                   weekday_slot_times: ["10:00", "16:00"],
-                  buffer_tag_mappings: { cfp: "tag-cfp" },
+                  buffer_tag_mappings: { cfp: "tag-cfp", general: "tag-general", features: "tag-features" },
                   flickr_source_year: 2026,
                   flickr_reuse_cooldown_days: 14,
                   card_expiration_days: 30,
@@ -204,6 +206,7 @@ describe("dispatch due_at advancement and asset retry", () => {
     expect(outcome.bufferPostId).toBe("buf-post-1");
     expect(outcome.dueAtAdvanced).toBe(true);
     expect(mockCreateBufferPost).toHaveBeenCalledTimes(2);
+    expect(mockCreateBufferPost.mock.calls.map(([postInput]) => postInput.tagId)).toEqual(["tag-features", "tag-features"]);
     expect(mockUploadBufferMediaFromUrl).toHaveBeenCalledTimes(1);
     expect(postUpdates[0].status).toBe("scheduling");
     expect(postUpdates[0].was_edited).toBe(true);

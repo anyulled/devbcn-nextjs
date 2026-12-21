@@ -135,46 +135,46 @@ function buildSponsorCallsToAction(today: string, sponsors: { startDate?: Date; 
 }
 
 export function buildGeneralFillerAngles(edition: string): string[] {
-  const datesLabel = formatEditionDatesLabel(edition);
   const fallbackVenue = "Barcelona";
 
   try {
     const config = getEditionConfig(edition);
     const venue = config.venue?.name?.trim() || fallbackVenue;
     const tracks = parseTracks(config.tracks);
-    const themeAngles = config.theme?.trim()
-      ? [`Highlight DevBcn ${edition}'s "${config.theme.trim()}" theme and why engineers should join in Barcelona.`]
-      : [];
-    const trackAngles = tracks.map((track) => `Spotlight the "${track}" track at DevBcn ${edition} and invite developers working in that space to join.`);
-
     return [
-      ...themeAngles,
-      ...trackAngles,
       `Celebrate the DevBcn developer community, hallway conversations, and networking at ${venue}.`,
-      `Invite developers and engineering teams to save ${datesLabel} on their calendars for DevBcn ${edition}.`,
-      `Encourage engineers to consider submitting a talk, sharing DevBcn ${edition} with their team, or exploring sponsorship.`,
+      `Explore DevBcn ${edition}'s ${config.theme?.trim() || "developer conference"} program${tracks.length > 0 ? `, including ${tracks.slice(0, 3).join(", ")}` : ""}.`,
+      `Find practical technical ideas in DevBcn ${edition}'s ${SESSION_FORMATS.join(" and ")} program.`,
+      `Learn with peers, exchange engineering ideas, and take useful insights back to your team at DevBcn ${edition}.`,
+      `DevBcn brings developers together in Barcelona around technical content, practical ideas, and community.`,
     ];
   } catch {
     return [
       `Celebrate the DevBcn ${edition} developer community and invite engineers to join in ${fallbackVenue}.`,
-      `Invite developers and engineering teams to save ${datesLabel} on their calendars for DevBcn ${edition}.`,
+      `Explore the DevBcn ${edition} program and its developer-focused conference features.`,
+      `Find practical technical ideas in DevBcn ${edition}'s talks and lightning sessions.`,
+      `Learn with peers, exchange engineering ideas, and take useful insights back to your team at DevBcn ${edition}.`,
+      `DevBcn brings developers together in Barcelona around technical content, practical ideas, and community.`,
     ];
   }
 }
 
-export function pickGeneralFillerAngle(edition: string, scheduledDate: string, slotIndex: 1 | 2): string {
+const GENERAL_EDITORIAL_THEMES: readonly EditorialTheme[] = ["community", "features", "talk_quality", "attendee_benefits", "devbcn_difference"];
+
+export function pickGeneralFillerContent(edition: string, scheduledDate: string, slotIndex: 1 | 2): { editorialAngle: string; editorialTheme: EditorialTheme } {
   const angles = buildGeneralFillerAngles(edition);
   const seed = `${scheduledDate}:${slotIndex}`;
   const checksum = Array.from(seed).reduce((acc, char) => acc + (char.codePointAt(0) ?? 0), 0);
-  return angles.at(checksum % angles.length) ?? angles[0];
+  const index = checksum % GENERAL_EDITORIAL_THEMES.length;
+  return { editorialAngle: angles.at(index) ?? angles[0] ?? "", editorialTheme: GENERAL_EDITORIAL_THEMES.at(index) ?? "community" };
 }
 
-const GENERAL_EDITORIAL_THEMES: readonly EditorialTheme[] = ["community", "features", "talk_quality", "attendee_benefits", "devbcn_difference"];
+export function pickGeneralFillerAngle(edition: string, scheduledDate: string, slotIndex: 1 | 2): string {
+  return pickGeneralFillerContent(edition, scheduledDate, slotIndex).editorialAngle;
+}
 
-export function pickGeneralEditorialTheme(scheduledDate: string, slotIndex: 1 | 2): EditorialTheme {
-  const seed = `${scheduledDate}:${slotIndex}`;
-  const checksum = Array.from(seed).reduce((acc, char) => acc + (char.codePointAt(0) ?? 0), 0);
-  return GENERAL_EDITORIAL_THEMES[checksum % GENERAL_EDITORIAL_THEMES.length];
+export function pickGeneralEditorialTheme(edition: string, scheduledDate: string, slotIndex: 1 | 2): EditorialTheme {
+  return pickGeneralFillerContent(edition, scheduledDate, slotIndex).editorialTheme;
 }
 
 export function buildEditionPromptContext(edition: string, referenceDate = new Date()): EditionPromptContext {

@@ -16,6 +16,7 @@ export interface RawDispatchSlotRow {
   media_asset_id: string | null;
   status: SlotStatus;
   announced_at: string | null;
+  facts_snapshot?: Record<string, unknown>;
 }
 
 export interface RawDispatchPostRow {
@@ -28,6 +29,7 @@ export interface RawDispatchPostRow {
   was_edited: boolean;
   due_at: string;
   buffer_channel_id: string | null;
+  buffer_tag_id?: string | null;
   buffer_post_id: string | null;
   scheduling_started_at?: string | null;
 }

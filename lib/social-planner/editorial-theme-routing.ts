@@ -21,10 +21,8 @@ export function groupEditorialStyleExamples(
   for (const row of rows) {
     const key = row.editorial_theme ? `${row.post_category}:${row.editorial_theme}` : row.post_category;
     const examples = grouped.get(key) ?? [];
-    if (examples.length < 12) {
-      examples.push({ network: row.network, content: row.content });
-      grouped.set(key, examples);
-    }
+    examples.push({ network: row.network, content: row.content });
+    grouped.set(key, examples);
   }
   return grouped;
 }
