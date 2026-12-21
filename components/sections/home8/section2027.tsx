@@ -1,6 +1,7 @@
 import EixampleGrid2027 from "./EixampleGrid2027";
 import HeroActions from "./HeroActions";
 import HeroVideo2027 from "./HeroVideo2027";
+import Image from "next/image";
 import { CalendarDays, MapPin } from "lucide-react";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
@@ -23,6 +24,10 @@ export default function Section2027() {
           <h1 id="hero-2027-title" className="hero8-header__title">
             DevBcn <span>2027</span>
           </h1>
+          <div className="hero8-header__agentic-art" aria-label="The Agentic Edition">
+            <Image src="/assets/img/all-images/agentic-edition-2027.png" alt="The Agentic Edition" width={1706} height={335} priority />
+            <Image src="/assets/img/all-images/agentic-robot-2027.png" alt="A friendly coding robot surrounded by a blue and purple orbit" width={495} height={410} priority />
+          </div>
           <p className="hero8-header__subtitle">The Barcelona Developers Conference</p>
 
           <div className="hero8-header__event-info" aria-label="Event details">
