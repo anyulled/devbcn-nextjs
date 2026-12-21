@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 const VENUE = { x: 330, y: 200 };
-const LANE_STARTS = [40, 120, 200, 280, 360];
+const LANE_STARTS = [20, 92, 164, 236, 308, 380];
 
 function lanePath(startY: number) {
   const turnX = VENUE.x - Math.abs(startY - VENUE.y);

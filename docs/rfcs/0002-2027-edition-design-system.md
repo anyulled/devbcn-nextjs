@@ -14,7 +14,7 @@ The 2027 redesign spans many sessions and agents. Without a written spec, each n
 
 ### 1. Principles
 
-1. **Barcelona as a system.** The visual motifs come from the city: the Eixample grid with its octagonal (chamfered) blocks, the Diagonal, and routes that converge on the venue (WTC Barcelona). Five conference tracks are drawn as five coloured "lines" that meet at one stop.
+1. **Barcelona as a system.** The visual motifs come from the city: the Eixample grid with its octagonal (chamfered) blocks, the Diagonal, and routes that converge on the venue (WTC Barcelona). Six conference tracks are drawn as coloured "lines" that meet at one stop.
 2. **Editorial, not template.** Big condensed display headings, mono eyebrows with section numbers, asymmetric layouts and generous whitespace. Avoid rows of identical cards and walls of equal-weight buttons.
 3. **One primary action per view.** Pink is the primary action. Secondary actions are outlined or text links.
 4. **Rhythm through contrast.** Alternate section surfaces (paper, pink tint, cyan tint, deep navy) so the page has a beat. Never put two dark sections next to each other.
@@ -73,7 +73,7 @@ All tokens are CSS custom properties defined under `.edition-2027` (and `.about-
 | `--accent-alt` (cyan)                            | Highlights on dark, hover state                    |
 | `--focus-ring`                                   | 3px outline, 3px offset on every focusable element |
 
-**Track colours**: `--track-1` amber, `--track-2` pink, `--track-3` violet, `--track-4` cyan, `--track-5` lime. Map tracks with `--track-${(index % 5) + 1}` and set them through a `--track-color` custom property.
+**Track colours**: `--track-1` amber, `--track-2` pink, `--track-3` violet, `--track-4` cyan, `--track-5` lime, `--track-6` amber. Map tracks with `--track-${(index % 6) + 1}` and set them through a `--track-color` custom property.
 
 **Contrast rules**: pink text on paper uses `--pink-700`, not `--pink-500`. On pink (`--accent`) backgrounds use navy text. On deep navy, use `--ink-inverse` for body text and `--cyan-200` for eyebrows.
 
@@ -91,7 +91,7 @@ Heading sizes use `clamp()`: h1 about `clamp(2.75rem, 7.5vw, 6.5rem)`, section h
 
 - **Octagon / chamfer**: Eixample blocks. Use `clip-path` polygons for the video window, the venue photo, and the top corners of the closing section. In Sass keep the shape in a private variable (`$-octagon`), because public variables with the same name in two forwarded files break the build.
 - **Eixample grid**: animated SVG map behind the home hero (`EixampleGrid2027`). Use it only in the home hero.
-- **Track lines**: the five track colours as lines or "stations". Used in `TrackRoute2027` (the `L1–L5` route list) and `TrackConvergence2027` (lines converging on the WTC).
+- **Track lines**: the six track colours as lines or "stations". Used in `TrackRoute2027` (the `L1–L6` route list) and `TrackConvergence2027` (lines converging on the WTC).
 - **Lanyard badge**: the ticket is a conference badge (`LanyardBadge2027`), decorative and `aria-hidden`.
 - **Mono eyebrow with index**: `01 —— Section name`, numbered in page order.
 
@@ -147,7 +147,7 @@ Every redesigned 2027 page follows this skeleton:
 | `home8/LanyardBadge2027`               | Decorative attendee badge                                                                       |
 | `home8/EixampleGrid2027`               | Animated hero map                                                                               |
 | `ui/ParallaxPhoto`                     | Photo with optional WebGPU depth effect                                                         |
-| `sponsorship2027/TrackConvergence2027` | Five lines converging on the WTC                                                                |
+| `sponsorship2027/TrackConvergence2027` | Six lines converging on the WTC                                                                |
 | `sponsorship2027/PackageTable2027`     | Accessible comparison table (sticky first column, "Included"/"Not included" for screen readers) |
 | `sponsorship2027/VideoFacade2027`      | YouTube thumbnail that loads `youtube-nocookie` only on click                                   |
 | `sponsorship2027/SponsorContactLink`   | Link that records `sponsorship_contact_click` with a location                                   |

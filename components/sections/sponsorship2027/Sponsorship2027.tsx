@@ -5,7 +5,6 @@ import PastSponsors2027 from "@/components/sections/home8/PastSponsors2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import TrackRoute2027 from "@/components/sections/home8/TrackRoute2027";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
-import { cfpData2027 } from "@/config/cfp/cfpData2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
 import type { Sponsor } from "@/config/editions/types";
@@ -68,7 +67,7 @@ export default function Sponsorship2027({ pastSponsors }: Readonly<{ pastSponsor
               Put your team in front of <em>{ATTENDEE_COUNT_LABEL} developers</em>.
             </h1>
             <p className="sponsorship-2027__lead">
-              DevBcn 2027 brings developers, architects and tech leads together for two days and {cfpData2027.length} tracks. Meet them where they learn.
+              DevBcn 2027 brings developers, architects and tech leads together for two days and {edition2027.trackNumber} tracks. Meet them where they learn.
             </p>
             <div className="sponsorship-2027__actions">
               <BrochureLink location="hero" />
@@ -87,7 +86,7 @@ export default function Sponsorship2027({ pastSponsors }: Readonly<{ pastSponsor
             </div>
             <div>
               <dt>Tracks</dt>
-              <dd>{cfpData2027.length}</dd>
+              <dd>{edition2027.trackNumber}</dd>
             </div>
           </dl>
         </div>
@@ -122,7 +121,7 @@ export default function Sponsorship2027({ pastSponsors }: Readonly<{ pastSponsor
         <div className="home-2027__inner">
           <div className="home-2027__tracks-intro">
             <Eyebrow2027 index="03">The programme</Eyebrow2027>
-            <ScrollHeading2027 id="programme-title">Five tracks, one audience</ScrollHeading2027>
+            <ScrollHeading2027 id="programme-title">Six tracks, one audience</ScrollHeading2027>
             <p>Reach people across the whole stack, from the JVM to the browser, and the leads who decide what their teams adopt.</p>
           </div>
           <TrackRoute2027 />

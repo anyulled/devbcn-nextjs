@@ -97,7 +97,7 @@ const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.
 
 export function buildHome2027Metadata(canonicalUrl: string): Metadata {
   const title = `DevBcn 2027: ${edition2027.theme} — Barcelona Developers Conference`;
-  const description = `DevBcn 2027, ${edition2027.theme}, returns to ${edition2027.venue.name} on ${eventDates}. Five engineering tracks across AI, Java, Frontend, Cloud, and Leadership.`;
+  const description = `DevBcn 2027, ${edition2027.theme}, returns to ${edition2027.venue.name} on ${eventDates}. Six tracks cover Backend, Frontend, AI engineering, AI product building, Cloud, and Leadership.`;
 
   return {
     title: { absolute: title },

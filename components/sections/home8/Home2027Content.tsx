@@ -7,6 +7,7 @@ import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
 import { ArrowDownRight, ArrowRight, Handshake, Ticket } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import type { CSSProperties } from "react";
 import ClosingBand2027 from "./ClosingBand2027";
 import Eyebrow2027 from "./Eyebrow2027";
@@ -62,7 +63,7 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
             </div>
             <div className="home-2027__tracks-intro">
               <p>
-                {edition2027.theme} — {AGENTIC_THESIS}, across {cfpData2027.length} tracks converging on the World Trade Center.
+                {edition2027.theme} — {AGENTIC_THESIS}, across {edition2027.trackNumber} tracks converging on the World Trade Center.
               </p>
               <Link href={`${editionPath}/cfp`} className="home-2027__text-link">
                 Meet the track committee &amp; CFP dates <ArrowRight aria-hidden="true" />
@@ -70,6 +71,10 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
             </div>
           </div>
           <TrackRoute2027 />
+          <div className="home-2027__agentic-art" aria-label="The Agentic Edition artwork">
+            <Image src="/assets/img/all-images/agentic-edition-2027.jpeg" alt="The Agentic Edition" width={1796} height={599} />
+            <Image src="/assets/img/all-images/agentic-robot-2027.jpeg" alt="A friendly coding robot surrounded by a blue and purple orbit" width={644} height={427} />
+          </div>
           <div className="home-2027__agentic">
             <div className="home-2027__agentic-intro">
               <h3 id="agentic-topics-title">Topics &amp; concepts</h3>
