@@ -19,7 +19,7 @@ export const monthSlotsQuerySchema = z.object({
 
 export const flickrGalleryQuerySchema = z.object({
   year: z.number().int().min(2023).max(2035).optional(),
-  page: z.number().int().min(1).max(500).default(1),
+  page: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).default(1),
   perPage: z.number().int().min(10).max(200).optional(),
   photosetId: z.string().trim().min(1).max(64).optional(),
 });

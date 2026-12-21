@@ -29,7 +29,10 @@ function isMilestoneTrigger(triggerType: TriggerType): boolean {
 }
 
 function getMilestoneCopy(slot: RegenerableSlot) {
-  if (slot.trigger_type !== "ticket_countdown") return findMilestoneCompositeOption(slot.edition, slot.trigger_key);
+  if (slot.trigger_type !== "ticket_countdown") {
+    const phaseKey = slot.trigger_type === "cfp_end" ? `${slot.edition}:cfp:end` : slot.trigger_key;
+    return findMilestoneCompositeOption(slot.edition, phaseKey);
+  }
   const daysRemaining = slot.facts_snapshot.daysRemaining;
   return {
     defaultHeadline: `${String(slot.facts_snapshot.categoryName ?? "Current")} tickets`,

@@ -53,6 +53,7 @@ export interface RawMediaAssetRow {
   remote_preview_url: string | null;
   flickr_analysis_version?: number;
   vision_description: string | null;
+  vision_recommends_use?: boolean | null;
   vision_tags: string[] | null;
   has_sponsor_logo_warning: boolean;
   sponsor_logo_name?: string | null;
@@ -138,6 +139,7 @@ export function mapMediaAssetRow(row: RawMediaAssetRow): MediaAssetDto {
     publicUrl: row.public_url,
     remotePreviewUrl: row.remote_preview_url,
     visionDescription: row.vision_description,
+    visionRecommendsUse: row.vision_recommends_use ?? null,
     visionTags: row.vision_tags ?? [],
     hasSponsorLogoWarning: row.has_sponsor_logo_warning,
     sponsorLogoName: row.sponsor_logo_name ?? null,

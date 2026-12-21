@@ -341,12 +341,10 @@ async function syncChannelDirectoryAndHistory(
   }
 
   const tagMappings = Object.entries(rawMappings ?? {}) as Array<[PostCategory | EditorialTheme, string]>;
-  const communityTagId = rawMappings?.community;
   const importedCounts = await Promise.all(
     tagMappings
       .filter(([, tagId]) => Boolean(tagId))
       .flatMap(([key, tagId]) => {
-        if (key === "general" && communityTagId === tagId) return [];
         if (key === "community" || key === "features" || key === "talk_quality" || key === "attendee_benefits" || key === "devbcn_difference") {
           return [importHistoryExamplesForCategory(supabase, targetOrg.id, activeNetworkMap, "general", tagId, key)];
         }

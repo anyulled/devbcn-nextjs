@@ -77,6 +77,7 @@ export interface MediaAssetDto {
   publicUrl: string | null;
   remotePreviewUrl: string | null;
   visionDescription: string | null;
+  visionRecommendsUse?: boolean | null;
   visionTags: string[];
   hasSponsorLogoWarning: boolean;
   sponsorLogoName?: string | null;
