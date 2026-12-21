@@ -200,28 +200,16 @@ describe("post and settings Server Actions", () => {
   });
 
   it("swaps slot media only with approved active images", async () => {
-    const slotUpdates: Array<Record<string, unknown>> = [];
-    mockCreateClient.mockResolvedValue({
-      from: jest.fn((table: string) => {
-        if (table === "social_posts") {
-          return { select: () => chainWith([{ status: "pending_review" }]) };
-        }
-        if (table === "social_media_assets") {
-          return { select: () => chainWith({ id: ASSET_UUID, curation_status: "approved", storage_status: "active" }) };
-        }
-        return {
-          update: (payload: Record<string, unknown>) => {
-            slotUpdates.push(payload);
-            return chainWith(null);
-          },
-        };
-      }),
-    } as unknown as SupabaseClient);
+    const rpc = jest.fn<(name: string, input: Record<string, unknown>) => Promise<{ data: string; error: null }>>(async () => ({
+      data: ASSET_UUID,
+      error: null,
+    }));
+    mockCreateClient.mockResolvedValue({ rpc } as unknown as SupabaseClient);
 
     const { swapSlotMediaAction } = await import("@/lib/social-planner/actions/posts");
     const res = await swapSlotMediaAction({ slotId: SLOT_UUID, mediaAssetId: ASSET_UUID });
     expect(res.ok).toBe(true);
-    expect(slotUpdates[0].media_asset_id).toBe(ASSET_UUID);
+    expect(rpc).toHaveBeenCalledWith("swap_social_slot_media", { p_slot_id: SLOT_UUID, p_media_asset_id: ASSET_UUID });
   });
 
   it("auto-detects Buffer channel IDs, tag mappings, and imports non-duplicate category history", async () => {

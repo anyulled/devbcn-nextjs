@@ -47,6 +47,7 @@ describe("dispatch due_at advancement and asset retry", () => {
     const postUpdates: Array<Record<string, unknown>> = [];
     const slotUpdates: Array<Record<string, unknown>> = [];
     const mediaUpdates: Array<Record<string, unknown>> = [];
+    const claimInputs: Array<Record<string, unknown>> = [];
 
     const postEqMock = jest
       .fn()
@@ -71,6 +72,10 @@ describe("dispatch due_at advancement and asset retry", () => {
       .mockImplementation(() => createChain({ data: [{ status: "scheduled" }] }));
 
     const supabaseStub = {
+      rpc: (_name: string, input: Record<string, unknown>) => {
+        claimInputs.push(input);
+        return Promise.resolve({ data: true, error: null });
+      },
       from: jest.fn((table: string) => {
         if (table === "social_posts") {
           return {
@@ -208,8 +213,8 @@ describe("dispatch due_at advancement and asset retry", () => {
     expect(mockCreateBufferPost).toHaveBeenCalledTimes(2);
     expect(mockCreateBufferPost.mock.calls.map(([postInput]) => postInput.tagId)).toEqual(["tag-features", "tag-features"]);
     expect(mockUploadBufferMediaFromUrl).toHaveBeenCalledTimes(1);
-    expect(postUpdates[0].status).toBe("scheduling");
-    expect(postUpdates[0].was_edited).toBe(true);
+    expect(claimInputs[0]?.p_expected_media_asset_id).toBe("asset-1");
+    expect(claimInputs[0]?.p_was_edited).toBe(true);
     expect(mediaUpdates.some((item) => item.buffer_asset_id === null)).toBe(true);
     expect(mediaUpdates.some((item) => item.buffer_asset_id === "buf-asset-fresh")).toBe(true);
     expect(slotUpdates.some((item) => item.status === "scheduled")).toBe(true);

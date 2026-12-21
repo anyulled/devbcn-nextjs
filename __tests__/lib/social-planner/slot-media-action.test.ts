@@ -22,6 +22,7 @@ function chainWith<T>(data: T) {
   const chain: Record<string, unknown> = {
     select: jest.fn(() => chain),
     eq: jest.fn(() => chain),
+    returns: jest.fn(() => chain),
     maybeSingle: jest.fn(async () => ({ data, error: null })),
     then: resolved.then.bind(resolved),
   };
@@ -35,16 +36,20 @@ describe("regenerateSlotImageAction", () => {
     mockGenerate.mockResolvedValue({ asset: { id: "generated-asset" } });
     mockSwap.mockResolvedValue({ ok: true, value: { slotId: "slot-id", mediaAssetId: "generated-asset" } });
     mockCreateClient.mockResolvedValue({
-      from: jest.fn(() => ({
+      from: jest.fn((table: string) => ({
         select: () =>
-          chainWith({
-            id: "slot-id",
-            edition: "2027",
-            trigger_type: "ticket_countdown",
-            trigger_key: "2027:ticket:regular:countdown",
-            status: "pending_review",
-            facts_snapshot: { categoryName: "Regular", daysRemaining: 3 },
-          }),
+          chainWith(
+            table === "social_posts"
+              ? []
+              : {
+                  id: "slot-id",
+                  edition: "2027",
+                  trigger_type: "ticket_countdown",
+                  trigger_key: "2027:ticket:regular:countdown",
+                  status: "pending_review",
+                  facts_snapshot: { categoryName: "Regular", daysRemaining: 3 },
+                }
+          ),
       })),
     } as unknown as SupabaseClient);
   });

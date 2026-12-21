@@ -48,6 +48,13 @@ async function loadRegenerableSlot(slotId: string): Promise<ActionResult<Regener
   return { ok: true, value: data };
 }
 
+async function getSlotMediaLockError(supabase: Awaited<ReturnType<typeof createClient>>, slotId: string): Promise<string | null> {
+  const { data: childPosts, error } = await supabase.from("social_posts").select("status").eq("campaign_slot_id", slotId).returns<Array<{ status: string }>>();
+  if (error) return error.message;
+  const lockedPost = childPosts?.find((post) => post.status === "scheduled" || post.status === "scheduling" || post.status === "needs_reconciliation");
+  return lockedPost ? "Cannot regenerate media after a channel post is scheduled, dispatching, or needs reconciliation" : null;
+}
+
 export async function regenerateSlotImageAction(rawInput: { slotId: string }): Promise<ActionResult<{ slotId: string; mediaAssetId: string }>> {
   const parsed = slotIdSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid slot ID" };
@@ -66,6 +73,8 @@ export async function regenerateSlotImageAction(rawInput: { slotId: string }): P
         "Automatic image regeneration is available for milestone posts. Choose another approved image for filler posts or run Cover Maker for speaker and sponsor cards.",
     };
   }
+  const mediaLockError = await getSlotMediaLockError(supabase, slot.id);
+  if (mediaLockError) return { ok: false, error: mediaLockError };
   const copy = getMilestoneCopy(slot);
   if (!copy) return { ok: false, error: "Could not resolve this milestone's image text" };
 
