@@ -165,6 +165,7 @@ describe("dispatch batch approval and queue reconciliation", () => {
       .mockRejectedValueOnce(new BufferUncertainResultError("504 gateway timeout"));
 
     const supabaseStub = {
+      rpc: jest.fn(async () => ({ data: true, error: null })),
       from: jest.fn((table: string) => {
         if (table === "social_campaign_slots") {
           return {

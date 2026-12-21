@@ -201,40 +201,8 @@ export async function discardSlotAction(rawInput: { slotId: string }): Promise<A
 }
 
 async function applySlotMediaSwap(supabase: SupabaseClient, input: { slotId: string; mediaAssetId: string }) {
-  const [postsRes, assetRes] = await Promise.all([
-    supabase.from("social_posts").select("status").eq("campaign_slot_id", input.slotId).returns<Array<{ status: PostStatus }>>(),
-    supabase
-      .from("social_media_assets")
-      .select("id, curation_status, storage_status")
-      .eq("id", input.mediaAssetId)
-      .maybeSingle<{ id: string; curation_status: string; storage_status: string }>(),
-  ]);
-
-  if (postsRes.error) {
-    return { ok: false as const, error: postsRes.error.message };
-  }
-
-  if ((postsRes.data ?? []).some((post) => BLOCKED_DISCARD_STATUSES.has(post.status))) {
-    return { ok: false as const, error: "Cannot change media after a channel post is scheduled, dispatching, or needs reconciliation" };
-  }
-
-  const asset = assetRes.data;
-  if (!asset) {
-    return { ok: false as const, error: assetRes.error?.message ?? "Selected media asset not found" };
-  }
-
-  if (asset.curation_status !== "approved" || asset.storage_status !== "active") {
-    return { ok: false as const, error: "Replacement image must be approved and active in Supabase Storage" };
-  }
-
-  const { error: updateError } = await supabase
-    .from("social_campaign_slots")
-    .update({ media_asset_id: input.mediaAssetId, updated_at: new Date().toISOString() })
-    .eq("id", input.slotId);
-
-  if (updateError) {
-    return { ok: false as const, error: updateError.message };
-  }
+  const { error } = await supabase.rpc("swap_social_slot_media", { p_slot_id: input.slotId, p_media_asset_id: input.mediaAssetId });
+  if (error) return { ok: false as const, error: error.message };
 
   return { ok: true as const, value: input, message: "Slot image updated." };
 }

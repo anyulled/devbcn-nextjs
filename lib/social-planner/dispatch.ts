@@ -48,36 +48,31 @@ async function claimPostForScheduling(
     dueAt: string;
     channelId: string;
     tagId: string | null;
+    expectedMediaAssetId: string | null;
     now: Date;
   }
 ): Promise<void> {
   const nowIso = input.now.toISOString();
   const staleCutoffIso = new Date(input.now.getTime() - STALE_LEASE_MS).toISOString();
 
-  const { data: claimed, error } = await supabase
-    .from("social_posts")
-    .update({
-      status: "scheduling",
-      scheduling_attempt_id: input.attemptId,
-      scheduling_started_at: nowIso,
-      last_error: null,
-      content: input.finalContent,
-      was_edited: input.wasEdited,
-      due_at: input.dueAt,
-      buffer_channel_id: input.channelId,
-      buffer_tag_id: input.tagId,
-    })
-    .eq("id", input.postId)
-    .is("buffer_post_id", null)
-    .or(`status.in.(pending_review,failed),and(status.eq.scheduling,scheduling_started_at.lt.${staleCutoffIso})`)
-    .select("id")
-    .maybeSingle<{ id: string }>();
+  const { data: claimed, error } = await supabase.rpc("claim_social_post_for_scheduling", {
+    p_post_id: input.postId,
+    p_attempt_id: input.attemptId,
+    p_expected_media_asset_id: input.expectedMediaAssetId,
+    p_final_content: input.finalContent,
+    p_was_edited: input.wasEdited,
+    p_due_at: input.dueAt,
+    p_channel_id: input.channelId,
+    p_tag_id: input.tagId,
+    p_now: nowIso,
+    p_stale_cutoff: staleCutoffIso,
+  });
 
   if (error) {
     throw new Error(error.message);
   }
 
-  if (!claimed) {
+  if (claimed !== true) {
     throw new Error("Post is already scheduled, discarded, or currently being dispatched");
   }
 }
@@ -275,6 +270,7 @@ export async function approveAndSchedulePost(
     dueAt: effectiveDue.dueAt,
     channelId,
     tagId,
+    expectedMediaAssetId: context.slot.media_asset_id,
     now,
   });
 
