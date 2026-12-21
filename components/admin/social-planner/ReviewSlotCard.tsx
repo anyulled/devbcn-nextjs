@@ -6,6 +6,7 @@ import { PostRowActions, type ProviderChoice } from "@/components/admin/social-p
 import { isoToMadridLocalInput, madridLocalInputToUtcIso } from "@/lib/shared/madrid-time";
 import type { CampaignSlotDto, ChannelSettingDto, MediaAssetDto, PostStatus, SocialNetwork, SocialPostDto } from "@/lib/shared/social-planner-types";
 import { approveSlotAction, discardSlotAction, reconcilePostAction, swapSlotMediaAction } from "@/lib/social-planner/actions/posts";
+import { regenerateSlotImageAction } from "@/lib/social-planner/actions/slot-media";
 
 interface ReviewSlotCardProps {
   slot: CampaignSlotDto;
@@ -120,7 +121,7 @@ function PostEditorRow({
 
 function getSlotReviewFlags(slot: CampaignSlotDto, channelMap: ReadonlyMap<SocialNetwork, ChannelSettingDto>) {
   const hasLockedDiscardChild = slot.posts.some((post) => LOCKED_POST_STATUSES.has(post.status));
-  const hasLockedMediaChild = slot.posts.some((post) => post.status === "scheduled" || post.status === "scheduling");
+  const hasLockedMediaChild = slot.posts.some((post) => LOCKED_POST_STATUSES.has(post.status));
   const eligibleBatchCount = slot.posts.filter((post) => {
     const channel = channelMap.get(post.network);
     return Boolean(channel?.enabled) && (post.status === "pending_review" || post.status === "failed");
@@ -128,6 +129,40 @@ function getSlotReviewFlags(slot: CampaignSlotDto, channelMap: ReadonlyMap<Socia
   const previewUrl = slot.mediaAsset?.publicUrl ?? slot.mediaAsset?.remotePreviewUrl ?? null;
 
   return { hasLockedDiscardChild, hasLockedMediaChild, eligibleBatchCount, previewUrl };
+}
+
+function MilestoneImageButton({
+  slot,
+  disabled,
+  onRunBusy,
+  onToast,
+  onMutated,
+}: Readonly<{
+  slot: CampaignSlotDto;
+  disabled: boolean;
+  onRunBusy: (key: string, task: () => Promise<void>) => Promise<void>;
+  onToast: (message: string) => void;
+  onMutated: () => void;
+}>) {
+  const isMilestone =
+    slot.triggerType === "ticket_start" || slot.triggerType === "ticket_countdown" || slot.triggerType === "cfp_start" || slot.triggerType === "cfp_end";
+  if (!isMilestone) return null;
+  return (
+    <button
+      type="button"
+      className="planner-secondary-button"
+      disabled={disabled || slot.status === "discarded"}
+      onClick={() =>
+        void onRunBusy(`regenerate-image-${slot.id}`, async () => {
+          const res = await regenerateSlotImageAction({ slotId: slot.id });
+          onToast(res.ok ? (res.message ?? "Milestone image regenerated.") : res.error);
+          if (res.ok) onMutated();
+        })
+      }
+    >
+      Regenerate WTC Image
+    </button>
+  );
 }
 
 function SlotHeaderBar({
@@ -272,6 +307,13 @@ export function ReviewSlotCard({ slot, channelMap, activeAssets, onToast, onMuta
           >
             Swap Image
           </button>
+          <MilestoneImageButton
+            slot={slot}
+            disabled={busyKey !== null || hasLockedMediaChild}
+            onRunBusy={runWithBusy}
+            onToast={onToast}
+            onMutated={onMutated}
+          />
         </div>
       </div>
 
