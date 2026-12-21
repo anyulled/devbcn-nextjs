@@ -81,10 +81,23 @@ describe("MediaPoolView", () => {
     const { MediaPoolView } = await import("@/components/admin/social-planner/MediaPoolView");
 
     render(
-      <MediaPoolView edition="2027" defaultFlickrYear={2026} imageProvider="openai" mediaAssets={[ACTIVE_FLICKR]} onToast={onToast} onMutated={onMutated} />
+      <MediaPoolView
+        edition="2027"
+        defaultFlickrYear={2026}
+        imageProvider="openai"
+        mediaAssets={[
+          ACTIVE_FLICKR,
+          { ...ACTIVE_FLICKR, id: "remote-flickr", storageStatus: "remote_only", sponsorLogoName: "AWS", sponsorLogoLocation: "red staff shirt" },
+        ]}
+        onToast={onToast}
+        onMutated={onMutated}
+      />
     );
 
-    expect(screen.getByText("Sponsor logo warning")).toBeInTheDocument();
+    expect(screen.getByText(/model couldn’t identify it/)).toBeInTheDocument();
+    expect(screen.getByText(/Possible AWS logo.*red staff shirt/)).toBeInTheDocument();
+    expect(screen.getByText("Flickr only")).toBeInTheDocument();
+    expect(screen.getByText(/Approving copies the photo to DevBcn storage/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /load flickr gallery/i }));
     await waitFor(() => {
