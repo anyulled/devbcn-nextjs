@@ -15,6 +15,7 @@ BEGIN
   INSERT INTO public.social_posts (campaign_slot_id, network, generated_content, content, generation_provider, generation_model, due_at)
     VALUES (kept_slot, 'twitter', 'draft', 'edited', 'fallback', 'test', now());
 
+  UPDATE public.social_campaign_slots SET updated_at = now() + interval '1 second' WHERE sync_run_id = first_run AND slot_index = 2;
   UPDATE public.social_sync_runs SET started_at = now() - interval '16 minutes' WHERE id = first_run;
   SELECT run_id INTO second_run FROM public.claim_social_sync('test-sync', 'manual', NULL) WHERE created;
   ASSERT second_run IS NOT NULL AND second_run <> first_run;

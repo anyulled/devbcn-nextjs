@@ -3,6 +3,7 @@ import { getEditionConfig } from "@/config/editions";
 export interface SessionizeFetchOptions {
   strict?: boolean;
   cache?: RequestCache;
+  signal?: AbortSignal;
 }
 
 export async function fetchSessionizeEndpoint<T>(
@@ -18,7 +19,7 @@ export async function fetchSessionizeEndpoint<T>(
 
   try {
     const url = `${config.sessionizeUrl}${endpoint}`;
-    const response = options?.cache ? await fetch(url, { cache: options.cache }) : await fetch(url);
+    const response = options?.cache || options?.signal ? await fetch(url, { cache: options.cache, signal: options.signal }) : await fetch(url);
     if (!response.ok) {
       const errorMessage = `Failed to fetch ${resourceLabel} for year ${year}: ${response.statusText}`;
       console.error(errorMessage);

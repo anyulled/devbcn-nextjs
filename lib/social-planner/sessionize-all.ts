@@ -93,6 +93,7 @@ export async function fetchConfirmedSessions(edition: string): Promise<Confirmed
   const payload = await fetchSessionizeEndpoint<SessionizeAllPayload>(edition, "/view/All", "all sessions", {
     cache: "no-store",
     strict: true,
+    signal: AbortSignal.timeout(8_000),
   });
 
   if (!payload) {
