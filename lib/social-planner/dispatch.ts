@@ -189,7 +189,7 @@ async function recordDispatchFailure(supabase: SupabaseClient, input: { postId: 
   }
 
   await rollUpSlotStatus(supabase, input.slotId);
-  throw input.error instanceof Error ? input.error : new BufferUncertainResultError(message);
+  throw input.error instanceof BufferRejectedError ? input.error : new BufferUncertainResultError(message);
 }
 
 function assertPostApprovalPrereqs(context: Awaited<ReturnType<typeof loadPostDispatchContext>>, contentOverride?: string) {
@@ -206,10 +206,10 @@ function assertPostApprovalPrereqs(context: Awaited<ReturnType<typeof loadPostDi
     throw new Error("Post content cannot be empty");
   }
 
-  if (!isValidCampaignCopy(context.slot.post_category, finalContent))
-    throw new Error("Remove monetary prices, em dashes, extra links, or CFP countdowns before approval");
   return { organizationId: context.settings.bufferOrganizationId, channelId: context.channel.bufferChannelId, finalContent };
 }
+
+class MilestonePreflightError extends Error {}
 
 async function resolveScheduleTiming(
   supabase: SupabaseClient,
@@ -224,7 +224,7 @@ async function resolveScheduleTiming(
     ["ticket", "cfp"].includes(context.slot.post_category) &&
     (staleOrInvalid || toMadridCalendarDate(new Date(targetDueAt)) !== context.slot.scheduled_date)
   ) {
-    throw new Error("Review this milestone before scheduling. Its publishing time is stale or outside the planned date.");
+    throw new MilestonePreflightError("Review this milestone before scheduling. Its publishing time is stale or outside the planned date.");
   }
   const occupiedKeys = staleOrInvalid ? await loadOccupiedSlotKeys(supabase, context.slot.edition, toMadridCalendarDate(now)) : undefined;
   return computeEffectiveDueAt(targetDueAt, context.settings.weekdaySlotTimes, now, occupiedKeys);
@@ -247,7 +247,14 @@ async function maybeAdvanceParentSlot(
 
 export async function approveAndSchedulePost(
   supabase: SupabaseClient,
-  input: { postId: string; approvedBy: string | null; contentOverride?: string; dueAtOverride?: string; sharedBufferAssetId?: string; now?: Date }
+  input: {
+    postId: string;
+    approvedBy: string | null;
+    contentOverride?: string;
+    dueAtOverride?: string;
+    sharedAsset?: { mediaAssetId: string; bufferAssetId: string };
+    now?: Date;
+  }
 ): Promise<ApprovePostOutcome> {
   const now = input.now ?? new Date();
   const context = await loadPostDispatchContext(supabase, input.postId);
@@ -256,6 +263,11 @@ export async function approveAndSchedulePost(
   if (reconciled) {
     return reconciled;
   }
+
+  if (input.sharedAsset && input.sharedAsset.mediaAssetId !== context.mediaAsset.id)
+    throw new Error("Slot image changed during approval. Refresh and review the post again.");
+  if (!isValidCampaignCopy(context.slot.post_category, finalContent))
+    throw new Error("Remove monetary prices, em dashes, extra links, or CFP countdowns before approval");
 
   const effectiveDue = await resolveScheduleTiming(supabase, context, now, input.dueAtOverride);
 
@@ -281,7 +293,7 @@ export async function approveAndSchedulePost(
     const result = await dispatchWithAssetRetry(supabase, {
       mediaAsset: context.mediaAsset,
       organizationId,
-      sharedBufferAssetId: input.sharedBufferAssetId,
+      sharedBufferAssetId: input.sharedAsset?.bufferAssetId,
       text: finalContent,
       channelId,
       dueAt: effectiveDue.dueAt,
@@ -353,7 +365,9 @@ export async function approveAndScheduleSlot(supabase: SupabaseClient, input: { 
   const { organizationId, mediaAsset, eligiblePosts } = await loadBatchApprovalInputs(supabase, input.slotId);
   const { bufferAssetId } = await ensureSlotBufferAsset(supabase, mediaAsset, organizationId);
   const settled = await Promise.allSettled(
-    eligiblePosts.map((post) => approveAndSchedulePost(supabase, { postId: post.id, approvedBy: input.approvedBy, sharedBufferAssetId: bufferAssetId }))
+    eligiblePosts.map((post) =>
+      approveAndSchedulePost(supabase, { postId: post.id, approvedBy: input.approvedBy, sharedAsset: { mediaAssetId: mediaAsset.id, bufferAssetId } })
+    )
   );
 
   const scheduledIds: string[] = [];
@@ -368,8 +382,8 @@ export async function approveAndScheduleSlot(supabase: SupabaseClient, input: { 
       return;
     }
 
-    if (res.reason instanceof BufferRejectedError) {
-      failedErrors.push({ postId: targetId, message: res.reason.message });
+    if (!(res.reason instanceof BufferUncertainResultError)) {
+      failedErrors.push({ postId: targetId, message: res.reason instanceof Error ? res.reason.message : "Could not schedule the draft" });
       return;
     }
 
