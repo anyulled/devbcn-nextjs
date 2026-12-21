@@ -29,6 +29,7 @@ export interface SyncBufferDirectoryResult {
   tagMappings: Partial<Record<PostCategory, string>>;
   importedExamplesCount: number;
   disconnectedChannelNames: string[];
+  tagWarnings: string[];
 }
 
 const CATEGORY_TAG_NAMES: ReadonlyArray<readonly [PostCategory, readonly string[]]> = [
@@ -79,11 +80,17 @@ function mergeAutoDetectedTagMappings(existing: Partial<Record<PostCategory, str
   return Object.fromEntries(entries) as Partial<Record<PostCategory, string>>;
 }
 
-async function ensureEditorialTags(organizationId: string, tags: BufferTagSummary[]): Promise<BufferTagSummary[]> {
+async function ensureEditorialTags(
+  organizationId: string,
+  tags: BufferTagSummary[],
+  existingMappings: Partial<Record<PostCategory, string>>
+): Promise<{ tags: BufferTagSummary[]; warnings: string[] }> {
   const resolvedTags = [...tags];
+  const warnings: string[] = [];
+  const mappedCategories = new Set(Object.keys(existingMappings));
 
   for (const [category] of CATEGORY_TAG_NAMES) {
-    if (resolvedTags.some((tag) => matchesCategoryTag(category, tag.name))) continue;
+    if (mappedCategories.has(category) || resolvedTags.some((tag) => matchesCategoryTag(category, tag.name))) continue;
 
     const definition = EDITORIAL_TAGS.find(([tagCategory]) => tagCategory === category);
     if (!definition) continue;
@@ -92,11 +99,13 @@ async function ensureEditorialTags(organizationId: string, tags: BufferTagSummar
     try {
       resolvedTags.push(await createBufferTag(organizationId, name, color));
     } catch (error) {
-      console.error(`[Settings Action] Could not create Buffer editorial tag ${name}:`, error instanceof Error ? error.message : error);
+      const message = error instanceof Error ? error.message : "Unknown Buffer error";
+      console.error(`[Settings Action] Could not create Buffer editorial tag ${name}:`, message);
+      warnings.push(`${name}: ${message}`);
     }
   }
 
-  return resolvedTags;
+  return { tags: resolvedTags, warnings };
 }
 
 function resolveTargetOrganization(organizations: BufferOrganization[], configuredOrgId: string | null, dbChannels: RawChannelRow[]): BufferOrganization {
@@ -332,6 +341,57 @@ export async function listBufferTagsAction(): Promise<ActionResult<BufferTagsDis
   }
 }
 
+async function performBufferDirectoryAndHistorySync(supabase: SupabaseClient): Promise<ActionResult<SyncBufferDirectoryResult>> {
+  const [settingsRes, channelsRes] = await Promise.all([
+    supabase
+      .from("social_planner_settings")
+      .select("buffer_organization_id, buffer_tag_mappings")
+      .eq("id", 1)
+      .maybeSingle<{ buffer_organization_id: string | null; buffer_tag_mappings: Partial<Record<PostCategory, string>> | null }>(),
+    supabase.from("social_channel_settings").select("*").returns<RawChannelRow[]>(),
+  ]);
+
+  const dbChannels = channelsRes.data ?? [];
+  const { organizations, tagsByOrgId } = await fetchBufferDirectoryAndTags(settingsRes.data?.buffer_organization_id);
+  const targetOrg = resolveTargetOrganization(organizations, settingsRes.data?.buffer_organization_id ?? null, dbChannels);
+  const tagSync = await ensureEditorialTags(targetOrg.id, tagsByOrgId.get(targetOrg.id) ?? [], settingsRes.data?.buffer_tag_mappings ?? {});
+  const tags = tagSync.tags;
+  const mergedTagMappings = mergeAutoDetectedTagMappings(settingsRes.data?.buffer_tag_mappings ?? null, tags);
+
+  const nowIso = new Date().toISOString();
+  const { error: orgUpdateError } = await supabase
+    .from("social_planner_settings")
+    .update({
+      buffer_organization_id: targetOrg.id,
+      buffer_tag_mappings: mergedTagMappings,
+      updated_at: nowIso,
+    })
+    .eq("id", 1);
+
+  if (orgUpdateError) {
+    return { ok: false, error: orgUpdateError.message };
+  }
+
+  const { importedExamplesCount, disconnectedChannelNames } = await syncChannelDirectoryAndHistory(supabase, targetOrg, dbChannels, mergedTagMappings, nowIso);
+
+  revalidatePath("/admin/social-planner");
+  return {
+    ok: true,
+    value: {
+      organizationId: targetOrg.id,
+      organizations,
+      tags,
+      tagMappings: mergedTagMappings,
+      importedExamplesCount,
+      disconnectedChannelNames,
+      tagWarnings: tagSync.warnings,
+    },
+    message: `Synced Buffer organization ${targetOrg.id} (${targetOrg.channels.length} channels, ${tags.length} tags, ${importedExamplesCount} style examples).${
+      tagSync.warnings.length > 0 ? ` Tag warnings: ${tagSync.warnings.join("; ")}` : ""
+    }`,
+  };
+}
+
 export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResult<SyncBufferDirectoryResult>> {
   const supabase = await createClient();
   const auth = await assertGlobalAdmin(supabase);
@@ -340,56 +400,7 @@ export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResul
   }
 
   try {
-    const [settingsRes, channelsRes] = await Promise.all([
-      supabase
-        .from("social_planner_settings")
-        .select("buffer_organization_id, buffer_tag_mappings")
-        .eq("id", 1)
-        .maybeSingle<{ buffer_organization_id: string | null; buffer_tag_mappings: Partial<Record<PostCategory, string>> | null }>(),
-      supabase.from("social_channel_settings").select("*").returns<RawChannelRow[]>(),
-    ]);
-
-    const dbChannels = channelsRes.data ?? [];
-    const { organizations, tagsByOrgId } = await fetchBufferDirectoryAndTags(settingsRes.data?.buffer_organization_id);
-    const targetOrg = resolveTargetOrganization(organizations, settingsRes.data?.buffer_organization_id ?? null, dbChannels);
-    const tags = await ensureEditorialTags(targetOrg.id, tagsByOrgId.get(targetOrg.id) ?? []);
-    const mergedTagMappings = mergeAutoDetectedTagMappings(settingsRes.data?.buffer_tag_mappings ?? null, tags);
-
-    const nowIso = new Date().toISOString();
-    const { error: orgUpdateError } = await supabase
-      .from("social_planner_settings")
-      .update({
-        buffer_organization_id: targetOrg.id,
-        buffer_tag_mappings: mergedTagMappings,
-        updated_at: nowIso,
-      })
-      .eq("id", 1);
-
-    if (orgUpdateError) {
-      return { ok: false, error: orgUpdateError.message };
-    }
-
-    const { importedExamplesCount, disconnectedChannelNames } = await syncChannelDirectoryAndHistory(
-      supabase,
-      targetOrg,
-      dbChannels,
-      mergedTagMappings,
-      nowIso
-    );
-
-    revalidatePath("/admin/social-planner");
-    return {
-      ok: true,
-      value: {
-        organizationId: targetOrg.id,
-        organizations,
-        tags,
-        tagMappings: mergedTagMappings,
-        importedExamplesCount,
-        disconnectedChannelNames,
-      },
-      message: `Synced Buffer organization ${targetOrg.id} (${targetOrg.channels.length} channels, ${tags.length} tags, ${importedExamplesCount} style examples).`,
-    };
+    return await performBufferDirectoryAndHistorySync(supabase);
   } catch (error) {
     console.error("[Settings Action] syncBufferDirectoryAndHistoryAction failed:", error);
     return { ok: false, error: error instanceof Error ? error.message : "Failed to sync Buffer directory" };

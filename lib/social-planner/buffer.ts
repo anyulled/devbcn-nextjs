@@ -56,6 +56,7 @@ const tagsResponseSchema = z.object({
           })
         )
         .default([]),
+      pageInfo: z.object({ hasNextPage: z.boolean().default(false), endCursor: z.string().nullable().optional() }).optional(),
     }),
   }),
 });
@@ -167,22 +168,12 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
 
   const fetchedEntries = await Promise.all(
     targetOrgIds.map(async (organizationId) => {
-      const [rawChannels, rawTags] = await Promise.all([
-        executeBufferGraphQl(
-          `query BufferChannels($organizationId: OrganizationId!) {
-            channels(input: { organizationId: $organizationId }) { id service name isDisconnected }
-          }`,
-          { organizationId }
-        ),
-        executeBufferGraphQl(
-          `query BufferTags($organizationId: OrganizationId!) {
-            tagsV2(first: 50, input: { organizationId: $organizationId }) {
-              edges { node { id name color } }
-            }
-          }`,
-          { organizationId }
-        ),
-      ]);
+      const rawChannels = await executeBufferGraphQl(
+        `query BufferChannels($organizationId: OrganizationId!) {
+          channels(input: { organizationId: $organizationId }) { id service name isDisconnected }
+        }`,
+        { organizationId }
+      );
 
       const parsedChannels = channelsResponseSchema.parse(rawChannels);
       const channels: BufferChannelSummary[] = parsedChannels.data.channels.map((ch) => ({
@@ -193,13 +184,7 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
         isDisconnected: ch.isDisconnected,
         organizationId,
       }));
-      const parsedTags = tagsResponseSchema.parse(rawTags);
-      const tags: BufferTagSummary[] = parsedTags.data.tagsV2.edges.map((edge) => ({
-        id: edge.node.id,
-        name: edge.node.name,
-        color: edge.node.color ?? null,
-        organizationId,
-      }));
+      const tags = await fetchTagPages(organizationId);
       return { organizationId, channels, tags };
     })
   );
@@ -215,6 +200,33 @@ export async function fetchBufferDirectoryAndTags(preferredOrgId?: string | null
   }));
 
   return { organizations, tagsByOrgId };
+}
+
+async function fetchTagPages(organizationId: string, after: string | null = null, cursors = new Set<string>(), page = 0): Promise<BufferTagSummary[]> {
+  if (page >= 20) return [];
+
+  const rawTags = await executeBufferGraphQl(
+    `query BufferTags($organizationId: OrganizationId!, $after: String) {
+      tagsV2(first: 50, after: $after, input: { organizationId: $organizationId }) {
+        edges { node { id name color } }
+        pageInfo { hasNextPage endCursor }
+      }
+    }`,
+    { organizationId, after }
+  );
+  const parsedTags = tagsResponseSchema.parse(rawTags).data.tagsV2;
+  const tags = parsedTags.edges.map((edge) => ({
+    id: edge.node.id,
+    name: edge.node.name,
+    color: edge.node.color ?? null,
+    organizationId,
+  }));
+  const nextCursor = parsedTags.pageInfo?.endCursor;
+  if (!parsedTags.pageInfo?.hasNextPage || !nextCursor || cursors.has(nextCursor)) return tags;
+
+  const nextCursors = new Set(cursors);
+  nextCursors.add(nextCursor);
+  return [...tags, ...(await fetchTagPages(organizationId, nextCursor, nextCursors, page + 1))];
 }
 
 export async function fetchBufferCategoryHistory(organizationId: string, channelIds: string[], tagId: string): Promise<BufferHistoryPost[]> {
