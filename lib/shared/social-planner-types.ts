@@ -79,6 +79,8 @@ export interface MediaAssetDto {
   visionDescription: string | null;
   visionTags: string[];
   hasSponsorLogoWarning: boolean;
+  sponsorLogoName?: string | null;
+  sponsorLogoLocation?: string | null;
   bufferAssetId: string | null;
   lastUsedAt: string | null;
   usageCount: number;
