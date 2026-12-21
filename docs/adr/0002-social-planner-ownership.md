@@ -16,7 +16,7 @@ Both entry points authenticate before calling the service-only PostgreSQL functi
 
 ## Consequences
 
-The next claim expires a worker older than 15 minutes. Database triggers prevent that worker from reserving slots or inserting channel drafts after takeover. Recovery removes only unchanged, unannounced, pending reservations belonging to failed runs with no posts. Older slots without ownership metadata remain untouched. Existing posts serve as progress when the planner recomputes open slots.
+The next claim expires a worker older than 15 minutes. Database triggers prevent that worker from reserving slots or inserting channel drafts after takeover. Recovery removes unannounced, pending reservations belonging to failed runs with no posts, including reservations with edited visuals. Older slots without ownership metadata remain untouched. Existing posts serve as progress when the planner recomputes open slots.
 
 A timeout requires another cron or manual sync. There is no independent retry worker. An external provider call already in flight may still incur a charge.
 

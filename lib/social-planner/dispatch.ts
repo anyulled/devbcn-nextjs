@@ -188,7 +188,11 @@ async function recordDispatchFailure(supabase: SupabaseClient, input: { postId: 
     console.error("[Dispatch] Failed to persist post dispatch failure state:", updateError);
   }
 
-  await rollUpSlotStatus(supabase, input.slotId);
+  try {
+    await rollUpSlotStatus(supabase, input.slotId);
+  } catch (rollupError) {
+    console.error("[Dispatch] Failed to roll up slot after Buffer failure:", rollupError);
+  }
   throw input.error instanceof BufferRejectedError ? input.error : new BufferUncertainResultError(message);
 }
 
@@ -272,8 +276,7 @@ export async function approveAndSchedulePost(
   const effectiveDue = await resolveScheduleTiming(supabase, context, now, input.dueAtOverride);
 
   const attemptId = crypto.randomUUID();
-  const tagId =
-    context.post.buffer_tag_id ?? getBufferTagForSlot(context.settings.bufferTagMappings, context.slot.post_category, context.slot.facts_snapshot ?? {});
+  const tagId = getBufferTagForSlot(context.settings.bufferTagMappings, context.slot.post_category, context.slot.facts_snapshot ?? {});
 
   await claimPostForScheduling(supabase, {
     postId: context.post.id,

@@ -63,7 +63,7 @@ describe("dispatch due_at advancement and asset retry", () => {
             was_edited: false,
             due_at: "2027-02-26T09:00:00.000Z",
             buffer_channel_id: null,
-            buffer_tag_id: "tag-features",
+            buffer_tag_id: "old-tag-features",
             buffer_post_id: null,
           },
         })

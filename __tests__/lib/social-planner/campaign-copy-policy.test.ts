@@ -5,6 +5,7 @@ import { isValidCampaignCopy } from "@/lib/social-planner/campaign-copy";
 describe("social planner editorial policy", () => {
   it.each([
     "Blind tickets (300 €) are now open.",
+    "Tickets cost 300 US dollars.",
     "DevBcn—The Agentic Edition",
     "Get tickets at https://devbcn.com/tickets and submit a talk at https://devbcn.com/cfp.",
   ])("blocks invalid general copy: %s", (copy) => {
@@ -17,6 +18,10 @@ describe("social planner editorial policy", () => {
 
   it.each(["Five days left to submit", "Submit in two days"])("rejects CFP countdowns written in words: %s", (copy) => {
     expect(isValidCampaignCopy("cfp", copy)).toBe(false);
+  });
+
+  it("allows a duration in CFP preparation advice", () => {
+    expect(isValidCampaignCopy("cfp", "Write your proposal in two days. Submit before March 1.")).toBe(true);
   });
 
   it("allows a ticket percentage and one destination", () => {
