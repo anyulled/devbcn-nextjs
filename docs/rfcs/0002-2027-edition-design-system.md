@@ -147,7 +147,7 @@ Every redesigned 2027 page follows this skeleton:
 | `home8/LanyardBadge2027`               | Decorative attendee badge                                                                       |
 | `home8/EixampleGrid2027`               | Animated hero map                                                                               |
 | `ui/ParallaxPhoto`                     | Photo with optional WebGPU depth effect                                                         |
-| `sponsorship2027/TrackConvergence2027` | Six lines converging on the WTC                                                                |
+| `sponsorship2027/TrackConvergence2027` | Six lines converging on the WTC                                                                 |
 | `sponsorship2027/PackageTable2027`     | Accessible comparison table (sticky first column, "Included"/"Not included" for screen readers) |
 | `sponsorship2027/VideoFacade2027`      | YouTube thumbnail that loads `youtube-nocookie` only on click                                   |
 | `sponsorship2027/SponsorContactLink`   | Link that records `sponsorship_contact_click` with a location                                   |
