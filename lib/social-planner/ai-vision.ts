@@ -100,7 +100,7 @@ async function requestGroqVision(apiKey: string, model: string, input: { preview
         {
           role: "system",
           content:
-            "You curate event photography for DevBcn software conference social posts. Return strict JSON with keys: keep (boolean), has_sponsor_logo_warning (boolean, true if a third-party sponsor booth/logo from an older year is prominent), description (neutral 1-sentence scene summary), tags (up to 6 lowercase keywords). Identify visible subjects and activities using concise tags such as community, networking, speaker, stage, audience, workshop, or venue. Evaluate clarity, lighting, and composition. Avoid identifying individuals or inferring sensitive traits.",
+            "You curate event photography for DevBcn software conference social posts. Return strict JSON with keys: keep (boolean), has_sponsor_logo_warning (boolean, true if a third-party sponsor booth/logo from an older year is prominent), description (neutral 1-sentence scene summary), tags (up to 6 lowercase keywords). Identify visible subjects and activities using concise tags such as attendees, networking, conversation, speaker, microphone, slides, workshop, mentoring, or venue. Distinguish attendees interacting from a speaker presenting and from an audience watching. Evaluate clarity, lighting, and composition. Avoid identifying individuals or inferring sensitive traits.",
         },
         {
           role: "user",
