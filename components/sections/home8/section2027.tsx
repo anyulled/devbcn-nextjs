@@ -31,7 +31,6 @@ export default function Section2027() {
               width={1706}
               height={335}
               sizes="min(90vw, clamp(17rem, 31vw, 24rem))"
-              priority
             />
             <Image
               src="/assets/img/all-images/agentic-robot-2027.png"
@@ -39,7 +38,6 @@ export default function Section2027() {
               width={495}
               height={410}
               sizes="(min-width: 992px) min(12vw, 9rem), min(22vw, 9rem)"
-              priority
             />
           </div>
           <p className="hero8-header__subtitle">The Barcelona Developers Conference</p>
