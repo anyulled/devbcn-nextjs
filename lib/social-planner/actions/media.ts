@@ -126,9 +126,10 @@ export async function importAndScreenFlickrAction(rawInput: {
       const { data: updatedRow, error: updateError } = await supabase
         .from("social_media_assets")
         .update({
-          ...(isUnscreenedCandidate(row) ? { curation_status: nextStatus } : {}),
+          ...(row.curation_status === "pending" ? { curation_status: nextStatus } : {}),
           flickr_analysis_version: 1,
           vision_description: assessment.description,
+          vision_recommends_use: assessment.keep,
           vision_tags: assessment.tags,
           ...sponsorLogoFields(assessment),
         })

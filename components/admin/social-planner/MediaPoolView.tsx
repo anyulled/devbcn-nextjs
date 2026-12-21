@@ -98,6 +98,9 @@ function AssetInventoryCard({
         {asset.visionDescription && <p className="asset-desc">{asset.visionDescription}</p>}
         <FlickrStorageNote asset={asset} />
         <SponsorLogoWarning asset={asset} />
+        {asset.visionRecommendsUse === false && asset.curationStatus === "approved" && (
+          <p className="asset-desc">The latest analysis recommends against using this approved photo. Review it before reuse.</p>
+        )}
         <div className="asset-actions">
           {asset.assetKind === "general_flickr" && (
             <>

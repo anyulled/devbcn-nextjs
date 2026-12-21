@@ -23,3 +23,7 @@ A timeout requires another cron or manual sync. There is no independent retry wo
 ## Deployment and verification
 
 Apply `20261220000001_claim_social_sync.sql` before deploying the application. Avoid running sync during the transition from the old claim logic. Run `supabase/tests/claim_social_sync.sql` in a disposable migrated database to exercise duplicate claims, takeover, draft preservation and access restrictions. The test rolls back its data.
+
+## Rollback note
+
+Roll back to an application version that understands editorial theme tag keys when possible. Before reverting to a settings UI that only accepts post categories, export the current Buffer mappings and remove the editorial theme keys from the stored mappings. Restore them after returning to a compatible version. The category mappings keep dispatch and history lookup usable during the rollback.

@@ -13,6 +13,8 @@ interface PlannerSettingsViewProps {
   onMutated: () => void;
 }
 
+const THEME_TAGS = ["community", "features", "talk_quality", "attendee_benefits", "devbcn_difference"] as const;
+
 const POST_CATEGORIES: readonly PostCategory[] = ["ticket", "cfp", "sponsor", "speaker", "general"];
 
 function sortTagsByName(tags: readonly BufferTagSummary[]): BufferTagSummary[] {
@@ -47,7 +49,7 @@ function renderChannelAutoStatus(channel: ChannelSettingDto) {
 }
 
 interface TagCategorySelectorProps {
-  category: PostCategory;
+  category: keyof BufferTagMappings;
   currentValue: string;
   discoveredTags: readonly BufferTagSummary[];
   loadingTags: boolean;
@@ -146,7 +148,7 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
     setChannelDrafts((prev) => prev.map((ch, idx) => (idx === index ? { ...ch, [field]: value } : ch)));
   };
 
-  const handleTagMappingChange = (category: PostCategory, value: string) => {
+  const handleTagMappingChange = (category: keyof BufferTagMappings, value: string) => {
     setTagMappings((prev) => {
       const next = new Map(prev);
       if (value) next.set(category, value);
@@ -311,7 +313,7 @@ export function PlannerSettingsView({ settings, channels, onToast, onMutated }: 
         )}
 
         <div className="tag-mappings-grid">
-          {POST_CATEGORIES.map((category) => (
+          {[...POST_CATEGORIES, ...THEME_TAGS].map((category) => (
             <TagCategorySelector
               key={category}
               category={category}
