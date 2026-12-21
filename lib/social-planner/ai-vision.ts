@@ -142,7 +142,10 @@ export async function screenFlickrCandidate(
         totalTokens: 0,
       });
       state.loggedHttpError = true;
-      throw new Error(`Groq Vision API returned HTTP ${response.status}`);
+      const retryAfter = response.headers.get("retry-after");
+      const delay = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
+      const hint = response.status === 429 && delay !== null ? `; retry after ${delay}s` : "";
+      throw new Error(`Groq Vision API returned HTTP ${response.status}${hint}`);
     }
 
     const parsedResponse = groqChoiceSchema.parse(await response.json());
