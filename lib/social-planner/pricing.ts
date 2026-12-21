@@ -7,6 +7,7 @@ const MODEL_TOKEN_RATES = new Map<string, { inputPerMillion: number; outputPerMi
   ["gpt-6-sol", { inputPerMillion: 2, outputPerMillion: 10 }],
   ["gpt-6.2-sol", { inputPerMillion: 2, outputPerMillion: 10 }],
   ["gpt-6.3-astra", { inputPerMillion: 3, outputPerMillion: 15 }],
+  ["gpt-5-mini", { inputPerMillion: 0.25, outputPerMillion: 2 }],
   ["gpt-4.1-mini", { inputPerMillion: 0.4, outputPerMillion: 1.6 }],
   ["gemini-2.5-flash", { inputPerMillion: 0.3, outputPerMillion: 2.5 }],
 ]);
