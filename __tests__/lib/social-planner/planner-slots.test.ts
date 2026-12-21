@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
+import { chooseFillerAsset } from "@/lib/social-planner/filler-matching";
 import type { MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { buildPrioritizedSlotPlan, type SlotPlanningContext } from "@/lib/social-planner/planner-slots";
 
@@ -31,6 +32,16 @@ function makeAsset(overrides: Partial<MediaAssetDto>): MediaAssetDto {
 }
 
 describe("planner-slots general filler selection", () => {
+  it("uses the editorial theme to distinguish attendee and speaker photos", () => {
+    const room = makeAsset({ id: "room" });
+    const people = makeAsset({ id: "people", visionTags: ["attendees", "conversation"] });
+    const speaker = makeAsset({ id: "speaker", visionTags: ["speaker", "microphone"] });
+    const photos = [room, people, speaker];
+    expect(chooseFillerAsset("DevBcn", photos, new Set(), "community")).toBe(people);
+    expect(chooseFillerAsset("DevBcn", photos, new Set(), "talk_quality")).toBe(speaker);
+    expect(chooseFillerAsset("DevBcn", photos, new Set(["speaker"]), "talk_quality")).toBe(room);
+  });
+
   it("fills all ten weekday slots across a seven day window", () => {
     const assets = Array.from({ length: 10 }, (_, index) => makeAsset({ id: `asset-${index}`, sourceRef: `photo-${index}` }));
     const ctx: SlotPlanningContext = {
@@ -156,7 +167,7 @@ describe("planner-slots general filler selection", () => {
     );
   });
 
-  it("matches community angles to people photos and speaker angles to stage photos, with stable LRU ties", () => {
+  it("matches each planned theme to a distinct photo consistently", () => {
     const people = makeAsset({ id: "people", visionDescription: "Developers networking in a group", visionTags: ["community", "people"] });
     const stage = makeAsset({ id: "stage", visionDescription: "Speaker presenting on stage", visionTags: ["speaker", "talk", "microphone"] });
     const mural = makeAsset({ id: "mural", visionDescription: "Colorful mural in a doorway", visionTags: ["art"] });
@@ -172,8 +183,8 @@ describe("planner-slots general filler selection", () => {
     };
 
     const first = buildPrioritizedSlotPlan(ctx, [], []);
-    expect(first.map((slot) => slot.mediaAssetId)).toEqual(["people", "stage"]);
-    expect(buildPrioritizedSlotPlan({ ...ctx, occupied: new Set(), planned: [] }, [], []).map((slot) => slot.mediaAssetId)).toEqual(["people", "stage"]);
+    expect(first.map((slot) => slot.mediaAssetId)).toEqual(["stage", "people"]);
+    expect(buildPrioritizedSlotPlan({ ...ctx, occupied: new Set(), planned: [] }, [], []).map((slot) => slot.mediaAssetId)).toEqual(["stage", "people"]);
   });
   it("never uses another countdown's artwork or a Flickr fallback", () => {
     const wrong = makeAsset({ id: "wrong", assetKind: "ai_composite", sourceRef: "2027:ticket:early-bird:countdown-3d-123", variant: "ai_composite" });
