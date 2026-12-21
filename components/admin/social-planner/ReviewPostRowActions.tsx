@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewActionFailure } from "@/components/admin/social-planner/review-action-message";
 import type { SocialPostDto } from "@/lib/shared/social-planner-types";
 import { approvePostAction, discardPostAction, regeneratePostAction, updatePostAction } from "@/lib/social-planner/actions/posts";
 
@@ -59,7 +60,7 @@ export function PostRowActions({
             void onRunBusy(`regen-${post.id}`, async () => {
               const res = await regeneratePostAction({ postId: post.id, provider });
               if (!res.ok) {
-                onToast(res.error);
+                onToast(reviewActionFailure(`Regenerate ${post.network} text`, res.error));
                 return;
               }
               onSetDraft(res.value.content);
@@ -80,7 +81,7 @@ export function PostRowActions({
         onClick={() =>
           void onRunBusy(`save-${post.id}`, async () => {
             const res = await updatePostAction({ postId: post.id, content: draft, dueAt: dueAtUtc });
-            onToast(res.ok ? (res.message ?? "Draft saved.") : res.error);
+            onToast(res.ok ? (res.message ?? "Draft saved.") : reviewActionFailure(`Save ${post.network} draft`, res.error));
             if (res.ok) {
               onClearDirty();
               onMutated();
@@ -98,7 +99,7 @@ export function PostRowActions({
         onClick={() =>
           void onRunBusy(`approve-${post.id}`, async () => {
             const res = await approvePostAction({ postId: post.id, content: draft, dueAt: dueAtUtc });
-            onToast(res.ok ? (res.message ?? "Scheduled in Buffer.") : res.error);
+            onToast(res.ok ? (res.message ?? "Scheduled in Buffer.") : reviewActionFailure(`Schedule ${post.network} post`, res.error));
             if (res.ok) onClearDirty();
             onMutated();
           })
@@ -120,7 +121,7 @@ export function PostRowActions({
         onClick={() =>
           void onRunBusy(`discard-${post.id}`, async () => {
             const res = await discardPostAction({ postId: post.id });
-            onToast(res.ok ? (res.message ?? "Post discarded.") : res.error);
+            onToast(res.ok ? (res.message ?? "Post discarded.") : reviewActionFailure(`Discard ${post.network} draft`, res.error));
             if (res.ok) onMutated();
           })
         }

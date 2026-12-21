@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewActionFailure } from "@/components/admin/social-planner/review-action-message";
 import { useCallback, useEffect, useState } from "react";
 
 import { PostRowActions, type ProviderChoice } from "@/components/admin/social-planner/ReviewPostRowActions";
@@ -155,7 +156,7 @@ function MilestoneImageButton({
       onClick={() =>
         void onRunBusy(`regenerate-image-${slot.id}`, async () => {
           const res = await regenerateSlotImageAction({ slotId: slot.id });
-          onToast(res.ok ? (res.message ?? "Milestone image regenerated.") : res.error);
+          onToast(res.ok ? (res.message ?? "Milestone image regenerated.") : reviewActionFailure("Regenerate milestone image", res.error));
           if (res.ok) onMutated();
         })
       }
@@ -209,7 +210,7 @@ function SlotHeaderBar({
           onClick={() =>
             void onRunBusy(`batch-${slot.id}`, async () => {
               const res = await approveSlotAction({ slotId: slot.id });
-              onToast(res.ok ? (res.message ?? "Batch approved.") : res.error);
+              onToast(res.ok ? (res.message ?? "Batch approved.") : reviewActionFailure("Schedule campaign slot", res.error));
               onMutated();
             })
           }
@@ -225,7 +226,7 @@ function SlotHeaderBar({
           onClick={() =>
             void onRunBusy(`discard-slot-${slot.id}`, async () => {
               const res = await discardSlotAction({ slotId: slot.id });
-              onToast(res.ok ? (res.message ?? "Slot discarded.") : res.error);
+              onToast(res.ok ? (res.message ?? "Slot discarded.") : reviewActionFailure("Discard campaign slot", res.error));
               if (res.ok) onMutated();
             })
           }
@@ -300,7 +301,7 @@ export function ReviewSlotCard({ slot, channelMap, activeAssets, onToast, onMuta
             onClick={() =>
               void runWithBusy(`swap-${slot.id}`, async () => {
                 const res = await swapSlotMediaAction({ slotId: slot.id, mediaAssetId: selectedAssetId });
-                onToast(res.ok ? (res.message ?? "Slot image updated.") : res.error);
+                onToast(res.ok ? (res.message ?? "Slot image updated.") : reviewActionFailure("Swap slot image", res.error));
                 if (res.ok) onMutated();
               })
             }
@@ -338,6 +339,6 @@ export function ReviewSlotCard({ slot, channelMap, activeAssets, onToast, onMuta
 
 export async function runQuickReconcilePost(postId: string, onToast: (message: string) => void, onMutated: () => void): Promise<void> {
   const res = await reconcilePostAction({ postId });
-  onToast(res.ok ? (res.message ?? "Reconciliation complete.") : res.error);
+  onToast(res.ok ? (res.message ?? "Reconciliation complete.") : reviewActionFailure("Check Buffer post", res.error));
   if (res.ok) onMutated();
 }
