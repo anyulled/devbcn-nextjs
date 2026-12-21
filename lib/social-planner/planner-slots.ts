@@ -1,6 +1,6 @@
 import { resolveMilestonePhaseKey } from "@/lib/shared/social-planner-milestones";
 import type { MediaAssetDto, PostCategory, TriggerType } from "@/lib/shared/social-planner-types";
-import { pickGeneralFillerAngle } from "@/lib/social-planner/ai-copy-prompts";
+import { pickGeneralEditorialTheme, pickGeneralFillerAngle } from "@/lib/social-planner/ai-copy-prompts";
 import { chooseFillerAsset } from "@/lib/social-planner/filler-matching";
 import { collectEditionMilestones, isWeekdayCalendarDate, madridSlotToUtcIso, type MilestoneCandidate } from "@/lib/social-planner/planner-dates";
 import type { ConfirmedSessionCandidate } from "@/lib/social-planner/sessionize-all";
@@ -225,6 +225,7 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
 
   for (const { dateStr, slotIndex } of openLookaheadSlots) {
     const editorialAngle = pickGeneralFillerAngle(ctx.edition, dateStr, slotIndex);
+    const editorialTheme = pickGeneralEditorialTheme(dateStr, slotIndex);
     const nextAsset = chooseFillerAsset(editorialAngle, fillerPool, usedFillerIds);
     if (!nextAsset) continue;
 
@@ -239,6 +240,7 @@ function planGeneralFillers(ctx: SlotPlanningContext): void {
       slotIndex,
       mediaAssetId: nextAsset.id,
       factsSnapshot: {
+        editorialTheme,
         editorialAngle,
         mediaKind: nextAsset.assetKind,
         flickrPhotoId: nextAsset.assetKind === "general_flickr" ? nextAsset.sourceRef : null,

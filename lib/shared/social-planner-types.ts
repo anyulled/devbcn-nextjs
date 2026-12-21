@@ -2,6 +2,10 @@ export type SocialNetwork = "instagram" | "linkedin" | "twitter" | "bluesky";
 
 export type PostCategory = "ticket" | "cfp" | "sponsor" | "speaker" | "general";
 
+export type EditorialTheme = "community" | "features" | "talk_quality" | "attendee_benefits" | "devbcn_difference";
+
+export type BufferTagMappings = Partial<Record<PostCategory | EditorialTheme, string>>;
+
 export type TriggerType = "ticket_start" | "ticket_countdown" | "cfp_start" | "cfp_end" | "sponsor" | "speaker" | "general";
 
 export type AssetKind = "speaker_card" | "sponsor_card" | "general_flickr" | "ai_composite";
@@ -42,7 +46,7 @@ export interface PlannerSettingsDto {
   bufferOrganizationId: string | null;
   globalSystemPrompt: string;
   weekdaySlotTimes: [string, string];
-  bufferTagMappings: Partial<Record<PostCategory, string>>;
+  bufferTagMappings: BufferTagMappings;
   flickrSourceYear: number;
   flickrReuseCooldownDays: number;
   cardExpirationDays: number;

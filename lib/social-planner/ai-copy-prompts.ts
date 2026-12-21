@@ -1,6 +1,6 @@
 import { getEditionConfig } from "@/config/editions";
 import { formatEditionDatesLabel } from "@/lib/shared/social-planner-milestones";
-import type { ChannelSettingDto, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
+import type { ChannelSettingDto, EditorialTheme, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { toEditionCalendarDate, toMadridCalendarDate } from "@/lib/social-planner/planner-dates";
 
 export interface StyleExampleInput {
@@ -150,6 +150,14 @@ export function pickGeneralFillerAngle(edition: string, scheduledDate: string, s
   const seed = `${scheduledDate}:${slotIndex}`;
   const checksum = Array.from(seed).reduce((acc, char) => acc + (char.codePointAt(0) ?? 0), 0);
   return angles.at(checksum % angles.length) ?? angles[0];
+}
+
+const GENERAL_EDITORIAL_THEMES: readonly EditorialTheme[] = ["community", "features", "talk_quality", "attendee_benefits", "devbcn_difference"];
+
+export function pickGeneralEditorialTheme(scheduledDate: string, slotIndex: 1 | 2): EditorialTheme {
+  const seed = `${scheduledDate}:${slotIndex}`;
+  const checksum = Array.from(seed).reduce((acc, char) => acc + (char.codePointAt(0) ?? 0), 0);
+  return GENERAL_EDITORIAL_THEMES[checksum % GENERAL_EDITORIAL_THEMES.length];
 }
 
 export function buildEditionPromptContext(edition: string, referenceDate = new Date()): EditionPromptContext {

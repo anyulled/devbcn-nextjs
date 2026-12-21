@@ -1,7 +1,13 @@
 import { describe, expect, it } from "@jest/globals";
 
 import type { ChannelSettingDto } from "@/lib/shared/social-planner-types";
-import { buildCopyPrompts, buildEditionPromptContext, pickGeneralFillerAngle, sanitizeFactsForCopy } from "@/lib/social-planner/ai-copy-prompts";
+import {
+  buildCopyPrompts,
+  buildEditionPromptContext,
+  pickGeneralEditorialTheme,
+  pickGeneralFillerAngle,
+  sanitizeFactsForCopy,
+} from "@/lib/social-planner/ai-copy-prompts";
 
 const SAMPLE_CHANNELS: ChannelSettingDto[] = [
   {
@@ -17,6 +23,11 @@ const SAMPLE_CHANNELS: ChannelSettingDto[] = [
 ];
 
 describe("ai-copy-prompts", () => {
+  it("assigns a stable editorial theme from the filler slot date and index", () => {
+    expect(pickGeneralEditorialTheme("2027-01-04", 1)).toBe(pickGeneralEditorialTheme("2027-01-04", 1));
+    expect(new Set(["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"].map((date) => pickGeneralEditorialTheme(date, 1))).size).toBe(5);
+  });
+
   it("builds authoritative 2027 edition context with theme, tracks, dates, venue, and time-aware CTAs", () => {
     const context = buildEditionPromptContext("2027", new Date("2026-12-19T12:00:00Z"));
 

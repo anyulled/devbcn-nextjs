@@ -131,6 +131,7 @@ describe("planner-slots general filler selection", () => {
         postCategory: "general",
         mediaAssetId: "asset-gen-comp-1",
         factsSnapshot: expect.objectContaining({
+          editorialTheme: expect.stringMatching(/^(community|features|talk_quality|attendee_benefits|devbcn_difference)$/),
           editorialAngle: expect.any(String),
           mediaKind: "ai_composite",
           compositeRef: "2027:general-1797680129833",
@@ -145,6 +146,7 @@ describe("planner-slots general filler selection", () => {
         postCategory: "general",
         mediaAssetId: "asset-flickr-2",
         factsSnapshot: expect.objectContaining({
+          editorialTheme: expect.stringMatching(/^(community|features|talk_quality|attendee_benefits|devbcn_difference)$/),
           editorialAngle: expect.any(String),
           mediaKind: "general_flickr",
           flickrPhotoId: "55349428958",
