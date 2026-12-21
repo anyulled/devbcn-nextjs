@@ -6,7 +6,7 @@ import { estimateTokenCostUsd } from "@/lib/social-planner/pricing";
 
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
-const DEFAULT_OPENAI_VISION_MODEL = "gpt-5-mini";
+const DEFAULT_OPENAI_VISION_MODEL = "gpt-6-luna";
 type VisionProvider = "groq" | "openai";
 
 const DEFAULT_VISION_MODEL = "qwen/qwen3.8-27b";
@@ -100,7 +100,7 @@ function requestVision(config: VisionConfig, input: { imageDataUrl: string; titl
     },
     body: JSON.stringify({
       model,
-      ...(provider === "openai" ? { reasoning_effort: "minimal", max_completion_tokens: 600 } : {}),
+      ...(provider === "openai" ? { reasoning_effort: "none", max_completion_tokens: 600 } : {}),
       response_format: { type: "json_object" },
       messages: [
         {
