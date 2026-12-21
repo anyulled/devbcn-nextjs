@@ -299,6 +299,26 @@ $hero-2027-chamfer: 1.75rem;
     }
   }
 
+  .hero8-header__agentic-art {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(0.75rem, 2vw, 1.5rem);
+    margin-top: clamp(1.25rem, 3vw, 2.25rem);
+
+    img:first-child {
+      height: auto;
+      max-width: min(100%, clamp(17rem, 31vw, 24rem));
+      width: 100%;
+    }
+
+    img:last-child {
+      height: auto;
+      max-width: 9rem;
+      width: 24%;
+    }
+  }
+
   .hero8-header__subtitle {
     color: var(--edition-paper, #fff8ef);
     font-family: var(--figtree);
