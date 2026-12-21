@@ -122,10 +122,12 @@ function buildDeterministicCopy(edition: string, postCategory: PostCategory, fac
     ["cfp", `DevBcn Call for Papers milestone! Submit your talk before ${formatFactValue(facts.cfpEndDate, "the deadline")}: ${cta}`],
     ["sponsor", `Thank you ${title} for supporting DevBcn! Meet them in Barcelona: ${cta}`],
     ["speaker", `Meet our confirmed speaker session "${title}" at DevBcn! Explore the agenda: ${cta}`],
-    ["general", `Join developers in Barcelona at DevBcn! Check sessions, tickets, and community news: ${cta}`],
+    ["general", `Join developers in Barcelona at DevBcn! Explore the conference: ${cta}`],
   ]);
   const suffix = network === "twitter" || network === "bluesky" ? ` ${hashtag}` : ` ${hashtag} #Barcelona #SoftwareEngineering`;
-  return truncateAtBoundary(`${templates.get(postCategory) ?? templates.get("general")}${suffix}`, maxChars);
+  const candidate = `${templates.get(postCategory) ?? templates.get("general")}${suffix}`.replace(/\s*—\s*/g, ", ");
+  if (isValidCampaignCopy(postCategory, candidate)) return truncateAtBoundary(candidate, maxChars);
+  return truncateAtBoundary(`Explore DevBcn ${edition}. ${network === "instagram" ? "Details in our bio." : "https://www.devbcn.com"} ${hashtag}`, maxChars);
 }
 
 async function callOpenAiCompatibleChat(url: string, apiKey: string, model: string, systemPrompt: string, userPrompt: string): Promise<ProviderCallResult> {
@@ -226,7 +228,7 @@ function parseNetworkCopies(
   for (const channel of channels) {
     const candidate = rawMap.get(channel.network)?.trim();
     const resolved =
-      candidate && isValidCampaignCopy(postCategory, candidate)
+      candidate && (postCategory !== "general" || candidate.length <= 350) && isValidCampaignCopy(postCategory, candidate)
         ? truncateAtBoundary(candidate, channel.maxChars)
         : buildDeterministicCopy(edition, postCategory, facts, channel.network, channel.maxChars);
     copies.set(channel.network, resolved);
