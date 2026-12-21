@@ -66,6 +66,10 @@ function isUnscreenedCandidate(row: RawMediaAssetRow): boolean {
   return row.curation_status === "pending" && !row.vision_description;
 }
 
+function shouldRefreshFlickrAsset(row: RawMediaAssetRow, refreshAnalysis: boolean): boolean {
+  return row.flickr_analysis_version !== 1 && (refreshAnalysis || isUnscreenedCandidate(row));
+}
+
 export async function importAndScreenFlickrAction(rawInput: {
   edition: string;
   candidates: Array<{ flickrPhotoId: string; title: string; previewUrl: string }>;
@@ -101,7 +105,7 @@ export async function importAndScreenFlickrAction(rawInput: {
 
       if (upsertError) throw new Error(upsertError.message);
       const row = stagedRow ?? (await loadExistingFlickrAsset(supabase, parsed.data.edition, candidate.flickrPhotoId));
-      if (!stagedRow && (!rawInput.refreshAnalysis || row.flickr_analysis_version === 1)) return mapMediaAssetRow(row);
+      if (!stagedRow && !shouldRefreshFlickrAsset(row, rawInput.refreshAnalysis === true)) return mapMediaAssetRow(row);
       const upsertedRow = row;
 
       const assessment = await screenFlickrCandidate(supabase, {

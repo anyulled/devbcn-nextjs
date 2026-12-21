@@ -251,6 +251,31 @@ describe("Flickr Pro gallery & Groq Vision screening", () => {
       })
     );
   });
+  it("analyzes the same photo with OpenAI after a Groq rate limit", async () => {
+    const originalKey = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = "test-openai-key";
+    const assessment = { keep: true, description: "Attendees talking between sessions", tags: ["attendees"], has_sponsor_logo_warning: false };
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: JSON.stringify(assessment) } }] }));
+    globalThis.fetch = fetchMock;
+    const insert = jest.fn(async (_row: Record<string, unknown>) => ({ error: null }));
+    const supabase = { from: () => ({ insert }) } as unknown as SupabaseClient;
+
+    try {
+      await expect(screenFlickrCandidate(supabase, { mediaAssetId: "asset", previewUrl: "data:image/jpeg;base64,YQ==", title: "Photo" })).resolves.toEqual(
+        assessment
+      );
+      expect(String(fetchMock.mock.calls[1]?.[0])).toBe("https://api.openai.com/v1/chat/completions");
+      expect(insert).toHaveBeenNthCalledWith(1, expect.objectContaining({ provider: "groq", error_code: "HTTP_429" }));
+      expect(insert).toHaveBeenNthCalledWith(2, expect.objectContaining({ provider: "openai", status: "success" }));
+    } finally {
+      if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = originalKey;
+    }
+  });
+
   it("logs transport failures without hiding the original error", async () => {
     globalThis.fetch = jest.fn<typeof fetch>().mockRejectedValue(new Error("network down"));
     const insert = jest.fn(async (_row: Record<string, unknown>) => ({ error: null }));
