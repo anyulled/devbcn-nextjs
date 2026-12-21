@@ -34,6 +34,7 @@ test("social sync claims work against PostgreSQL 16", async (context) => {
     await pool.query(firstMigration);
     await pool.query(claimMigration);
     await pool.query(mediaClaimMigration);
+    await pool.query(await readFile(migrationPath("20261221000008_recover_edited_empty_social_slots.sql"), "utf8"));
 
     await context.test("claim migration SQL passes", async () => {
       const claimSqlTest = await readFile(testPath("claim_social_sync.sql"), "utf8");
