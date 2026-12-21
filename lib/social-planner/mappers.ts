@@ -55,6 +55,8 @@ export interface RawMediaAssetRow {
   vision_description: string | null;
   vision_tags: string[] | null;
   has_sponsor_logo_warning: boolean;
+  sponsor_logo_name?: string | null;
+  sponsor_logo_location?: string | null;
   buffer_asset_id: string | null;
   last_used_at: string | null;
   usage_count: number;
@@ -138,6 +140,8 @@ export function mapMediaAssetRow(row: RawMediaAssetRow): MediaAssetDto {
     visionDescription: row.vision_description,
     visionTags: row.vision_tags ?? [],
     hasSponsorLogoWarning: row.has_sponsor_logo_warning,
+    sponsorLogoName: row.sponsor_logo_name ?? null,
+    sponsorLogoLocation: row.sponsor_logo_location ?? null,
     bufferAssetId: row.buffer_asset_id,
     lastUsedAt: row.last_used_at,
     usageCount: row.usage_count,

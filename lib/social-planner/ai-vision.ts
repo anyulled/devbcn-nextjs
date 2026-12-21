@@ -15,6 +15,8 @@ const VISION_TIMEOUT_MS = 15_000;
 const visionOutputSchema = z.object({
   keep: z.boolean(),
   has_sponsor_logo_warning: z.boolean(),
+  sponsor_logo_name: z.string().trim().min(1).max(100).nullish(),
+  sponsor_logo_location: z.string().trim().min(1).max(200).nullish(),
   description: z.string().trim().min(1).max(600),
   tags: z.array(z.string().trim().min(1).max(50)).max(10),
 });
@@ -106,7 +108,7 @@ function requestVision(config: VisionConfig, input: { imageDataUrl: string; titl
         {
           role: "system",
           content:
-            "You curate event photography for DevBcn software conference social posts. Return strict JSON with keys: keep (boolean), has_sponsor_logo_warning (boolean, true if a third-party sponsor booth/logo from an older year is prominent), description (neutral 1-sentence scene summary), tags (up to 6 lowercase keywords). Identify visible subjects and activities using concise tags such as attendees, networking, conversation, speaker, microphone, slides, workshop, mentoring, or venue. Distinguish attendees interacting from a speaker presenting and from an audience watching. Evaluate clarity, lighting, and composition. Avoid identifying individuals or inferring sensitive traits.",
+            "You curate event photography for DevBcn software conference social posts. Return strict JSON with keys: keep (boolean), has_sponsor_logo_warning (boolean, true if a third-party sponsor booth/logo from an older year is prominent), sponsor_logo_name (visible brand name or null when unreadable), sponsor_logo_location (where the flagged logo appears, e.g. left chest of the red shirt, or null when unknown), description (neutral 1-sentence scene summary), tags (up to 6 lowercase keywords). Identify visible subjects and activities using concise tags such as attendees, networking, conversation, speaker, microphone, slides, workshop, mentoring, or venue. Distinguish attendees interacting from a speaker presenting and from an audience watching. Never guess a brand. Use null for both logo fields if there is no warning. Evaluate clarity, lighting, and composition. Avoid identifying individuals or inferring sensitive traits.",
         },
         {
           role: "user",

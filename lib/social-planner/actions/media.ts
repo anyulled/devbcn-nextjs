@@ -66,6 +66,14 @@ function isUnscreenedCandidate(row: RawMediaAssetRow): boolean {
   return row.curation_status === "pending" && !row.vision_description;
 }
 
+function sponsorLogoFields(assessment: Awaited<ReturnType<typeof screenFlickrCandidate>>) {
+  return {
+    has_sponsor_logo_warning: assessment.has_sponsor_logo_warning,
+    sponsor_logo_name: assessment.has_sponsor_logo_warning ? (assessment.sponsor_logo_name ?? null) : null,
+    sponsor_logo_location: assessment.has_sponsor_logo_warning ? (assessment.sponsor_logo_location ?? null) : null,
+  };
+}
+
 function shouldRefreshFlickrAsset(row: RawMediaAssetRow, refreshAnalysis: boolean): boolean {
   return row.flickr_analysis_version !== 1 && (refreshAnalysis || isUnscreenedCandidate(row));
 }
@@ -122,7 +130,7 @@ export async function importAndScreenFlickrAction(rawInput: {
           flickr_analysis_version: 1,
           vision_description: assessment.description,
           vision_tags: assessment.tags,
-          has_sponsor_logo_warning: assessment.has_sponsor_logo_warning,
+          ...sponsorLogoFields(assessment),
         })
         .eq("id", upsertedRow.id)
         .eq("curation_status", row.curation_status)
