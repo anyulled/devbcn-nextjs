@@ -1,5 +1,6 @@
 "use client";
 
+import CookiePreferencesButton from "@/components/consent/CookiePreferencesButton";
 import { CURRENT_EDITION, getEditionConfig } from "@/config/editions";
 import Image from "next/image";
 import Link from "next/link";
@@ -116,6 +117,9 @@ export default function Footer8() {
                     <Link href={link.href}>{link.label}</Link>
                   </li>
                 ))}
+                <li>
+                  <CookiePreferencesButton className="footer-cookie-preferences-btn" />
+                </li>
               </ul>
             </div>
           </div>

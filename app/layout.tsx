@@ -1,9 +1,14 @@
 import ClientLayout from "@/components/layout/ClientLayout";
 import ConferenceWebMcp from "@/components/agents/ConferenceWebMcp";
+import GoogleAnalyticsScript from "@/components/analytics/GoogleAnalyticsScript";
+import CookieConsentBanner from "@/components/consent/CookieConsentBanner";
+import { CookieConsentProvider } from "@/components/consent/CookieConsentProvider";
+import { getGaMeasurementId, shouldEnableGoogleAnalytics, shouldEnableVercelTelemetry } from "@/lib/shared/analytics-config";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import { Figtree, Space_Grotesk } from "next/font/google";
+import { Suspense } from "react";
 import { edition2027FontClasses } from "./2027/fonts";
 
 const figtree = Figtree({
@@ -81,10 +86,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const shouldEnableVercelTelemetry =
-    process.env.NODE_ENV === "production" &&
-    Boolean(process.env.VERCEL || process.env.NEXT_PUBLIC_VERCEL_ENV) &&
-    process.env.NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS !== "false";
+  const vercelTelemetryEnabled = shouldEnableVercelTelemetry();
+  const googleAnalyticsEnabled = shouldEnableGoogleAnalytics();
+  const gaMeasurementId = getGaMeasurementId();
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -105,8 +109,14 @@ export default function RootLayout({
       </head>
       <body className={`${figtree.variable} ${grotesk.variable} ${edition2027FontClasses} homepage8-body`}>
         <ConferenceWebMcp />
-        <ClientLayout>{children}</ClientLayout>
-        {shouldEnableVercelTelemetry ? (
+        <CookieConsentProvider>
+          <ClientLayout>{children}</ClientLayout>
+          <Suspense fallback={null}>
+            <CookieConsentBanner />
+            <GoogleAnalyticsScript enabled={googleAnalyticsEnabled} measurementId={gaMeasurementId} />
+          </Suspense>
+        </CookieConsentProvider>
+        {vercelTelemetryEnabled ? (
           <>
             <SpeedInsights />
             <Analytics />
