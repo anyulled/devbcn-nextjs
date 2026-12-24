@@ -1,20 +1,32 @@
 import { createClient } from "@supabase/supabase-js";
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { getArchivedEditions } from "@/config/editions";
 import { Sponsors, Sponsor } from "@/config/editions/types";
 import { Company, JobOffer } from "@/config/job-offers/types";
 import { applyEditionCacheLife, DEFAULT_EDITION_CACHE_LIFE, getEditionYearForCache, getSponsorsTag } from "@/lib/revalidate";
-import { mergePastFeaturedSponsors } from "@/lib/shared/past-sponsors";
+import { getStaticPastSponsors, mergePastFeaturedSponsors } from "@/lib/shared/past-sponsors";
 import { unstable_rethrow } from "next/navigation";
 
-const PUBLIC_SUPABASE_URL = process.env.NEXT_PUBLIC_STORAGE_SUPABASE_URL;
-const PUBLIC_SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_STORAGE_SUPABASE_ANON_KEY;
+function createPublicClient(url: string, anonKey: string) {
+  return createClient(url, anonKey);
+}
+
+const publicClientCache = new Map<string, ReturnType<typeof createPublicClient>>();
 
 function getPublicClient() {
-  if (!PUBLIC_SUPABASE_URL || !PUBLIC_SUPABASE_ANON_KEY) {
+  const url = process.env.NEXT_PUBLIC_STORAGE_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_STORAGE_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) {
     return null;
   }
-  return createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY);
+  const cacheKey = `${url}\0${anonKey}`;
+  const existing = publicClientCache.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+  const client = createPublicClient(url, anonKey);
+  publicClientCache.set(cacheKey, client);
+  return client;
 }
 
 function sponsorSlugFromName(name: string): string {
@@ -50,38 +62,7 @@ const EMPTY_SPONSORS: Sponsors = {
   supporters: null,
 };
 
-async function getSponsorsForEditionCached(normalizedEdition: string): Promise<Sponsors> {
-  "use cache";
-  applyEditionCacheLife(normalizedEdition, DEFAULT_EDITION_CACHE_LIFE);
-  cacheTag(getSponsorsTag(normalizedEdition));
-
-  const supabase = getPublicClient();
-  if (!supabase) {
-    throw new Error("Public Supabase client is not configured");
-  }
-
-  const { data, error } = await supabase
-    .from("sponsors")
-    .select(
-      `
-      name,
-      website,
-      logo_url,
-      status,
-      category:sponsor_categories(name)
-    `
-    )
-    .eq("edition", normalizedEdition)
-    .in("status", ["published", "needs_review"]);
-
-  const sponsorsData = data as unknown as SponsorRow[];
-
-  if (error) {
-    console.error("Error fetching sponsors for edition", normalizedEdition, error);
-    unstable_rethrow(error);
-    throw new Error(`Failed to fetch sponsors for edition ${normalizedEdition}`);
-  }
-
+function groupSponsorRows(sponsorsData: SponsorRow[] | null | undefined): Sponsors {
   const grouped: Sponsors = {
     top: [],
     premium: [],
@@ -123,6 +104,41 @@ async function getSponsorsForEditionCached(normalizedEdition: string): Promise<S
   return grouped;
 }
 
+async function getSponsorsForEditionCached(normalizedEdition: string): Promise<Sponsors> {
+  "use cache";
+  applyEditionCacheLife(normalizedEdition, DEFAULT_EDITION_CACHE_LIFE);
+  cacheTag(getSponsorsTag(normalizedEdition));
+
+  const supabase = getPublicClient();
+  if (!supabase) {
+    throw new Error("Public Supabase client is not configured");
+  }
+
+  const { data, error } = await supabase
+    .from("sponsors")
+    .select(
+      `
+      name,
+      website,
+      logo_url,
+      status,
+      category:sponsor_categories(name)
+    `
+    )
+    .eq("edition", normalizedEdition)
+    .in("status", ["published", "needs_review"]);
+
+  const sponsorsData = data as unknown as SponsorRow[];
+
+  if (error) {
+    console.error("Error fetching sponsors for edition", normalizedEdition, error);
+    unstable_rethrow(error);
+    throw new Error(`Failed to fetch sponsors for edition ${normalizedEdition}`);
+  }
+
+  return groupSponsorRows(sponsorsData);
+}
+
 /**
  * Fetches all sponsors for a specific edition from Supabase and
  * formats them into the legacy Sponsors object structure expected by Section4.
@@ -142,11 +158,61 @@ export async function getSponsorsForEdition(edition: string, options?: { strict?
   }
 }
 
+async function getPastFeaturedSponsorsCached(archivedEditions: string[]): Promise<Sponsor[]> {
+  "use cache";
+  cacheLife("max");
+  for (const year of archivedEditions) {
+    cacheTag(getSponsorsTag(year));
+  }
+
+  const supabase = getPublicClient();
+  if (!supabase) {
+    throw new Error("Public Supabase client is not configured");
+  }
+
+  const { data, error } = await supabase
+    .from("sponsors")
+    .select(
+      `
+      edition,
+      name,
+      website,
+      logo_url,
+      status,
+      category:sponsor_categories(name)
+    `
+    )
+    .in("edition", archivedEditions)
+    .in("status", ["published", "needs_review"]);
+
+  if (error) {
+    console.error("Error fetching past featured sponsors", error);
+    unstable_rethrow(error);
+    throw new Error("Failed to fetch past featured sponsors");
+  }
+
+  const rowsByEdition = new Map<string, SponsorRow[]>();
+  for (const row of (data ?? []) as unknown as Array<SponsorRow & { edition: string }>) {
+    const list = rowsByEdition.get(row.edition) ?? [];
+    list.push(row);
+    rowsByEdition.set(row.edition, list);
+  }
+
+  const editionSponsorLists = archivedEditions.map((year) => groupSponsorRows(rowsByEdition.get(year) ?? []));
+  return mergePastFeaturedSponsors(editionSponsorLists);
+}
+
 export async function getPastFeaturedSponsors(): Promise<Sponsor[]> {
   const archivedEditions = [...getArchivedEditions()].sort((a, b) => Number(a) - Number(b));
-  const editionSponsorLists = await Promise.all(archivedEditions.map((year) => getSponsorsForEdition(year)));
-
-  return mergePastFeaturedSponsors(editionSponsorLists);
+  if (!getPublicClient() || archivedEditions.length === 0) {
+    return getStaticPastSponsors();
+  }
+  try {
+    return await getPastFeaturedSponsorsCached(archivedEditions);
+  } catch (error) {
+    console.error("Failed to fetch past featured sponsors", error);
+    return getStaticPastSponsors();
+  }
 }
 
 async function getJobOffersForEditionCached(normalizedEdition: string): Promise<Company[]> {

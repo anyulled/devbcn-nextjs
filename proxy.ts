@@ -108,6 +108,11 @@ function buildLegacyManifest(): string {
 }
 
 async function updateSupabaseSession(request: NextRequest): Promise<NextResponse> {
+  const hasSupabaseAuthCookie = request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"));
+  if (!hasSupabaseAuthCookie) {
+    return NextResponse.next({ request });
+  }
+
   const response = NextResponse.next({
     request,
   });
@@ -180,10 +185,36 @@ function notFoundResponse(request: NextRequest): NextResponse {
   });
 }
 
+const ALLOWED_ROOT_FILES = new Set([
+  "robots.txt",
+  "sitemap.xml",
+  "schemamap.xml",
+  "openapi.json",
+  "favicon.ico",
+  "manifest.json",
+  "manifest.webmanifest",
+  "llms.txt",
+  "logo192.png",
+  "logo512.png",
+  "maskable_icon_x192.png",
+  "sw.js",
+  "registerSW.js",
+  "service-worker.js",
+]);
+
+function isAllowedRootFile(segment: string): boolean {
+  if (ALLOWED_ROOT_FILES.has(segment) || segment.endsWith(".md")) {
+    return true;
+  }
+  return /^(workbox|swe-worker)-[A-Za-z0-9_-]+\.js$/.test(segment);
+}
+
 function handleTopLevelRoute(request: NextRequest, pathname: string): NextResponse | null {
   const segments = pathname.slice(1).split("/");
   const dot = segments[0].indexOf(".", 1);
-  if (segments.length === 1 && dot > 0 && dot < segments[0].length - 1) return NextResponse.next();
+  if (segments.length === 1 && dot > 0 && dot < segments[0].length - 1) {
+    return isAllowedRootFile(segments[0]) ? NextResponse.next() : notFoundResponse(request);
+  }
 
   if (/^\/[^/.]+\/?$/.test(pathname)) {
     const segment = pathname.split("/")[1];

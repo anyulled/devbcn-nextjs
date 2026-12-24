@@ -10,6 +10,7 @@ jest.mock("@/config/editions", () => ({
   __esModule: true,
   getAvailableEditions: jest.fn(() => ["2026"]),
   getEditionConfig: jest.fn(),
+  isValidEditionYear: jest.fn((year: string) => year === "2026"),
 }));
 
 describe("Company job offers page", () => {

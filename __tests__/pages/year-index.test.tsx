@@ -19,11 +19,17 @@ jest.mock("@/config/editions", () => ({
   formatEventDateRange: jest.fn(() => "July 10-11, 2025"),
   getAvailableEditions: jest.fn(() => ["2024", "2025"]),
   getArchivedEditions: jest.fn(() => ["2024", "2025"]),
+  isValidEditionYear: jest.fn((year: string) => year === "2024" || year === "2025"),
 }));
+
+const mockNotFound = jest.fn(() => {
+  throw new Error("NEXT_NOT_FOUND");
+});
 
 // Mock next/navigation
 jest.mock("next/navigation", () => ({
   __esModule: true,
+  notFound: () => mockNotFound(),
   usePathname: jest.fn(() => "/2025"),
   useRouter: jest.fn(() => ({
     push: jest.fn(),
@@ -153,5 +159,16 @@ describe("Year Index Page", () => {
     const { generateStaticParams } = await import("@/app/[year]/page");
     const staticParams = await generateStaticParams();
     expect(staticParams).toEqual([{ year: "2024" }, { year: "2025" }]);
+  });
+
+  it("calls notFound() for invalid edition years without querying Supabase", async () => {
+    const Page = (await import("@/app/[year]/page")).default;
+    const { generateMetadata } = await import("@/app/[year]/page");
+    const { getSponsorsForEdition } = await import("@/lib/supabase/public-queries");
+
+    await expect(Page({ params: Promise.resolve({ year: "apple-touch-icon.png" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(generateMetadata({ params: Promise.resolve({ year: "sitemap_index.xml" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(mockNotFound).toHaveBeenCalledTimes(2);
+    expect(getSponsorsForEdition).not.toHaveBeenCalled();
   });
 });

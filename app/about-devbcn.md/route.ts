@@ -32,5 +32,7 @@ export async function GET(): Promise<Response> {
     ...sponsors.map((sponsor) => `- [${sponsor.name}](${sponsor.website})`),
     "",
   ];
-  return new Response(lines.join("\n"), { headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" } });
+  return new Response(lines.join("\n"), {
+    headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" },
+  });
 }
