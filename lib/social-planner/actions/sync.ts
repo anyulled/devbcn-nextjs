@@ -2,10 +2,10 @@
 
 import { CURRENT_EDITION } from "@/config/editions";
 import { assertGlobalAdmin } from "@/lib/auth/portal-access";
-import type { ActionResult, MonthCalendarSlot, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
+import type { ActionResult, MonthCalendarSlot, ProviderMetricRow, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
 import { mapSyncRunRow, type RawSyncRunRow } from "@/lib/social-planner/mappers";
 import { startSocialSync } from "@/lib/social-planner/start-sync";
-import { getMonthCalendarSlots } from "@/lib/social-planner/queries";
+import { getMonthCalendarSlots, loadProviderMetrics } from "@/lib/social-planner/queries";
 import { monthSlotsQuerySchema, triggerSyncSchema } from "@/lib/social-planner/schemas";
 
 import { createClient } from "@/lib/supabase/server";
@@ -71,5 +71,21 @@ export async function getMonthSlotsAction(rawInput: { edition: string; yearMonth
   } catch (error) {
     console.error("[Sync Action] getMonthSlotsAction failed:", error);
     return { ok: false, error: error instanceof Error ? error.message : "Failed to load month calendar" };
+  }
+}
+
+export async function getProviderMetricsAction(): Promise<ActionResult<ProviderMetricRow[]>> {
+  const supabase = await createClient();
+  const auth = await assertGlobalAdmin(supabase);
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+
+  try {
+    const metrics = await loadProviderMetrics(supabase);
+    return { ok: true, value: metrics };
+  } catch (error) {
+    console.error("[Sync Action] getProviderMetricsAction failed:", error);
+    return { ok: false, error: error instanceof Error ? error.message : "Failed to load AI provider metrics" };
   }
 }

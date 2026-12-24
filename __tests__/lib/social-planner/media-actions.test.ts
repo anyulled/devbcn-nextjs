@@ -246,9 +246,13 @@ describe("media Server Actions", () => {
           return { insert: async () => ({ error: null }) };
         }
         return {
-          upsert: () => ({ select: () => ({ maybeSingle: async () => ({ data: stagedRow, error: null }) }) }),
+          upsert: () => ({ select: () => ({ returns: async () => ({ data: [stagedRow], error: null }) }) }),
           update: () => ({ eq: jest.fn().mockReturnThis(), select: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }),
-          select: () => ({ eq: () => ({ single: async () => ({ data: stagedRow, error: null }) }) }),
+          select: () => ({
+            eq: jest.fn().mockReturnThis(),
+            in: () => ({ returns: async () => ({ data: [], error: null }) }),
+            single: async () => ({ data: stagedRow, error: null }),
+          }),
         };
       },
     } as unknown as SupabaseClient;
@@ -350,8 +354,12 @@ describe("media Server Actions", () => {
       expired_at: null,
       created_at: "2026-01-01T00:00:00Z",
     };
-    const query = { eq: jest.fn().mockReturnThis(), single: async () => ({ data: existing, error: null }) };
-    const upsert = jest.fn((_row: unknown, _options: unknown) => ({ select: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }));
+    const query = {
+      eq: jest.fn().mockReturnThis(),
+      in: () => ({ returns: async () => ({ data: [existing], error: null }) }),
+      single: async () => ({ data: existing, error: null }),
+    };
+    const upsert = jest.fn((_row: unknown, _options: unknown) => ({ select: () => ({ returns: async () => ({ data: [], error: null }) }) }));
     const update = jest.fn();
     mockCreateClient.mockResolvedValue({ from: () => ({ upsert, select: () => query, update }) } as unknown as SupabaseClient);
     const fetchSpy = jest.fn<typeof fetch>();
@@ -365,6 +373,58 @@ describe("media Server Actions", () => {
     if (result.ok) expect(result.value[0].curationStatus).toBe("approved");
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
-    expect(upsert).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ ignoreDuplicates: true }));
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("skips revalidatePath when skipRevalidate is true and returns analyzed photo IDs", async () => {
+    const analyzedRow = {
+      id: ASSET_UUID,
+      edition: "2027",
+      asset_kind: "general_flickr",
+      source_ref: "321",
+      variant: "flickr",
+      curation_status: "pending",
+      storage_status: "remote_only",
+      storage_path: null,
+      public_url: null,
+      remote_preview_url: "https://live.staticflickr.com/image.jpg",
+      flickr_analysis_version: 1,
+      vision_description: "Speakers chatting",
+      vision_tags: ["community"],
+      has_sponsor_logo_warning: false,
+      buffer_asset_id: null,
+      last_used_at: null,
+      usage_count: 0,
+      gdrive_file_id: null,
+      gdrive_web_view_link: null,
+      archived_at: null,
+      expired_at: null,
+      created_at: "2026-01-01T00:00:00Z",
+    };
+    const query = {
+      eq: jest.fn().mockReturnThis(),
+      in: () => ({ returns: async () => ({ data: [analyzedRow], error: null }) }),
+    };
+    mockCreateClient.mockResolvedValue({
+      from: () => ({
+        select: () => query,
+        upsert: jest.fn(),
+        update: jest.fn(),
+      }),
+    } as unknown as SupabaseClient);
+
+    const { getAnalyzedFlickrPhotoIdsAction, importAndScreenFlickrAction } = await import("@/lib/social-planner/actions/media");
+
+    const screenResult = await importAndScreenFlickrAction({
+      edition: "2027",
+      candidates: [{ flickrPhotoId: "321", title: "Photo", previewUrl: "https://live.staticflickr.com/image.jpg" }],
+      refreshAnalysis: true,
+      skipRevalidate: true,
+    });
+    expect(screenResult.ok).toBe(true);
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+
+    const idsResult = await getAnalyzedFlickrPhotoIdsAction({ edition: "2027", photoIds: ["321", "999"] });
+    expect(idsResult).toEqual({ ok: true, value: ["321"] });
   });
 });

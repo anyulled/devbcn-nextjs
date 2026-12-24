@@ -33,6 +33,13 @@ export const flickrImportCandidateSchema = z.object({
 export const importAndScreenFlickrSchema = z.object({
   edition: z.string().trim().min(4).max(50),
   candidates: z.array(flickrImportCandidateSchema).min(1).max(5),
+  refreshAnalysis: z.boolean().optional(),
+  skipRevalidate: z.boolean().optional(),
+});
+
+export const analyzedFlickrPhotoIdsSchema = z.object({
+  edition: z.string().trim().min(4).max(50),
+  photoIds: z.array(z.string().trim().min(1).max(64)).max(200),
 });
 
 export const curateMediaSchema = z.object({

@@ -165,6 +165,22 @@ function groupLinkedSlots(slotRows: LinkedSlotRow[]): Map<string, LinkedSlotRow[
 }
 
 const MAX_SCAN_PAGES = 20;
+const LLM_LOG_RETENTION_DAYS = 90;
+
+async function pruneExpiredLlmLogs(supabase: SupabaseClient, now: Date): Promise<void> {
+  const table = supabase.from("social_llm_generation_logs") as {
+    delete?: () => { lt: (column: string, value: string) => PromiseLike<{ error: { message: string } | null }> };
+  };
+  if (typeof table.delete !== "function") {
+    return;
+  }
+
+  const cutoffIso = new Date(now.getTime() - LLM_LOG_RETENTION_DAYS * 86_400_000).toISOString();
+  const { error } = await table.delete().lt("created_at", cutoffIso);
+  if (error) {
+    console.error("[Archive] Failed pruning old social_llm_generation_logs:", error.message);
+  }
+}
 
 async function loadArchiveRetentionSettings(supabase: SupabaseClient): Promise<{ cardExpirationDays: number; generalExpirationDays: number }> {
   const { data, error } = await supabase
@@ -324,6 +340,10 @@ export async function runStorageLifecycleSweep(
     counts,
     errors,
   });
+
+  if (!options.dryRun) {
+    await pruneExpiredLlmLogs(supabase, now);
+  }
 
   return {
     dryRun: options.dryRun,

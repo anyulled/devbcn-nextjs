@@ -9,7 +9,13 @@ import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
 import { screenFlickrCandidate } from "@/lib/social-planner/ai-vision";
 import { listFlickrPhotosForYear, mirrorFlickrPhotoToStorage } from "@/lib/social-planner/flickr";
 import { mapMediaAssetRow, type RawMediaAssetRow } from "@/lib/social-planner/mappers";
-import { curateMediaSchema, flickrGalleryQuerySchema, generateCompositeImageSchema, importAndScreenFlickrSchema } from "@/lib/social-planner/schemas";
+import {
+  analyzedFlickrPhotoIdsSchema,
+  curateMediaSchema,
+  flickrGalleryQuerySchema,
+  generateCompositeImageSchema,
+  importAndScreenFlickrSchema,
+} from "@/lib/social-planner/schemas";
 import { createClient } from "@/lib/supabase/server";
 
 function formatError(error: unknown, fallback: string): string {
@@ -78,10 +84,139 @@ function shouldRefreshFlickrAsset(row: RawMediaAssetRow, refreshAnalysis: boolea
   return row.flickr_analysis_version !== 1 && (refreshAnalysis || isUnscreenedCandidate(row));
 }
 
+export async function getAnalyzedFlickrPhotoIdsAction(rawInput: { edition: string; photoIds: string[] }): Promise<ActionResult<string[]>> {
+  const parsed = analyzedFlickrPhotoIdsSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid Flickr photo ID query" };
+  }
+
+  const supabase = await createClient();
+  const auth = await assertGlobalAdmin(supabase);
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+
+  if (parsed.data.photoIds.length === 0) {
+    return { ok: true, value: [] };
+  }
+
+  const { data, error } = await supabase
+    .from("social_media_assets")
+    .select("source_ref")
+    .eq("edition", parsed.data.edition)
+    .eq("asset_kind", "general_flickr")
+    .eq("variant", "flickr")
+    .eq("flickr_analysis_version", 1)
+    .in("source_ref", parsed.data.photoIds)
+    .returns<Array<{ source_ref: string }>>();
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, value: (data ?? []).map((row) => row.source_ref) };
+}
+
+type FlickrCandidateInput = { flickrPhotoId: string; title: string; previewUrl: string };
+
+async function stageFlickrCandidates(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  edition: string,
+  candidates: FlickrCandidateInput[]
+): Promise<ActionResult<{ rowsByRef: Map<string, RawMediaAssetRow>; preexistingRefs: Set<string> }>> {
+  const photoIds = candidates.map((candidate) => candidate.flickrPhotoId);
+  const { data: existingRows, error: existingError } = await supabase
+    .from("social_media_assets")
+    .select("*")
+    .eq("edition", edition)
+    .eq("asset_kind", "general_flickr")
+    .eq("variant", "flickr")
+    .in("source_ref", photoIds)
+    .returns<RawMediaAssetRow[]>();
+
+  if (existingError) {
+    return { ok: false, error: existingError.message };
+  }
+
+  const rowsByRef = new Map((existingRows ?? []).map((row) => [row.source_ref, row]));
+  const preexistingRefs = new Set(rowsByRef.keys());
+  const missingCandidates = candidates.filter((candidate) => !rowsByRef.has(candidate.flickrPhotoId));
+
+  if (missingCandidates.length > 0) {
+    const { data: insertedRows, error: upsertError } = await supabase
+      .from("social_media_assets")
+      .upsert(
+        missingCandidates.map((candidate) => ({
+          edition,
+          asset_kind: "general_flickr",
+          source_ref: candidate.flickrPhotoId,
+          variant: "flickr",
+          remote_preview_url: candidate.previewUrl,
+        })),
+        { onConflict: "edition,asset_kind,source_ref,variant", ignoreDuplicates: true }
+      )
+      .select("*")
+      .returns<RawMediaAssetRow[]>();
+
+    if (upsertError) {
+      return { ok: false, error: upsertError.message };
+    }
+
+    for (const insertedRow of insertedRows ?? []) {
+      rowsByRef.set(insertedRow.source_ref, insertedRow);
+    }
+  }
+
+  return { ok: true, value: { rowsByRef, preexistingRefs } };
+}
+
+async function screenSingleFlickrCandidate(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  edition: string,
+  candidate: FlickrCandidateInput,
+  staged: { rowsByRef: Map<string, RawMediaAssetRow>; preexistingRefs: Set<string> },
+  refreshAnalysis: boolean
+): Promise<MediaAssetDto> {
+  const wasPreexisting = staged.preexistingRefs.has(candidate.flickrPhotoId);
+  const row = staged.rowsByRef.get(candidate.flickrPhotoId) ?? (await loadExistingFlickrAsset(supabase, edition, candidate.flickrPhotoId));
+  if (wasPreexisting && !shouldRefreshFlickrAsset(row, refreshAnalysis)) {
+    return mapMediaAssetRow(row);
+  }
+
+  const assessment = await screenFlickrCandidate(supabase, {
+    mediaAssetId: row.id,
+    previewUrl: candidate.previewUrl,
+    title: candidate.title,
+  });
+
+  const nextStatus = assessment.keep ? "pending" : "rejected";
+  const { data: updatedRow, error: updateError } = await supabase
+    .from("social_media_assets")
+    .update({
+      ...(row.curation_status === "pending" ? { curation_status: nextStatus } : {}),
+      flickr_analysis_version: 1,
+      vision_description: assessment.description,
+      vision_recommends_use: assessment.keep,
+      vision_tags: assessment.tags,
+      ...sponsorLogoFields(assessment),
+    })
+    .eq("id", row.id)
+    .eq("curation_status", row.curation_status)
+    .select("*")
+    .single<RawMediaAssetRow>();
+
+  if (updateError || !updatedRow) {
+    throw new Error(updateError?.message ?? "Failed to save vision assessment");
+  }
+
+  return mapMediaAssetRow(updatedRow);
+}
+
 export async function importAndScreenFlickrAction(rawInput: {
   edition: string;
-  candidates: Array<{ flickrPhotoId: string; title: string; previewUrl: string }>;
+  candidates: FlickrCandidateInput[];
   refreshAnalysis?: boolean;
+  skipRevalidate?: boolean;
 }): Promise<ActionResult<MediaAssetDto[]>> {
   const parsed = importAndScreenFlickrSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -94,62 +229,22 @@ export async function importAndScreenFlickrAction(rawInput: {
     return { ok: false, error: auth.error };
   }
 
+  const staged = await stageFlickrCandidates(supabase, parsed.data.edition, parsed.data.candidates);
+  if (!staged.ok) {
+    return staged;
+  }
+
+  const refreshAnalysis = parsed.data.refreshAnalysis === true;
   const results = await Promise.allSettled(
-    parsed.data.candidates.map(async (candidate) => {
-      const { data: stagedRow, error: upsertError } = await supabase
-        .from("social_media_assets")
-        .upsert(
-          {
-            edition: parsed.data.edition,
-            asset_kind: "general_flickr",
-            source_ref: candidate.flickrPhotoId,
-            variant: "flickr",
-            remote_preview_url: candidate.previewUrl,
-          },
-          { onConflict: "edition,asset_kind,source_ref,variant", ignoreDuplicates: true }
-        )
-        .select("*")
-        .maybeSingle<RawMediaAssetRow>();
-
-      if (upsertError) throw new Error(upsertError.message);
-      const row = stagedRow ?? (await loadExistingFlickrAsset(supabase, parsed.data.edition, candidate.flickrPhotoId));
-      if (!stagedRow && !shouldRefreshFlickrAsset(row, rawInput.refreshAnalysis === true)) return mapMediaAssetRow(row);
-      const upsertedRow = row;
-
-      const assessment = await screenFlickrCandidate(supabase, {
-        mediaAssetId: upsertedRow.id,
-        previewUrl: candidate.previewUrl,
-        title: candidate.title,
-      });
-
-      const nextStatus = assessment.keep ? "pending" : "rejected";
-      const { data: updatedRow, error: updateError } = await supabase
-        .from("social_media_assets")
-        .update({
-          ...(row.curation_status === "pending" ? { curation_status: nextStatus } : {}),
-          flickr_analysis_version: 1,
-          vision_description: assessment.description,
-          vision_recommends_use: assessment.keep,
-          vision_tags: assessment.tags,
-          ...sponsorLogoFields(assessment),
-        })
-        .eq("id", upsertedRow.id)
-        .eq("curation_status", row.curation_status)
-        .select("*")
-        .single<RawMediaAssetRow>();
-
-      if (updateError || !updatedRow) {
-        throw new Error(updateError?.message ?? "Failed to save vision assessment");
-      }
-
-      return mapMediaAssetRow(updatedRow);
-    })
+    parsed.data.candidates.map((candidate) => screenSingleFlickrCandidate(supabase, parsed.data.edition, candidate, staged.value, refreshAnalysis))
   );
 
   const screened = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
   const failures = results.flatMap((result) => (result.status === "rejected" ? [formatError(result.reason, "Vision check failed")] : []));
 
-  revalidatePath("/admin/social-planner");
+  if (!parsed.data.skipRevalidate) {
+    revalidatePath("/admin/social-planner");
+  }
 
   if (screened.length === 0) {
     return { ok: false, error: failures[0] ?? "All photo analysis checks failed" };
