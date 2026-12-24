@@ -81,80 +81,96 @@ ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sponsor_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE job_offers ENABLE ROW LEVEL SECURITY;
 
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated, service_role;
+
 -- Helper function to check if a user is a global_admin
-CREATE OR REPLACE FUNCTION is_global_admin(user_uid UUID)
-RETURNS BOOLEAN AS $$
-BEGIN
-  RETURN EXISTS (
-    SELECT 1 FROM user_roles WHERE user_id = user_uid AND role = 'global_admin'
+CREATE OR REPLACE FUNCTION private.is_global_admin(user_uid UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles WHERE user_id = user_uid AND role = 'global_admin'
   );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
+
+REVOKE ALL ON FUNCTION private.is_global_admin(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.is_global_admin(UUID) TO authenticated, service_role;
 
 
 -- 1. sponsor_categories
 -- Anyone can read (so public site works), only global_admins can modify
-CREATE POLICY "Categories are viewable by everyone" ON sponsor_categories FOR SELECT USING (true);
-CREATE POLICY "Categories are insertable by admins" ON sponsor_categories FOR INSERT WITH CHECK (is_global_admin(auth.uid()));
-CREATE POLICY "Categories are updatable by admins" ON sponsor_categories FOR UPDATE USING (is_global_admin(auth.uid()));
-CREATE POLICY "Categories are deletable by admins" ON sponsor_categories FOR DELETE USING (is_global_admin(auth.uid()));
+CREATE POLICY "Categories are viewable by everyone" ON sponsor_categories FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Categories are insertable by admins" ON sponsor_categories FOR INSERT TO authenticated WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Categories are updatable by admins" ON sponsor_categories FOR UPDATE TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Categories are deletable by admins" ON sponsor_categories FOR DELETE TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 
 -- 2. sponsors
 -- Anyone can read (for public site), only global_admins or assigned contacts can modify
-CREATE POLICY "Sponsors are viewable by everyone" ON sponsors FOR SELECT USING (true);
-CREATE POLICY "Sponsors are insertable by admins" ON sponsors FOR INSERT WITH CHECK (is_global_admin(auth.uid()));
-CREATE POLICY "Sponsors are deletable by admins" ON sponsors FOR DELETE USING (is_global_admin(auth.uid()));
+CREATE POLICY "Sponsors are viewable by everyone" ON sponsors FOR SELECT TO anon, authenticated USING (true);
+CREATE POLICY "Sponsors are insertable by admins" ON sponsors FOR INSERT TO authenticated WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Sponsors are deletable by admins" ON sponsors FOR DELETE TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
-CREATE POLICY "Sponsors are updatable by admins or assigned contacts" ON sponsors FOR UPDATE USING (
-    is_global_admin(auth.uid()) OR 
+CREATE POLICY "Sponsors are updatable by admins or assigned contacts" ON sponsors FOR UPDATE TO authenticated USING (
+    (SELECT private.is_global_admin((SELECT auth.uid()))) OR
     EXISTS (
       SELECT 1
       FROM sponsor_users
       WHERE sponsor_users.sponsor_id = sponsors.id
-        AND sponsor_users.user_id = auth.uid()
+        AND sponsor_users.user_id = (SELECT auth.uid())
     )
 ) WITH CHECK (
-    is_global_admin(auth.uid()) OR 
+    (SELECT private.is_global_admin((SELECT auth.uid()))) OR
     EXISTS (
       SELECT 1
       FROM sponsor_users
       WHERE sponsor_users.sponsor_id = sponsors.id
-        AND sponsor_users.user_id = auth.uid()
+        AND sponsor_users.user_id = (SELECT auth.uid())
     )
 );
+
+CREATE INDEX sponsors_edition_status_idx ON sponsors (edition, status);
+CREATE INDEX sponsors_category_id_idx ON sponsors (category_id);
+CREATE INDEX sponsors_internal_owner_user_id_idx ON sponsors (internal_owner_user_id) WHERE internal_owner_user_id IS NOT NULL;
 
 
 -- 3. user_roles
 -- Users can see their own role, admins can see all roles and assign roles
-CREATE POLICY "Users can see their own role" ON user_roles FOR SELECT USING (auth.uid() = user_id OR is_global_admin(auth.uid()));
-CREATE POLICY "Admins can manage user_roles" ON user_roles FOR ALL USING (is_global_admin(auth.uid()));
+CREATE POLICY "Users can see their own role" ON user_roles FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id OR (SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Admins can insert user_roles" ON user_roles FOR INSERT TO authenticated WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Admins can update user_roles" ON user_roles FOR UPDATE TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Admins can delete user_roles" ON user_roles FOR DELETE TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 
 -- 4. sponsor_users
-CREATE POLICY "Admins can view sponsor users" ON sponsor_users FOR SELECT USING (is_global_admin(auth.uid()));
-CREATE POLICY "Admins can insert sponsor users" ON sponsor_users FOR INSERT WITH CHECK (is_global_admin(auth.uid()));
-CREATE POLICY "Admins can update sponsor users" ON sponsor_users FOR UPDATE USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
-CREATE POLICY "Admins can delete sponsor users" ON sponsor_users FOR DELETE USING (is_global_admin(auth.uid()));
-CREATE POLICY "Users can see their own sponsor assignments" ON sponsor_users FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can see their own sponsor assignments" ON sponsor_users FOR SELECT TO authenticated USING ((SELECT auth.uid()) = user_id OR (SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Admins can insert sponsor users" ON sponsor_users FOR INSERT TO authenticated WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Admins can update sponsor users" ON sponsor_users FOR UPDATE TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
+CREATE POLICY "Admins can delete sponsor users" ON sponsor_users FOR DELETE TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid()))));
+
+CREATE INDEX sponsor_users_user_id_sponsor_id_idx ON sponsor_users (user_id, sponsor_id);
 
 
 -- 5. job_offers
 -- Anyone can read (for public site), only admins or assigned contacts can insert/update/delete
-CREATE POLICY "Job offers are viewable by everyone" ON job_offers FOR SELECT USING (true);
+CREATE POLICY "Job offers are viewable by everyone" ON job_offers FOR SELECT TO anon, authenticated USING (true);
 
-CREATE POLICY "Admins can do everything on job_offers" ON job_offers
-  USING (is_global_admin(auth.uid()))
-  WITH CHECK (is_global_admin(auth.uid()));
+CREATE POLICY "Contacts can insert job_offers for their sponsor" ON job_offers FOR INSERT TO authenticated
+  WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))) OR EXISTS (SELECT 1 FROM sponsor_users WHERE sponsor_id = job_offers.sponsor_id AND user_id = (SELECT auth.uid())));
 
-CREATE POLICY "Contacts can insert job_offers for their sponsor" ON job_offers FOR INSERT
-  WITH CHECK (EXISTS (SELECT 1 FROM sponsor_users WHERE sponsor_id = job_offers.sponsor_id AND user_id = auth.uid()));
+CREATE POLICY "Contacts can update their sponsor's job_offers" ON job_offers FOR UPDATE TO authenticated
+  USING ((SELECT private.is_global_admin((SELECT auth.uid()))) OR EXISTS (SELECT 1 FROM sponsor_users WHERE sponsor_id = job_offers.sponsor_id AND user_id = (SELECT auth.uid())))
+  WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))) OR EXISTS (SELECT 1 FROM sponsor_users WHERE sponsor_id = job_offers.sponsor_id AND user_id = (SELECT auth.uid())));
 
-CREATE POLICY "Contacts can update their sponsor's job_offers" ON job_offers FOR UPDATE
-  USING (EXISTS (SELECT 1 FROM sponsor_users WHERE sponsor_id = job_offers.sponsor_id AND user_id = auth.uid()));
+CREATE POLICY "Contacts can delete their sponsor's job_offers" ON job_offers FOR DELETE TO authenticated
+  USING ((SELECT private.is_global_admin((SELECT auth.uid()))) OR EXISTS (SELECT 1 FROM sponsor_users WHERE sponsor_id = job_offers.sponsor_id AND user_id = (SELECT auth.uid())));
 
-CREATE POLICY "Contacts can delete their sponsor's job_offers" ON job_offers FOR DELETE
-  USING (EXISTS (SELECT 1 FROM sponsor_users WHERE sponsor_id = job_offers.sponsor_id AND user_id = auth.uid()));
+CREATE INDEX job_offers_sponsor_id_created_at_idx ON job_offers (sponsor_id, created_at DESC);
 
 
 -- ==========================================
@@ -217,15 +233,15 @@ VALUES (
 CREATE POLICY "Social media assets are viewable by everyone" ON storage.objects FOR SELECT
 USING (bucket_id = 'social_media_assets');
 
-CREATE POLICY "Global admins can upload social media assets" ON storage.objects FOR INSERT
-WITH CHECK (bucket_id = 'social_media_assets' AND is_global_admin(auth.uid()));
+CREATE POLICY "Global admins can upload social media assets" ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (bucket_id = 'social_media_assets' AND (SELECT private.is_global_admin((SELECT auth.uid()))));
 
-CREATE POLICY "Global admins can update social media assets" ON storage.objects FOR UPDATE
-USING (bucket_id = 'social_media_assets' AND is_global_admin(auth.uid()))
-WITH CHECK (bucket_id = 'social_media_assets' AND is_global_admin(auth.uid()));
+CREATE POLICY "Global admins can update social media assets" ON storage.objects FOR UPDATE TO authenticated
+USING (bucket_id = 'social_media_assets' AND (SELECT private.is_global_admin((SELECT auth.uid()))))
+WITH CHECK (bucket_id = 'social_media_assets' AND (SELECT private.is_global_admin((SELECT auth.uid()))));
 
-CREATE POLICY "Global admins can delete social media assets" ON storage.objects FOR DELETE
-USING (bucket_id = 'social_media_assets' AND is_global_admin(auth.uid()));
+CREATE POLICY "Global admins can delete social media assets" ON storage.objects FOR DELETE TO authenticated
+USING (bucket_id = 'social_media_assets' AND (SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE TABLE social_planner_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
@@ -293,6 +309,21 @@ CREATE TABLE social_media_assets (
 CREATE INDEX social_media_assets_planner_idx
   ON social_media_assets (edition, asset_kind, curation_status, storage_status, last_used_at ASC NULLS FIRST);
 
+CREATE INDEX social_media_assets_edition_created_at_idx
+  ON social_media_assets (edition, created_at DESC);
+
+CREATE INDEX social_media_assets_active_lifecycle_idx
+  ON social_media_assets (created_at ASC, id ASC)
+  WHERE storage_status = 'active';
+
+CREATE INDEX social_media_assets_pending_upload_idx
+  ON social_media_assets (edition, id)
+  WHERE storage_status = 'pending_upload';
+
+CREATE INDEX social_media_assets_cards_idx
+  ON social_media_assets (edition, asset_kind, id)
+  WHERE asset_kind IN ('speaker_card', 'sponsor_card');
+
 CREATE TABLE social_campaign_slots (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   edition VARCHAR(50) NOT NULL,
@@ -321,6 +352,17 @@ CREATE UNIQUE INDEX social_campaign_slots_trigger_key_idx
 CREATE INDEX social_campaign_slots_calendar_idx
   ON social_campaign_slots (edition, scheduled_date, status);
 
+CREATE INDEX social_campaign_slots_edition_status_date_idx
+  ON social_campaign_slots (edition, status, scheduled_date ASC, slot_index ASC);
+
+CREATE INDEX social_campaign_slots_entity_triggers_idx
+  ON social_campaign_slots (edition, trigger_type, id)
+  WHERE trigger_type IN ('speaker', 'sponsor');
+
+CREATE INDEX social_campaign_slots_media_asset_id_idx
+  ON social_campaign_slots (media_asset_id)
+  WHERE media_asset_id IS NOT NULL;
+
 CREATE TABLE social_posts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   campaign_slot_id UUID NOT NULL REFERENCES social_campaign_slots(id) ON DELETE CASCADE,
@@ -346,6 +388,10 @@ CREATE TABLE social_posts (
 
 CREATE INDEX social_posts_status_due_idx
   ON social_posts (status, due_at);
+
+CREATE INDEX social_posts_approved_by_idx
+  ON social_posts (approved_by)
+  WHERE approved_by IS NOT NULL;
 
 CREATE TABLE social_style_examples (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -385,6 +431,24 @@ CREATE INDEX social_llm_generation_logs_active_post_idx
   ON social_llm_generation_logs (post_id, task_type)
   WHERE superseded_by_log_id IS NULL;
 
+CREATE INDEX social_llm_generation_logs_created_at_idx
+  ON social_llm_generation_logs (created_at DESC);
+
+CREATE INDEX social_llm_generation_logs_campaign_slot_id_idx
+  ON social_llm_generation_logs (campaign_slot_id)
+  WHERE campaign_slot_id IS NOT NULL;
+
+CREATE INDEX social_llm_generation_logs_media_asset_id_idx
+  ON social_llm_generation_logs (media_asset_id)
+  WHERE media_asset_id IS NOT NULL;
+
+CREATE INDEX social_llm_generation_logs_superseded_by_log_id_idx
+  ON social_llm_generation_logs (superseded_by_log_id)
+  WHERE superseded_by_log_id IS NOT NULL;
+
+CREATE INDEX social_style_examples_created_at_idx
+  ON social_style_examples (created_at DESC);
+
 CREATE TABLE social_sync_runs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   edition VARCHAR(50) NOT NULL,
@@ -398,7 +462,12 @@ CREATE TABLE social_sync_runs (
   finished_at TIMESTAMPTZ
 );
 
-ALTER PUBLICATION supabase_realtime ADD TABLE social_sync_runs;
+CREATE INDEX social_sync_runs_edition_started_at_idx
+  ON social_sync_runs (edition, started_at DESC);
+
+CREATE INDEX social_sync_runs_triggered_by_idx
+  ON social_sync_runs (triggered_by)
+  WHERE triggered_by IS NOT NULL;
 
 ALTER TABLE social_planner_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE social_channel_settings ENABLE ROW LEVEL SECURITY;
@@ -410,25 +479,25 @@ ALTER TABLE social_llm_generation_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE social_sync_runs ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Global admins manage social_planner_settings" ON social_planner_settings
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE POLICY "Global admins manage social_channel_settings" ON social_channel_settings
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE POLICY "Global admins manage social_media_assets" ON social_media_assets
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE POLICY "Global admins manage social_campaign_slots" ON social_campaign_slots
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE POLICY "Global admins manage social_posts" ON social_posts
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE POLICY "Global admins manage social_style_examples" ON social_style_examples
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE POLICY "Global admins manage social_llm_generation_logs" ON social_llm_generation_logs
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
 
 CREATE POLICY "Global admins manage social_sync_runs" ON social_sync_runs
-  FOR ALL USING (is_global_admin(auth.uid())) WITH CHECK (is_global_admin(auth.uid()));
+  FOR ALL TO authenticated USING ((SELECT private.is_global_admin((SELECT auth.uid())))) WITH CHECK ((SELECT private.is_global_admin((SELECT auth.uid()))));
