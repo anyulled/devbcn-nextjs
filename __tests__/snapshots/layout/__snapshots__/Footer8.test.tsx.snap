@@ -184,6 +184,14 @@ exports[`Footer8 Component matches snapshot 1`] = `
                   Privacy Policy
                 </a>
               </li>
+              <li>
+                <button
+                  class="footer-cookie-preferences-btn"
+                  type="button"
+                >
+                  Cookie Preferences
+                </button>
+              </li>
             </ul>
           </div>
         </div>

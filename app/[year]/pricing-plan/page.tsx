@@ -1,4 +1,5 @@
 import BuyTicketButton from "@/components/elements/BuyTicketButton";
+import TrackedLink from "@/components/elements/TrackedLink";
 import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
 import { getArchivedEditions, getEditionConfig } from "@/config/editions";
@@ -108,7 +109,15 @@ export default async function PricingPlan({ params }: Readonly<PageProps>) {
                     <>
                       <div className="space28" />
                       <div className="btn-area1 mt-auto pt-4">
-                        <BuyTicketButton className="vl-btn1" href={config.tickets.url} location="pricing_plan_legacy" text="buy a ticket" year={year} />
+                        <TrackedLink
+                          href={config.tickets.url}
+                          external
+                          className="vl-btn1"
+                          eventName="buy_ticket_click"
+                          eventParams={{ location: "pricing_plan_legacy", year }}
+                        >
+                          buy a ticket
+                        </TrackedLink>
                       </div>
                     </>
                   )}
