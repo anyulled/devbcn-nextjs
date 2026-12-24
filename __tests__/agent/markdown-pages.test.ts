@@ -18,13 +18,15 @@ import { GET as aboutDevbcnMarkdown } from "@/app/about-devbcn.md/route";
 import { GET as kcd } from "@/app/kcd.md/route";
 
 describe("Markdown page representations", () => {
-  it("includes the legal policy text and controller details", async () => {
+  it("includes the legal policy text, controller details, and analytics consent disclosures", async () => {
     const response = privacy();
     const body = await response.text();
     expect(response.headers.get("content-type")).toContain("text/markdown");
     expect(body).toContain("B72617129");
     expect(body).toContain("What rights do you have");
     expect(body).toContain("customers@devbcn.com");
+    expect(body).toContain("G-0BG1LNPT11");
+    expect(body).toContain("Cookie Preferences");
   });
 
   it("describes past editions in the past and links to their programme", async () => {

@@ -1,3 +1,4 @@
+import TrackedLink from "@/components/elements/TrackedLink";
 import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
 import Eyebrow2027 from "@/components/sections/home8/Eyebrow2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
@@ -41,10 +42,16 @@ export default function Diversity2027() {
           <div className="diversity-2027__actions">
             {canApply ? (
               <>
-                <a href={applicationForm} target="_blank" rel="noopener noreferrer" className="button-2027 button-2027--primary">
+                <TrackedLink
+                  href={applicationForm}
+                  external
+                  eventName="diversity_apply_click"
+                  eventParams={{ location: "diversity_hero", year: edition2027.edition }}
+                  className="button-2027 button-2027--primary"
+                >
                   <ArrowUpRight aria-hidden="true" />
                   Apply for a diversity ticket
-                </a>
+                </TrackedLink>
                 <SponsorContactLink href={DIVERSITY_SPONSOR_HREF} location="diversity_hero_sponsor" className="button-2027">
                   <HeartHandshake aria-hidden="true" />
                   Sponsor diversity tickets
@@ -120,9 +127,15 @@ export default function Diversity2027() {
                 <p>{description}</p>
                 {index === 1 &&
                   (canApply ? (
-                    <a href={applicationForm} target="_blank" rel="noopener noreferrer" className="home-2027__text-link">
+                    <TrackedLink
+                      href={applicationForm}
+                      external
+                      eventName="diversity_apply_click"
+                      eventParams={{ location: "diversity_process", year: edition2027.edition }}
+                      className="home-2027__text-link"
+                    >
                       Open application form <ArrowUpRight aria-hidden="true" />
-                    </a>
+                    </TrackedLink>
                   ) : (
                     <p className="diversity-2027__form-status">The 2027 application form will open soon.</p>
                   ))}

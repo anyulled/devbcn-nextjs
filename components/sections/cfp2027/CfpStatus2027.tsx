@@ -1,6 +1,7 @@
 "use client";
 
 import { edition2027 } from "@/config/editions/2027";
+import { trackCfpClick } from "@/lib/shared/analytics";
 import { Send } from "lucide-react";
 import { formatCfpDate } from "./cfpWindow";
 import { useCfpWindow } from "./useCfpWindow";
@@ -12,7 +13,13 @@ export default function CfpStatus2027() {
 
   if (state === "open") {
     return (
-      <a href={link} target="_blank" rel="noopener noreferrer" className="button-2027 button-2027--primary">
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="button-2027 button-2027--primary"
+        onClick={() => trackCfpClick("cfp_hero", edition2027.edition)}
+      >
         <Send aria-hidden="true" />
         Submit a proposal
       </a>

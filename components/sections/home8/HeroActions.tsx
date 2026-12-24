@@ -2,7 +2,7 @@
 
 import type { EditionConfig } from "@/config/editions/types";
 import { useEditionActionAvailability } from "@/hooks/useEditionActionAvailability";
-import { trackTicketClick } from "@/lib/shared/analytics";
+import { trackCfpClick, trackSponsorshipClick, trackTicketClick } from "@/lib/shared/analytics";
 import { ArrowDown, Handshake, type LucideIcon, Mic, Ticket } from "lucide-react";
 import Link from "next/link";
 
@@ -56,6 +56,7 @@ function buildActionItems(
       href: config.cfp.link,
       icon: Mic,
       label: "Become a Speaker",
+      onClick: () => trackCfpClick("hero", year),
       tone: exploreHref && !showTickets ? "primary" : "secondary",
     });
   }
@@ -73,6 +74,7 @@ function buildActionItems(
     href: `/${year}/sponsorship`,
     icon: Handshake,
     label: "Become a Sponsor",
+    onClick: () => trackSponsorshipClick("hero", year),
     prefetch: false,
     tone: "tertiary",
   });

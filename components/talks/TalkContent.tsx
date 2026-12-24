@@ -191,6 +191,8 @@ const TalkContent: React.FC<TalkContentProps> = ({ talk, speakers, year, tags, s
                       endDate={endDate}
                       endTime={endTime}
                       location={talk.room || eventData.venue.name}
+                      trackingLocation="talk_detail"
+                      year={year}
                     />
 
                     {/* OpenFeedback Vote Button */}

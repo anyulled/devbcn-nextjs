@@ -33,11 +33,23 @@ export default function PrivacyPolicy() {
         public source or provided by one of our clients, sponsors or attendees.
       </p>
       <div className="space48" />
-      <h4>Website operation and analytics</h4>
+      <h4>Website operation, analytics, and cookies</h4>
       <p>
-        The website uses technical cookies and browser storage where needed for authentication and operation. When enabled, Vercel Web Analytics and Speed
-        Insights provide usage and performance measurements. Vercel states that Web Analytics does not use cookies. External services used by the conference,
-        including the ticket provider and Sessionize, may apply their own privacy policies when you use them.
+        The website uses strictly necessary technical cookies and browser storage (such as authentication cookies and the <code>devbcn_cookie_consent</code>{" "}
+        preference entry) where needed for security, authentication, and saving your privacy choices.
+      </p>
+      <p>When enabled, Vercel Web Analytics and Speed Insights provide aggregated usage and performance measurements without storing cookies.</p>
+      <p>
+        With your explicit prior consent under Article 6(1)(a) of the GDPR, we also load Google Analytics 4 (measurement ID <code>G-0BG1LNPT11</code>) in
+        production to measure aggregated page views and key conference interactions (such as clicking to buy tickets, submitting proposals, or viewing
+        sponsorship options). Google Analytics 4 uses first-party cookies (<code>_ga</code> and <code>_ga_*</code>) and processes usage data via Google Ireland
+        Limited and Google LLC, subject to EU–U.S. Data Privacy Framework safeguards and Standard Contractual Clauses where applicable.
+      </p>
+      <p>
+        Google Analytics 4 scripts are not loaded and analytics cookies are not set unless you grant consent. You can accept, reject, or customize your
+        preferences at any time via the Cookie Preferences control in the website footer or on the Privacy Policy page; withdrawing consent disables Google
+        Analytics tracking and clears existing <code>_ga</code> cookies. External services used by the conference, including the ticket provider and Sessionize,
+        may apply their own privacy policies when you use them.
       </p>
       <div className="space48" />
       <h4>3. Purposes of and legal basis for the processing personal data</h4>

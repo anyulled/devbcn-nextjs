@@ -3,6 +3,7 @@ import { getEditionConfig, getEditionYearFromPathname } from "@/config/editions"
 import { EditionNavigation } from "@/config/editions/types";
 import { editionLinks, socialLinks } from "@/config/navigation";
 import type { NavItem } from "@/config/navigation/types";
+import { trackTicketClick } from "@/lib/shared/analytics";
 import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -140,7 +141,14 @@ export default function MobileMenu({ isMobileMenu, handleMobileMenu, navigation 
 
           <div className="allmobilesection">
             {!isUpcomingEdition && (
-              <Link href={getEditionConfig(yearFromPath).tickets.url} className="vl-btn1">
+              <Link
+                href={getEditionConfig(yearFromPath).tickets.url}
+                className="vl-btn1"
+                onClick={() => {
+                  trackTicketClick("mobile_menu", yearFromPath);
+                  handleMobileMenu();
+                }}
+              >
                 Reserve your spot
               </Link>
             )}
