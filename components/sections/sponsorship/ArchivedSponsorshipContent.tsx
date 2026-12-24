@@ -1,3 +1,4 @@
+import TrackedLink from "@/components/elements/TrackedLink";
 import type { EditionConfig } from "@/config/editions/types";
 import { ATTENDEE_COUNT } from "@/config/past-edition-figures";
 import { format } from "date-fns";
@@ -33,9 +34,15 @@ export default function ArchivedSponsorshipContent({ year, config }: Readonly<{ 
           <p>Explore the sponsorship packages and ways to meet developers at DevBcn {year}.</p>
           <div className="space24" />
           <div className="btn-area1">
-            <Link href={config.brochure} target="_blank" rel="noreferrer" className="vl-btn1">
+            <TrackedLink
+              href={config.brochure}
+              external
+              className="vl-btn1"
+              eventName="sponsorship_contact_click"
+              eventParams={{ location: "archived_brochure", year }}
+            >
               <span className="demo">Get the Brochure</span>
-            </Link>
+            </TrackedLink>
           </div>
         </>
       ) : (

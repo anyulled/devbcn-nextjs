@@ -1,4 +1,4 @@
-import { getGaMeasurementId } from "@/lib/shared/analytics-config";
+import { getGaMeasurementId, isExcludedAnalyticsPath } from "@/lib/shared/analytics-config";
 import { clearGoogleAnalyticsCookies, setGoogleAnalyticsDisabled } from "@/lib/shared/consent";
 import type { AnalyticsEvent, AnalyticsObserver, AnalyticsPayload, AnalyticsWindow, GtagFn } from "../types";
 
@@ -29,7 +29,13 @@ export class GoogleAnalyticsObserver implements AnalyticsObserver {
   }
 
   isEnabled(): boolean {
-    return typeof window !== "undefined" && this.analyticsConsentGranted && Boolean(this.resolveMeasurementId()) && typeof getGtag() === "function";
+    return (
+      typeof window !== "undefined" &&
+      this.analyticsConsentGranted &&
+      !isExcludedAnalyticsPath(window.location.pathname) &&
+      Boolean(this.resolveMeasurementId()) &&
+      typeof getGtag() === "function"
+    );
   }
 
   track(event: AnalyticsEvent): void {

@@ -1,3 +1,4 @@
+import TrackedLink from "@/components/elements/TrackedLink";
 import type { EditionConfig } from "@/config/editions/types";
 import Link from "next/link";
 
@@ -38,9 +39,9 @@ export default function DiversityContent({ year, eventData }: Readonly<{ year: s
       <div className="space16" />
       <p>
         To apply, please fill the{" "}
-        <a href={eventData.diversity.applicationForm} target="_blank" rel="noopener noreferrer">
+        <TrackedLink href={eventData.diversity.applicationForm} external eventName="diversity_apply_click" eventParams={{ location: "diversity_legacy", year }}>
           application form
-        </a>{" "}
+        </TrackedLink>{" "}
         introducing yourself and telling us about your expectations for the event.
       </p>
       <div className="space16" />

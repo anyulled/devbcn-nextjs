@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Printer, Copy, AlertCircle, Check, ArrowLeft } from "lucide-react";
 import { isTicketSaleActive, findCurrentCategory, formatDateWithOrdinal } from "@/lib/shared/convince-your-boss";
+import { trackConvinceBossAction, trackSponsorshipClick } from "@/lib/shared/analytics";
 import Link from "next/link";
 
 interface ConvinceYourBossFormProps {
@@ -63,6 +64,7 @@ export default function ConvinceYourBossForm({ config, year }: Readonly<Convince
         .writeText(text)
         .then(() => {
           setCopied(true);
+          trackConvinceBossAction("copy_letter", year);
           setTimeout(() => setCopied(false), 2000);
         })
         .catch((err) => {
@@ -72,6 +74,7 @@ export default function ConvinceYourBossForm({ config, year }: Readonly<Convince
   };
 
   const handlePrint = () => {
+    trackConvinceBossAction("print_letter", year);
     globalThis.print();
   };
 
@@ -170,7 +173,13 @@ export default function ConvinceYourBossForm({ config, year }: Readonly<Convince
 
             {config.brochure && (
               <p>
-                <a href={config.brochure} target="_blank" rel="noopener noreferrer" className="highlight underline">
+                <a
+                  href={config.brochure}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="highlight underline"
+                  onClick={() => trackSponsorshipClick("convince_boss_brochure", year)}
+                >
                   Sponsorship Brochure
                 </a>
                 .

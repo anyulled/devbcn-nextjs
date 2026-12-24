@@ -4,9 +4,11 @@ import { DIVERSITY_SPONSOR_HREF, diversityProcessSteps } from "@/config/diversit
 import { edition2027 } from "@/config/editions/2027";
 
 const trackSponsorshipClick = jest.fn();
+const trackEvent = jest.fn();
 
 jest.mock("@/lib/shared/analytics", () => ({
   trackSponsorshipClick: (...args: unknown[]) => trackSponsorshipClick(...args),
+  trackEvent: (...args: unknown[]) => trackEvent(...args),
 }));
 
 const loadPage = () => import("@/app/2027/diversity/page");

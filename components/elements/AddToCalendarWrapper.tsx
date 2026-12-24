@@ -1,5 +1,6 @@
 "use client";
 
+import { trackCalendarAdd } from "@/lib/shared/analytics";
 import { AddToCalendarButton } from "add-to-calendar-button-react";
 
 interface AddToCalendarWrapperProps {
@@ -10,27 +11,41 @@ interface AddToCalendarWrapperProps {
   endDate: string;
   endTime: string;
   location: string;
+  trackingLocation?: string;
+  year?: string;
 }
 
-export default function AddToCalendarWrapper({ name, description, startDate, startTime, endDate, endTime, location }: AddToCalendarWrapperProps) {
+export default function AddToCalendarWrapper({
+  name,
+  description,
+  startDate,
+  startTime,
+  endDate,
+  endTime,
+  location,
+  trackingLocation = "talk_detail",
+  year,
+}: AddToCalendarWrapperProps) {
   if (!startDate || !endDate) {
     return null;
   }
 
   return (
-    <AddToCalendarButton
-      name={name}
-      description={description?.substring(0, 500) || ""}
-      startDate={startDate}
-      startTime={startTime}
-      endDate={endDate}
-      endTime={endTime}
-      timeZone="Europe/Madrid"
-      location={location || "DevBcn Conference"}
-      options={["Google", "Apple", "iCal", "Outlook.com"]}
-      buttonStyle="round"
-      lightMode="bodyScheme"
-      size="4"
-    />
+    <div role="presentation" onClickCapture={() => trackCalendarAdd(trackingLocation, year)}>
+      <AddToCalendarButton
+        name={name}
+        description={description?.substring(0, 500) || ""}
+        startDate={startDate}
+        startTime={startTime}
+        endDate={endDate}
+        endTime={endTime}
+        timeZone="Europe/Madrid"
+        location={location || "DevBcn Conference"}
+        options={["Google", "Apple", "iCal", "Outlook.com"]}
+        buttonStyle="round"
+        lightMode="bodyScheme"
+        size="4"
+      />
+    </div>
   );
 }
