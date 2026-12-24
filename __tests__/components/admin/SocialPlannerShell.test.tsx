@@ -19,6 +19,7 @@ jest.mock("@/lib/social-planner/actions/media", () => ({
   __esModule: true,
   listFlickrGalleryAction: jest.fn(),
   importAndScreenFlickrAction: jest.fn(),
+  getAnalyzedFlickrPhotoIdsAction: jest.fn(async () => ({ ok: true, value: [] })),
   curateMediaAction: jest.fn(),
   generateCompositeImageAction: jest.fn(),
 }));
@@ -28,6 +29,7 @@ jest.mock("@/lib/social-planner/actions/sync", () => ({
   triggerSyncAction: jest.fn(async () => ({ ok: true, value: { runId: "run-new", status: "running" } })),
   getSyncRunStatusAction: jest.fn(),
   getMonthSlotsAction: jest.fn(async () => ({ ok: true, value: [] })),
+  getProviderMetricsAction: jest.fn(async () => ({ ok: true, value: [] })),
 }));
 
 jest.mock("@/lib/social-planner/actions/posts", () => ({
@@ -108,7 +110,9 @@ describe("SocialPlannerShell", () => {
     expect(screen.getByText("Global System Prompt & Per-Channel Settings")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /ai metrics/i }));
-    expect(screen.getByText(/AI Provider Cost & Approval Telemetry/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/AI Provider Cost & Approval Telemetry/i)).toBeInTheDocument();
+    });
   });
 
   it("requests browser notification permission and renders dismissible toast", async () => {

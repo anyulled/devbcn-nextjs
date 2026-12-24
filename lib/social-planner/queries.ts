@@ -2,7 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { endOfMonth, format, parseISO } from "date-fns";
 
 import { socialPlannerFallbackAiProvider, socialPlannerImageProvider } from "@/flags";
-import type { AiProviderChoice, MonthCalendarSlot, PlannerSnapshot, SlotStatus, TriggerType } from "@/lib/shared/social-planner-types";
+import type {
+  AiProvider,
+  AiProviderChoice,
+  MonthCalendarSlot,
+  PlannerSnapshot,
+  ProviderMetricRow,
+  SlotStatus,
+  TriggerType,
+} from "@/lib/shared/social-planner-types";
 import {
   mapCampaignSlotRow,
   mapChannelRow,
@@ -41,7 +49,48 @@ async function resolveFlagProvider(reader: () => Promise<AiProviderChoice>, flag
   }
 }
 
-async function loadProviderMetrics(supabase: SupabaseClient) {
+const MEDIA_ASSET_COLUMNS =
+  "id, edition, asset_kind, source_ref, variant, curation_status, storage_status, storage_path, public_url, remote_preview_url, flickr_analysis_version, vision_description, vision_recommends_use, vision_tags, has_sponsor_logo_warning, sponsor_logo_name, sponsor_logo_location, buffer_asset_id, last_used_at, usage_count, gdrive_file_id, gdrive_web_view_link, archived_at, expired_at, created_at";
+
+const POST_COLUMNS =
+  "id, campaign_slot_id, network, status, generated_content, content, was_edited, generation_provider, generation_model, due_at, buffer_channel_id, buffer_tag_id, buffer_post_id, last_error, approved_at, scheduled_at";
+
+const SLOT_SELECT = `id, edition, trigger_type, post_category, trigger_key, entity_id, scheduled_date, slot_index, media_asset_id, status, announced_at, facts_snapshot, media_asset:social_media_assets(${MEDIA_ASSET_COLUMNS}), posts:social_posts(${POST_COLUMNS})`;
+
+interface RawProviderMetricRpcRow {
+  provider: AiProvider;
+  model: string;
+  task_type: "copy" | "vision" | "image";
+  drafts_generated: number;
+  unedited_approval_rate: number;
+  edited_approval_rate: number;
+  regeneration_rate: number;
+  discard_rate: number;
+  avg_latency_ms: number;
+  total_tokens: number;
+  total_cost_usd: number;
+}
+
+export async function loadProviderMetrics(supabase: SupabaseClient): Promise<ProviderMetricRow[]> {
+  if (typeof supabase.rpc === "function") {
+    const rpcRes = await supabase.rpc("get_social_provider_metrics").returns<RawProviderMetricRpcRow[]>();
+    if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+      return rpcRes.data.map((row) => ({
+        provider: row.provider,
+        model: row.model,
+        taskType: row.task_type,
+        draftsGenerated: Number(row.drafts_generated ?? 0),
+        uneditedApprovalRate: Number(row.unedited_approval_rate ?? 0),
+        editedApprovalRate: Number(row.edited_approval_rate ?? 0),
+        regenerationRate: Number(row.regeneration_rate ?? 0),
+        discardRate: Number(row.discard_rate ?? 0),
+        avgLatencyMs: Number(row.avg_latency_ms ?? 0),
+        totalTokens: Number(row.total_tokens ?? 0),
+        totalCostUsd: Number(row.total_cost_usd ?? 0),
+      }));
+    }
+  }
+
   const [logsRes, decidedPostsRes] = await Promise.all([
     supabase
       .from("social_llm_generation_logs")
@@ -106,15 +155,25 @@ async function loadCardWarnings(supabase: SupabaseClient, edition: string, spons
 }
 
 export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition: string): Promise<PlannerSnapshot> {
-  const [fallbackAiProvider, imageProvider, settingsRes, channelsRes, actionableSlotsRes, recentSlotsRes, mediaRes, sponsorsRes, syncRunRes, metrics] =
+  const [fallbackAiProvider, imageProvider, settingsRes, channelsRes, actionableSlotsRes, recentSlotsRes, mediaRes, sponsorsRes, syncRunRes] =
     await Promise.all([
       resolveFlagProvider(socialPlannerFallbackAiProvider, "socialPlannerFallbackAiProvider"),
       resolveFlagProvider(socialPlannerImageProvider, "socialPlannerImageProvider"),
-      supabase.from("social_planner_settings").select("*").eq("id", 1).maybeSingle<RawSettingsRow>(),
-      supabase.from("social_channel_settings").select("*").order("network", { ascending: true }).returns<RawChannelRow[]>(),
+      supabase
+        .from("social_planner_settings")
+        .select(
+          "buffer_organization_id, global_system_prompt, weekday_slot_times, buffer_tag_mappings, flickr_source_year, flickr_reuse_cooldown_days, card_expiration_days, general_expiration_days, updated_at"
+        )
+        .eq("id", 1)
+        .maybeSingle<RawSettingsRow>(),
+      supabase
+        .from("social_channel_settings")
+        .select("id, network, enabled, buffer_channel_id, buffer_channel_name, channel_prompt, max_chars, verified_at")
+        .order("network", { ascending: true })
+        .returns<RawChannelRow[]>(),
       supabase
         .from("social_campaign_slots")
-        .select("*, media_asset:social_media_assets(*), posts:social_posts(*)")
+        .select(SLOT_SELECT)
         .eq("edition", edition)
         .in("status", ["pending_review", "partially_scheduled"])
         .order("scheduled_date", { ascending: true })
@@ -123,16 +182,16 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
         .returns<RawCampaignSlotRow[]>(),
       supabase
         .from("social_campaign_slots")
-        .select("*, media_asset:social_media_assets(*), posts:social_posts(*)")
+        .select(SLOT_SELECT)
         .eq("edition", edition)
-        .neq("status", "discarded")
+        .eq("status", "scheduled")
         .order("scheduled_date", { ascending: false })
         .order("slot_index", { ascending: false })
-        .limit(120)
+        .limit(60)
         .returns<RawCampaignSlotRow[]>(),
       supabase
         .from("social_media_assets")
-        .select("*")
+        .select(MEDIA_ASSET_COLUMNS)
         .eq("edition", edition)
         .order("created_at", { ascending: false })
         .limit(100)
@@ -145,7 +204,6 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
         .order("started_at", { ascending: false })
         .limit(1)
         .maybeSingle<RawSyncRunRow>(),
-      loadProviderMetrics(supabase),
     ]);
 
   const errors = [
@@ -185,7 +243,7 @@ export async function getSocialPlannerSnapshot(supabase: SupabaseClient, edition
     slots: mappedSlots,
     mediaAssets,
     missingAssets,
-    metrics,
+    metrics: [],
     latestSyncRun: mapSyncRunRow(syncRunRes.data ?? null),
     loadWarning: errors.length > 0 ? "Social planner database tables returned a query warning. Apply pending Supabase migrations before syncing." : warning,
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { MediaPoolView } from "@/components/admin/social-planner/MediaPoolView";
@@ -8,8 +8,10 @@ import { PlannerCalendarView } from "@/components/admin/social-planner/PlannerCa
 import { PlannerSettingsView } from "@/components/admin/social-planner/PlannerSettingsView";
 import { ProviderMetricsView } from "@/components/admin/social-planner/ProviderMetricsView";
 import { ReviewQueueView } from "@/components/admin/social-planner/ReviewQueueView";
-import type { PlannerSnapshot, PlannerTabId, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
-import { getSyncRunStatusAction, triggerSyncAction } from "@/lib/social-planner/actions/sync";
+import type { PlannerSnapshot, PlannerTabId, ProviderMetricRow, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
+import { getProviderMetricsAction, getSyncRunStatusAction, triggerSyncAction } from "@/lib/social-planner/actions/sync";
+
+const SYNC_POLL_BACKOFF_MS = [5_000, 8_000, 12_000] as const;
 
 interface SocialPlannerShellProps {
   initialSnapshot: PlannerSnapshot;
@@ -82,6 +84,7 @@ function notifyBrowserIfGranted(title: string, body: string): void {
 function renderOverviewTab(
   activeTab: PlannerTabId,
   snapshot: PlannerSnapshot,
+  metricsState: { rows: ProviderMetricRow[]; loading: boolean; onRefresh: () => void },
   onToast: (message: string) => void,
   onMutated: () => void,
   onSelectTab: (tab: PlannerTabId) => void
@@ -111,7 +114,15 @@ function renderOverviewTab(
     return <PlannerSettingsView settings={snapshot.settings} channels={snapshot.channels} onToast={onToast} onMutated={onMutated} />;
   }
 
-  return <ProviderMetricsView fallbackAiProvider={snapshot.fallbackAiProvider} imageProvider={snapshot.imageProvider} metrics={snapshot.metrics} />;
+  return (
+    <ProviderMetricsView
+      fallbackAiProvider={snapshot.fallbackAiProvider}
+      imageProvider={snapshot.imageProvider}
+      metrics={metricsState.rows}
+      loading={metricsState.loading}
+      onRefresh={metricsState.onRefresh}
+    />
+  );
 }
 
 export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerShellProps>) {
@@ -122,35 +133,104 @@ export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerSh
   const [latestSyncRun, setLatestSyncRun] = useState<SyncRunSnapshot | null>(initialSnapshot.latestSyncRun);
   const [activeRunId, setActiveRunId] = useState<string | null>(initialSnapshot.latestSyncRun?.status === "running" ? initialSnapshot.latestSyncRun.id : null);
   const [startingSync, setStartingSync] = useState(false);
+  const [metricsRows, setMetricsRows] = useState<ProviderMetricRow[]>(initialSnapshot.metrics);
+  const [metricsLoaded, setMetricsLoaded] = useState(initialSnapshot.metrics.length > 0);
+  const [loadingMetrics, setLoadingMetrics] = useState(false);
+
+  const loadMetrics = useCallback(async () => {
+    setLoadingMetrics(true);
+    try {
+      const res = await getProviderMetricsAction();
+      if (!res.ok) {
+        setToastMessage(res.error);
+        return;
+      }
+      setMetricsRows(res.value);
+      setMetricsLoaded(true);
+    } catch (error) {
+      setToastMessage(error instanceof Error ? error.message : "Failed to load AI provider metrics.");
+    } finally {
+      setLoadingMetrics(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === "metrics" && !metricsLoaded && !loadingMetrics) {
+      void loadMetrics();
+    }
+  }, [activeTab, loadingMetrics, loadMetrics, metricsLoaded]);
 
   useEffect(() => {
     if (!activeRunId) {
       return undefined;
     }
 
-    const intervalId = setInterval(() => {
-      void getSyncRunStatusAction(activeRunId).then((res) => {
-        if (!res.ok) {
-          return;
+    const pollState = {
+      cancelled: false,
+      attempt: 0,
+      timeoutId: null as ReturnType<typeof setTimeout> | null,
+    };
+
+    const scheduleNext = () => {
+      if (pollState.cancelled || document.hidden) {
+        return;
+      }
+      const delay = SYNC_POLL_BACKOFF_MS[Math.min(pollState.attempt, SYNC_POLL_BACKOFF_MS.length - 1)];
+      pollState.attempt += 1;
+      pollState.timeoutId = setTimeout(() => {
+        void poll();
+      }, delay);
+    };
+
+    const poll = async () => {
+      if (pollState.cancelled || document.hidden) {
+        return;
+      }
+      const res = await getSyncRunStatusAction(activeRunId);
+      if (pollState.cancelled) {
+        return;
+      }
+      if (!res.ok) {
+        scheduleNext();
+        return;
+      }
+
+      setLatestSyncRun(res.value);
+      if (res.value.status === "running") {
+        scheduleNext();
+        return;
+      }
+
+      setActiveRunId(null);
+      const summary =
+        res.value.status === "completed"
+          ? `7-day sync completed (${res.value.slotsCreated} slots, ${res.value.postsCreated} drafts).`
+          : `7-day sync failed: ${res.value.errorMessage ?? "Unknown error"}`;
+      setToastMessage(summary);
+      notifyBrowserIfGranted("DevBcn Social Planner", summary);
+      router.refresh();
+    };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && !pollState.cancelled) {
+        if (pollState.timeoutId) {
+          clearTimeout(pollState.timeoutId);
+          pollState.timeoutId = null;
         }
+        void poll();
+      }
+    };
 
-        setLatestSyncRun(res.value);
-        if (res.value.status === "running") {
-          return;
-        }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    scheduleNext();
 
-        setActiveRunId(null);
-        const summary =
-          res.value.status === "completed"
-            ? `7-day sync completed (${res.value.slotsCreated} slots, ${res.value.postsCreated} drafts).`
-            : `7-day sync failed: ${res.value.errorMessage ?? "Unknown error"}`;
-        setToastMessage(summary);
-        notifyBrowserIfGranted("DevBcn Social Planner", summary);
-        router.refresh();
-      });
-    }, 3000);
-
-    return () => clearInterval(intervalId);
+    return () => {
+      pollState.cancelled = true;
+      if (pollState.timeoutId) {
+        clearTimeout(pollState.timeoutId);
+      }
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [activeRunId, router]);
 
   const handleEnableNotifications = async () => {
@@ -268,7 +348,14 @@ export function SocialPlannerShell({ initialSnapshot }: Readonly<SocialPlannerSh
       </nav>
 
       <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`} className="planner-tab-panel">
-        {renderOverviewTab(activeTab, initialSnapshot, setToastMessage, () => router.refresh(), setActiveTab)}
+        {renderOverviewTab(
+          activeTab,
+          initialSnapshot,
+          { rows: metricsRows, loading: loadingMetrics, onRefresh: () => void loadMetrics() },
+          setToastMessage,
+          () => router.refresh(),
+          setActiveTab
+        )}
       </div>
     </section>
   );

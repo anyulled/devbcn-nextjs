@@ -17,6 +17,7 @@ jest.mock("@/lib/social-planner/actions/media", () => ({
   __esModule: true,
   listFlickrGalleryAction: (input: unknown) => mockListGallery(input),
   importAndScreenFlickrAction: (input: unknown) => mockImportScreen(input),
+  getAnalyzedFlickrPhotoIdsAction: jest.fn(async () => ({ ok: true, value: [] })),
   curateMediaAction: (input: unknown) => mockCurateMedia(input),
   generateCompositeImageAction: (input: unknown) => mockGenerateComposite(input),
 }));

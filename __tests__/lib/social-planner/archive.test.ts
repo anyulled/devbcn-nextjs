@@ -263,4 +263,29 @@ describe("storage lifecycle archive worker and cron route", () => {
     const summary = await runStorageLifecycleSweep(paginatedClient, { dryRun: true, limit: 1, now: new Date("2027-01-01T00:00:00Z") });
     expect(summary).toEqual({ dryRun: true, scanned: 2, deleted: 1, archived: 0, skipped: 1, errors: [] });
   });
+
+  it("prunes social_llm_generation_logs older than 90 days only on live runs", async () => {
+    const ltMock = jest.fn(async (_column: string, _value: string) => ({ error: null }));
+    const deleteMock = jest.fn(() => ({ lt: ltMock }));
+
+    const supabaseStub = {
+      from: jest.fn((table: string) => {
+        if (table === "social_planner_settings") {
+          return { select: () => makeChain({ data: { card_expiration_days: 30, general_expiration_days: 180 } }) };
+        }
+        if (table === "social_llm_generation_logs") {
+          return { delete: deleteMock };
+        }
+        return { select: () => makeChain({ data: [] }) };
+      }),
+    } as unknown as SupabaseClient;
+
+    const { runStorageLifecycleSweep } = await import("@/lib/social-planner/archive");
+    await runStorageLifecycleSweep(supabaseStub, { dryRun: true, limit: 10, now: new Date("2027-04-01T00:00:00.000Z") });
+    expect(deleteMock).not.toHaveBeenCalled();
+
+    await runStorageLifecycleSweep(supabaseStub, { dryRun: false, limit: 10, now: new Date("2027-04-01T00:00:00.000Z") });
+    expect(deleteMock).toHaveBeenCalledTimes(1);
+    expect(ltMock).toHaveBeenCalledWith("created_at", "2027-01-01T00:00:00.000Z");
+  });
 });

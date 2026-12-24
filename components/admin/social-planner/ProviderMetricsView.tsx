@@ -8,6 +8,8 @@ interface ProviderMetricsViewProps {
   fallbackAiProvider: AiProviderChoice;
   imageProvider: AiProviderChoice;
   metrics: ProviderMetricRow[];
+  loading?: boolean;
+  onRefresh?: () => void;
 }
 
 type TaskFilter = "all" | "copy" | "vision" | "image";
@@ -20,7 +22,7 @@ function formatUsd(amount: number): string {
   return `$${amount.toFixed(4)}`;
 }
 
-export function ProviderMetricsView({ fallbackAiProvider, imageProvider, metrics }: Readonly<ProviderMetricsViewProps>) {
+export function ProviderMetricsView({ fallbackAiProvider, imageProvider, metrics, loading = false, onRefresh }: Readonly<ProviderMetricsViewProps>) {
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
 
   const visibleRows = taskFilter === "all" ? metrics : metrics.filter((row) => row.taskType === taskFilter);
@@ -60,6 +62,11 @@ export function ProviderMetricsView({ fallbackAiProvider, imageProvider, metrics
           <span className="metrics-flag-badge">
             Active Image Generator Flag: <strong>{imageProvider}</strong>
           </span>
+          {onRefresh && (
+            <button type="button" className="planner-secondary-button" onClick={onRefresh} disabled={loading}>
+              {loading ? "Loading metrics..." : "Refresh metrics"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -79,7 +86,9 @@ export function ProviderMetricsView({ fallbackAiProvider, imageProvider, metrics
       </div>
 
       <div className="planner-panel-card">
-        {visibleRows.length === 0 ? (
+        {loading && visibleRows.length === 0 ? (
+          <p className="panel-subtitle">Loading AI telemetry metrics…</p>
+        ) : visibleRows.length === 0 ? (
           <p className="panel-subtitle">No AI telemetry logs recorded for this filter yet.</p>
         ) : (
           <div className="metrics-table-wrap">
