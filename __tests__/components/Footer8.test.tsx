@@ -34,6 +34,7 @@ describe("Footer8", () => {
     expect(screen.queryByRole("link", { name: "Speakers" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Talks" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tickets" })).toHaveAttribute("href", "/2027/pricing-plan");
+    expect(screen.getByRole("button", { name: "Cookie Preferences" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "World Trade Center, Barcelona" })).toHaveAttribute("href", "/2027/travel");
     expect(screen.getByText(/All Rights Reserved/)).toBeInTheDocument();
 
