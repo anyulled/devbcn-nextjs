@@ -91,7 +91,9 @@ describe("Edition Configuration", () => {
       expect(isCFPOpen(edition2025, testDate)).toBe(false);
     });
 
-    it("returns false when current date is after CFP end", () => {
+    it("returns false at and after the exclusive CFP closing boundary", () => {
+      expect(isCFPOpen(edition2025, new Date(edition2025.cfp.endDay.getTime() - 1))).toBe(true);
+      expect(isCFPOpen(edition2025, edition2025.cfp.endDay)).toBe(false);
       const testDate = new Date("2025-04-01T12:00:00+01:00");
       expect(isCFPOpen(edition2025, testDate)).toBe(false);
     });
@@ -207,6 +209,15 @@ describe("Edition Configuration", () => {
     it("formats 2027 event range consistently in Europe/Madrid", () => {
       const formatted = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
       expect(formatted).toBe("6-7 July 2027");
+    });
+
+    it("unifies the six 2027 tracks and exclusive CFP closing boundary", () => {
+      expect(edition2027.trackNumber).toBe(6);
+      expect(edition2027.tracks).toBe(
+        "Backend (Java & JVM) | Frontend (JavaScript, TypeScript, WASM) | AI Engineering | AI Product Building | Cloud (AWS, GCP, Azure) | Leadership"
+      );
+      expect(isCFPOpen(edition2027, new Date(edition2027.cfp.endDay.getTime() - 1))).toBe(true);
+      expect(isCFPOpen(edition2027, edition2027.cfp.endDay)).toBe(false);
     });
   });
 });

@@ -19,6 +19,8 @@ export const formatCfpDate = (date: Date): string => longFormatter.format(date);
 
 export const formatCfpShortDate = (date: Date): string => shortFormatter.format(date);
 
+export const getLastFullCfpDay = (endDay: Date): Date => new Date(endDay.getTime() - 1);
+
 export function getCfpWindowState(startDay: Date, endDay: Date, now: number | null): CfpWindowState | null {
   if (now === null) {
     return null;
@@ -26,7 +28,7 @@ export function getCfpWindowState(startDay: Date, endDay: Date, now: number | nu
   if (now < startDay.getTime()) {
     return "before";
   }
-  if (now <= endDay.getTime()) {
+  if (now < endDay.getTime()) {
     return "open";
   }
   return "closed";

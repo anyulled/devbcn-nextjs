@@ -12,6 +12,9 @@ import { GET as historicTravel } from "@/app/markdown-historic/[year]/travel/rou
 import { GET as historicCfp } from "@/app/markdown-historic/[year]/cfp/route";
 import { cfpData } from "@/config/cfp";
 import { GET as historicSponsorship } from "@/app/markdown-historic/[year]/sponsorship/route";
+import { GET as cfp2027Markdown } from "@/app/2027/cfp.md/route";
+import { GET as mentoring2027Markdown } from "@/app/2027/mentoring.md/route";
+import { GET as aboutDevbcnMarkdown } from "@/app/about-devbcn.md/route";
 import { GET as kcd } from "@/app/kcd.md/route";
 
 describe("Markdown page representations", () => {
@@ -91,5 +94,32 @@ describe("Markdown page representations", () => {
     const body = await kcd().text();
     expect(body).toContain("Kubernetes Community Days");
     expect(body).toContain("https://www.linkedin.com/company/kcdspain/");
+  });
+
+  it("publishes the 2027 CFP tracks, shared AI committee, formats, and exclusive closing date in markdown", async () => {
+    const body = await cfp2027Markdown().text();
+    expect(body).toContain("opens 1 January 2027 at 00:00 CET and closes 1 March 2027 at 00:00 CET");
+    expect(body).toContain("last full day to submit proposals is 28 February 2027");
+    expect(body).toContain("https://sessionize.com/devbcn-2027/?e=f455b8");
+    expect(body).toContain("50-minute talks (including Q&A)");
+    expect(body).toContain("20-minute lightning talks (including Q&A)");
+    expect(body).toContain("Maximum 2 proposals per speaker");
+    expect(body).toContain("18 unique reviewers across 6 tracks");
+    expect(body).toContain("### AI Engineering");
+    expect(body).toContain("### AI Product Building");
+    expect(body).not.toContain("workshop");
+  });
+
+  it("clarifies July timing on the 2027 Speaking Mentoring markdown and six tracks in About DevBcn", async () => {
+    const mentoringBody = await mentoring2027Markdown().text();
+    expect(mentoringBody).toContain("during DevBcn 2027 (6–7 July)");
+    expect(mentoringBody).toContain("not before the 2027 CFP closes");
+
+    const aboutResponse = await aboutDevbcnMarkdown();
+    const aboutBody = await aboutResponse.text();
+    expect(aboutBody).toContain("two days and 6 tracks");
+    expect(aboutBody).toContain("- AI Engineering");
+    expect(aboutBody).toContain("- AI Product Building");
+    expect(aboutBody).toContain("Six technical tracks");
   });
 });

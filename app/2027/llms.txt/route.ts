@@ -9,6 +9,7 @@ export function GET(): Response {
       `DevBcn ${edition2027.edition} takes place on 6–7 July at ${edition2027.venue.name}, Barcelona.`,
       "",
       `- [Conference](${base})`,
+      `- [Call for Papers](${base}/cfp)`,
       `- [Tickets](${base}/pricing-plan)`,
       `- [Sponsorship](${base}/sponsorship)`,
       `- [AMA sessions](${base}/ama)`,

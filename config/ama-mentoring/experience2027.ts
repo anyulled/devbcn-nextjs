@@ -123,7 +123,7 @@ export const mentoringExperience2027: Experience2027Content = {
   kicker: "Speaking Mentoring",
   headlineBefore: "Sharpen your talk",
   headlineAccent: "idea",
-  lead: "1-hour small-group mentoring sessions at DevBcn 2027 to refine abstracts, talk structure, and stage confidence with experienced speakers.",
+  lead: "1-hour small-group mentoring sessions held during DevBcn 2027 (6–7 July) in Barcelona — not before the 2027 CFP closes — to refine abstracts, talk structure, and stage confidence for future talks.",
   heroPhoto: {
     photo: PARALLAX_PHOTOS.mentoring,
     alt: "Participants discussing public speaking at DevBcn",
@@ -174,7 +174,8 @@ export const mentoringExperience2027: Experience2027Content = {
     },
     {
       question: "Where do I submit a talk proposal once my abstract is ready?",
-      answer: "You can submit proposals and review the CFP dates and track committee on our",
+      answer:
+        "Speaking Mentoring runs during DevBcn in July (6–7 July 2027), after the 2027 CFP closes on 1 March 2027 (00:00 CET; last full day 28 February), so mentoring helps prepare future talks. Check 2027 CFP dates and tracks on our",
       link: {
         label: "Call for Papers page",
         href: "/2027/cfp",

@@ -10,7 +10,7 @@ export function useCfpWindow(startDay: Date, endDay: Date) {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    const boundaries = [startDay.getTime(), endDay.getTime() + 1];
+    const boundaries = [startDay.getTime(), endDay.getTime()];
     const timer: { current?: ReturnType<typeof setTimeout> } = {};
     const update = () => {
       const current = Date.now();

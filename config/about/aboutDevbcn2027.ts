@@ -30,8 +30,9 @@ export interface AboutPillar {
 
 export const aboutPillars: readonly AboutPillar[] = [
   {
-    title: "Five technical tracks",
-    description: "Two days of talks across Java & JVM, Frontend, AI/ML/Python, DevOps/Cloud/Kubernetes, and Agile/Leadership/Diversity.",
+    title: "Six technical tracks",
+    description:
+      "Two days of talks across Backend (Java & JVM), Frontend (JavaScript, TypeScript, WASM), AI Engineering, AI Product Building, Cloud (AWS, GCP, Azure), and Leadership.",
     href: "/2027/cfp",
     linkLabel: "Explore the CFP",
   },

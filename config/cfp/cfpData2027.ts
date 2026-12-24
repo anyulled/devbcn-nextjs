@@ -1,4 +1,27 @@
-import type { CfpTrack } from "./cfpTypes";
+import type { CfpMember, CfpTrack } from "./cfpTypes";
+
+export const CFP_2027_FORMATS = ["50-minute talks (including Q&A)", "20-minute lightning talks (including Q&A)"] as const;
+export const CFP_2027_MAX_PROPOSALS = 2;
+
+const aiCommitteeMembers: CfpMember[] = [
+  {
+    name: "Mary Grygleski",
+    photo: "/assets/img/all-images/cfp/mary-grygleski.jpg",
+    twitter: "https://x.com/mgrygles",
+    linkedIn: "https://www.linkedin.com/in/mary-grygleski/",
+  },
+  {
+    name: "Nicolas Grenié",
+    photo: "/assets/img/all-images/cfp/nicolas-grenie.png",
+    linkedIn: "https://linkedin.com/in/nicolasgrenie",
+    twitter: "https://x.com/picsoung",
+  },
+  {
+    name: "Santiago Rincón Martínez",
+    linkedIn: "https://www.linkedin.com/in/santiago-rincon-martinez",
+    photo: "/assets/img/all-images/cfp/santiago-rincon.jpg",
+  },
+];
 
 export const cfpData2027: CfpTrack[] = [
   {
@@ -55,27 +78,14 @@ export const cfpData2027: CfpTrack[] = [
     ],
   },
   {
-    name: "AI engineering",
+    name: "AI Engineering",
     id: "c1ec728d-03c1-4d8d-9f56-637bc97f5a5b",
-    members: [
-      {
-        name: "Mary Grygleski",
-        photo: "/assets/img/all-images/cfp/mary-grygleski.jpg",
-        twitter: "https://x.com/mgrygles",
-        linkedIn: "https://www.linkedin.com/in/mary-grygleski/",
-      },
-      {
-        name: "Nicolas Grenié",
-        photo: "/assets/img/all-images/cfp/nicolas-grenie.png",
-        linkedIn: "https://linkedin.com/in/nicolasgrenie",
-        twitter: "https://x.com/picsoung",
-      },
-      {
-        name: "Santiago Rincón Martínez",
-        linkedIn: "https://www.linkedin.com/in/santiago-rincon-martinez",
-        photo: "/assets/img/all-images/cfp/santiago-rincon.jpg",
-      },
-    ],
+    members: aiCommitteeMembers,
+  },
+  {
+    name: "AI Product Building",
+    id: "ai-product-building",
+    members: aiCommitteeMembers,
   },
   {
     name: "Cloud (AWS, GCP, Azure)",
@@ -134,3 +144,7 @@ export const cfpData2027: CfpTrack[] = [
     ],
   },
 ];
+
+export function countUniqueCfpMembers(tracks: readonly CfpTrack[]): number {
+  return new Set(tracks.flatMap((track) => track.members.map((member) => member.name.trim().toLowerCase()))).size;
+}

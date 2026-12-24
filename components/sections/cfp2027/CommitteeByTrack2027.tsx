@@ -9,7 +9,7 @@ export default function CommitteeByTrack2027() {
   return (
     <ol className="cfp-2027__committee">
       {cfpData2027.map((track, index) => (
-        <li key={track.id} id={`track-${track.id}`} className="cfp-2027__track" style={{ "--track-color": `var(--track-${(index % 5) + 1})` } as CSSProperties}>
+        <li key={track.id} id={`track-${track.id}`} className="cfp-2027__track" style={{ "--track-color": `var(--track-${(index % 6) + 1})` } as CSSProperties}>
           <div className="cfp-2027__track-head">
             <span className="cfp-2027__station" aria-hidden="true" />
             <span className="cfp-2027__line-code" aria-hidden="true">

@@ -20,6 +20,9 @@ describe("Conference homepage Markdown", () => {
     const body = await getHome2027Markdown();
     expect(body).toContain("[Example](https://example.com)");
     expect(body).toContain("Conference tracks");
+    expect(body).toContain("- AI Engineering");
+    expect(body).toContain("- AI Product Building");
+    expect(body).toContain("Held during DevBcn in July");
     expect(body).toContain("Before you go");
     expect(cacheTag).toHaveBeenCalledWith("sponsors:2027");
     expect(cacheLife).toHaveBeenCalledWith(expect.objectContaining({ revalidate: 86400 }));

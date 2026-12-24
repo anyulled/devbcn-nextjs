@@ -27,7 +27,7 @@ describe("edition hero actions", () => {
     });
     expect(screen.getByRole("link", { name: "Reserve Your Seat" })).toHaveAttribute("href", edition2027.tickets.url);
     act(() => {
-      jest.advanceTimersByTime(edition2027.cfp.endDay.getTime() - Date.now());
+      jest.advanceTimersByTime(edition2027.cfp.endDay.getTime() - Date.now() - 1);
     });
     expect(screen.getByRole("link", { name: "Become a Speaker" })).toBeInTheDocument();
     act(() => {

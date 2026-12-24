@@ -1,10 +1,11 @@
 "use client";
 
 import { edition2027 } from "@/config/editions/2027";
-import { formatCfpDate } from "./cfpWindow";
+import { formatCfpDate, getLastFullCfpDay } from "./cfpWindow";
 import { useCfpWindow } from "./useCfpWindow";
 
 const { startDay, endDay } = edition2027.cfp;
+const lastFullDay = getLastFullCfpDay(endDay);
 
 const padUnit = (value: number): string => String(value).padStart(2, "0");
 
@@ -38,16 +39,19 @@ export default function CfpCountdown2027() {
         <div>
           <dt>Opens</dt>
           <dd>
-            <time dateTime={startDay.toISOString()}>{formatCfpDate(startDay)}</time>
+            <time dateTime={startDay.toISOString()}>{formatCfpDate(startDay)}, 00:00 CET</time>
           </dd>
         </div>
         <div>
           <dt>Closes</dt>
           <dd>
-            <time dateTime={endDay.toISOString()}>{formatCfpDate(endDay)}</time>
+            <time dateTime={endDay.toISOString()}>{formatCfpDate(endDay)}, 00:00 CET</time>
           </dd>
         </div>
       </dl>
+      <p className="cfp-2027__window-note">
+        Last full day to submit proposals: <time dateTime={lastFullDay.toISOString()}>{formatCfpDate(lastFullDay)}</time>.
+      </p>
     </aside>
   );
 }

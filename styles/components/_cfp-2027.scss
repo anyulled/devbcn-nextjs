@@ -162,6 +162,32 @@ $-hero-top: clamp(8.5rem, 14vw, 11rem);
     }
   }
 
+  &__window-note {
+    border-top: 1px solid var(--line-inverse);
+    color: var(--cyan-200);
+    font-family: var(--edition-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    margin: 1rem 0 0;
+    padding-top: 0.85rem;
+
+    time {
+      color: var(--ink-inverse);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  }
+
+  &__fact-note {
+    color: var(--cyan-200);
+    display: block;
+    font-family: var(--edition-font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    margin-top: 0.35rem;
+  }
+
   &__facts {
     border-top: 1px solid var(--line-inverse);
     display: grid;

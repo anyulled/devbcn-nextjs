@@ -3,13 +3,13 @@ import ClosingBand2027 from "@/components/sections/home8/ClosingBand2027";
 import ScrollHeading2027 from "@/components/sections/home8/ScrollHeading2027";
 import TrackRoute2027 from "@/components/sections/home8/TrackRoute2027";
 import ParallaxPhoto from "@/components/ui/ParallaxPhoto";
-import { cfpData2027 } from "@/config/cfp/cfpData2027";
+import { CFP_2027_FORMATS, CFP_2027_MAX_PROPOSALS, cfpData2027, countUniqueCfpMembers } from "@/config/cfp/cfpData2027";
 import { formatEventDateRange } from "@/config/editions";
 import { edition2027 } from "@/config/editions/2027";
 import { PARALLAX_PHOTOS } from "@/config/parallax-photos";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { formatCfpShortDate } from "./cfpWindow";
+import { formatCfpDate, formatCfpShortDate, getLastFullCfpDay } from "./cfpWindow";
 import CfpCountdown2027 from "./CfpCountdown2027";
 import CfpStatus2027 from "./CfpStatus2027";
 import CommitteeByTrack2027 from "./CommitteeByTrack2027";
@@ -17,7 +17,8 @@ import CommitteeByTrack2027 from "./CommitteeByTrack2027";
 const editionPath = `/${edition2027.edition}`;
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 const { startDay, endDay } = edition2027.cfp;
-const totalMembers = cfpData2027.reduce((sum, track) => sum + track.members.length, 0);
+const lastFullDay = getLastFullCfpDay(endDay);
+const totalMembers = countUniqueCfpMembers(cfpData2027);
 
 export default function Cfp2027() {
   return (
@@ -32,8 +33,8 @@ export default function Cfp2027() {
               Share what you’ve <em>built</em>.
             </h1>
             <p className="cfp-2027__lead">
-              DevBcn 2027 runs on {eventDates} at {edition2027.venue.name} across {cfpData2027.length} tracks. Submit your talk or workshop proposal to be
-              reviewed by the programme committee.
+              DevBcn 2027 runs on {eventDates} at {edition2027.venue.name} across {cfpData2027.length} tracks. Submit {CFP_2027_FORMATS[0]} or{" "}
+              {CFP_2027_FORMATS[1]} — up to {CFP_2027_MAX_PROPOSALS} proposals per speaker — to be reviewed by the programme committee.
             </p>
             <div className="cfp-2027__actions">
               <CfpStatus2027 />
@@ -50,6 +51,7 @@ export default function Cfp2027() {
               <dt>CFP window</dt>
               <dd>
                 {formatCfpShortDate(startDay)} – {formatCfpShortDate(endDay)} 2027
+                <span className="cfp-2027__fact-note">00:00 CET · last full day {formatCfpShortDate(lastFullDay)}</span>
               </dd>
             </div>
             <div>
@@ -70,11 +72,15 @@ export default function Cfp2027() {
             <Eyebrow2027 index="01">The review</Eyebrow2027>
             <ScrollHeading2027 id="review-title">Reviewed by practitioners</ScrollHeading2027>
             <p className="cfp-2027__prep-copy">
-              Each track is curated by experienced professionals who review and select the talks and workshops for DevBcn 2027.
+              Each track is curated by experienced professionals who review submissions for DevBcn 2027. We accept {CFP_2027_FORMATS.join(" and ")}, with up to{" "}
+              {CFP_2027_MAX_PROPOSALS} proposals per speaker. Last full day to submit: {formatCfpDate(lastFullDay)}.
             </p>
             <div className="cfp-2027__mentoring-callout">
               <h3>Speaking Mentoring</h3>
-              <p>Bring a talk idea or an abstract. Get practical feedback in a small group, whether you’re preparing your first talk or your next one.</p>
+              <p>
+                Speaking Mentoring takes place during DevBcn in July ({eventDates}), not before this CFP closes. Bring a talk idea or draft abstract for
+                small-group feedback on future talks.
+              </p>
               <Link href={`${editionPath}/mentoring`} className="home-2027__text-link">
                 Explore speaking mentoring <ArrowRight aria-hidden="true" />
               </Link>
@@ -93,9 +99,9 @@ export default function Cfp2027() {
       <section aria-labelledby="tracks-title" className="home-2027__section home-2027__tracks">
         <div className="home-2027__inner">
           <div className="home-2027__tracks-intro">
-            <Eyebrow2027 index="02">Five tracks</Eyebrow2027>
+            <Eyebrow2027 index="02">Six tracks</Eyebrow2027>
             <ScrollHeading2027 id="tracks-title">Pick your line</ScrollHeading2027>
-            <p>{cfpData2027.length} tracks spanning JVM, frontend, AI, cloud infrastructure, and engineering leadership.</p>
+            <p>{cfpData2027.length} tracks spanning Backend, Frontend, AI Engineering, AI Product Building, Cloud, and Leadership.</p>
           </div>
           <TrackRoute2027 />
         </div>
@@ -116,7 +122,7 @@ export default function Cfp2027() {
 
       <ClosingBand2027
         title="Bring your story to Barcelona."
-        description="Working on your first talk or refining an abstract? Join a Speaking Mentoring session or submit when the CFP is open."
+        description={`Submit ${CFP_2027_FORMATS[0]} or ${CFP_2027_FORMATS[1]} (up to ${CFP_2027_MAX_PROPOSALS} proposals per speaker). Last full day: ${formatCfpDate(lastFullDay)}. Speaking Mentoring takes place during DevBcn in July for future talks.`}
         actions={
           <>
             <CfpStatus2027 />

@@ -1,6 +1,6 @@
 # DevBcn - Barcelona Developers Conference
 
-> DevBcn is the Barcelona Developers Conference taking place on 6-7 July 2027 at the World Trade Center, Barcelona, featuring tracks across Java & JVM, Cloud & DevOps, Frontend, Leadership, and AI & ML.
+> DevBcn is the Barcelona Developers Conference taking place on 6-7 July 2027 at the World Trade Center, Barcelona, featuring six tracks across Backend (Java & JVM), Frontend (JavaScript, TypeScript, WASM), AI Engineering, AI Product Building, Cloud (AWS, GCP, Azure), and Leadership.
 
 ## When to use this site
 
@@ -12,9 +12,10 @@ Use this site for official information about DevBcn, including dates, venue, tic
 - [Ticket prices](https://www.devbcn.com/pricing.md): Published ticket phases and dates.
 
 - [DevBcn 2027 Home](https://www.devbcn.com/2027): Event overview, countdown, tracks, venue information, and sponsorship links.
+- [Call for Papers 2027](https://www.devbcn.com/2027/cfp): CFP dates, formats (50-minute talks and 20-minute lightning talks, both including Q&A, up to 2 proposals per speaker), 6 tracks, and programme committee.
 - [Sponsorship 2027](https://www.devbcn.com/2027/sponsorship): Sponsorship packages and opportunities for DevBcn 2027.
 - [AMA Sessions](https://www.devbcn.com/2027/ama): Ask Me Anything 1-hour speaker Q&A sessions.
-- [Speaking Mentoring](https://www.devbcn.com/2027/mentoring): 1-hour mentoring sessions on public speaking and abstract preparation.
+- [Speaking Mentoring](https://www.devbcn.com/2027/mentoring): 1-hour mentoring sessions held during DevBcn in July (6-7 July 2027) on public speaking and abstract preparation for future talks.
 - [Convince Your Boss](https://www.devbcn.com/2027/convince-your-boss): Template and tips to request conference attendance approval.
 
 ## About

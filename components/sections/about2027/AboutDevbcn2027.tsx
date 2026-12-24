@@ -109,8 +109,8 @@ export default function AboutDevbcn2027({ pastSponsors }: Readonly<{ pastSponsor
         <div className="home-2027__inner">
           <div className="home-2027__tracks-intro">
             <Eyebrow2027 index="03">The programme</Eyebrow2027>
-            <ScrollHeading2027 id="tracks-title">Five tracks across the stack</ScrollHeading2027>
-            <p>Five lines that meet at the World Trade Center on Barcelona’s waterfront.</p>
+            <ScrollHeading2027 id="tracks-title">Six tracks across the stack</ScrollHeading2027>
+            <p>Six lines that meet at the World Trade Center on Barcelona’s waterfront.</p>
           </div>
           <TrackRoute2027 />
         </div>

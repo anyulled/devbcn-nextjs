@@ -48,6 +48,8 @@ describe("2027 AMA and Speaking Mentoring pages", () => {
     render(<MentoringPage />);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sharpen your talk idea.");
+    expect(screen.getByText(/during DevBcn 2027 \(6–7 July\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/not before the 2027 CFP closes/i)).toBeInTheDocument();
     expect(screen.getByText("Up to 10 attendees")).toBeInTheDocument();
     mentoringExperience2027.steps.forEach(({ title }) => {
       expect(screen.getByRole("heading", { level: 3, name: title })).toBeInTheDocument();

@@ -87,7 +87,7 @@ export const getArchivedEditions = (): EditionYear[] => {
  * @returns Whether the CFP is currently accepting submissions
  */
 export const isCFPOpen = (config: EditionConfig, now: Date = new Date()): boolean => {
-  return now >= config.cfp.startDay && now <= config.cfp.endDay;
+  return now >= config.cfp.startDay && now < config.cfp.endDay;
 };
 
 /**

@@ -102,7 +102,7 @@ export default function Home2027Content({ sponsorsData, pastSponsors }: Readonly
               <ScrollHeading2027 id="experience-title">Meet the people behind the talks</ScrollHeading2027>
             </div>
             <p>
-              Spend two days with developers across five tracks. Compare what works in practice, take your questions to a speaker, or get feedback on a talk of
+              Spend two days with developers across six tracks. Compare what works in practice, take your questions to a speaker, or get feedback on a talk of
               your own.
             </p>
           </div>

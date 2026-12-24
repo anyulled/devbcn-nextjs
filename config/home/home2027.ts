@@ -47,7 +47,7 @@ export const homeExperiences: readonly HomeExperience[] = [
   },
   {
     title: "Speaking Mentoring",
-    description: "Bring a talk idea or an abstract. Get practical feedback in a small group, whether you’re preparing your first talk or your next one.",
+    description: "Held during DevBcn in July — not before the CFP closes. Bring a talk idea or an abstract for practical small-group feedback on future talks.",
     path: "mentoring",
     photo: PARALLAX_PHOTOS.mentoring,
     alt: "Attendees work on speaking and talk proposals together",
@@ -97,7 +97,7 @@ const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.
 
 export function buildHome2027Metadata(canonicalUrl: string): Metadata {
   const title = `DevBcn 2027: ${edition2027.theme} — Barcelona Developers Conference`;
-  const description = `DevBcn 2027, ${edition2027.theme}, returns to ${edition2027.venue.name} on ${eventDates}. Six tracks cover Backend, Frontend, AI engineering, AI product building, Cloud, and Leadership.`;
+  const description = `DevBcn 2027, ${edition2027.theme}, returns to ${edition2027.venue.name} on ${eventDates}. Six tracks cover Backend, Frontend, AI Engineering, AI Product Building, Cloud, and Leadership.`;
 
   return {
     title: { absolute: title },
@@ -107,7 +107,7 @@ export function buildHome2027Metadata(canonicalUrl: string): Metadata {
       "The Agentic Edition",
       "Barcelona developers conference",
       "software engineering conference",
-      "AI engineering",
+      "AI Engineering",
       "Java",
       "Frontend",
       "Cloud",
