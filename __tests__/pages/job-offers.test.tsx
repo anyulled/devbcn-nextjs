@@ -20,6 +20,16 @@ jest.mock("@/config/editions", () => ({
   })),
   getAvailableEditions: jest.fn(() => ["2025"]),
   formatEventDateRange: jest.fn(() => "July 10-11, 2025"),
+  isValidEditionYear: jest.fn((year: string) => year === "2025"),
+}));
+
+const mockNotFound = jest.fn(() => {
+  throw new Error("NEXT_NOT_FOUND");
+});
+
+jest.mock("next/navigation", () => ({
+  __esModule: true,
+  notFound: () => mockNotFound(),
 }));
 
 // Mock components
@@ -90,5 +100,12 @@ describe("Job Offers Page", () => {
     const { generateStaticParams } = await import("@/app/[year]/job-offers/page");
     const staticParams = await generateStaticParams();
     expect(staticParams).toEqual([{ year: "2025" }]);
+  });
+
+  it("calls notFound() for invalid edition years without querying Supabase", async () => {
+    const { getJobOffersForEdition } = await import("@/lib/supabase/public-queries");
+    const JobOffersPage = (await import("@/app/[year]/job-offers/page")).default;
+    await expect(JobOffersPage({ params: Promise.resolve({ year: "not-a-year" }) })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(getJobOffersForEdition).not.toHaveBeenCalled();
   });
 });

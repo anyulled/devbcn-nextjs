@@ -143,3 +143,63 @@ describe("getCompanyJobOffersForEditionBySlug", () => {
     });
   });
 });
+
+describe("getPastFeaturedSponsors", () => {
+  beforeEach(() => {
+    jest.resetModules();
+    createClientMock.mockReset();
+    process.env.NEXT_PUBLIC_STORAGE_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_STORAGE_SUPABASE_ANON_KEY = "anon-key";
+  });
+
+  it("queries all archived editions in a single .in() call and merges results", async () => {
+    const inMock = jest.fn();
+    inMock.mockReturnValueOnce({
+      in: jest.fn(async () => ({
+        data: [
+          {
+            edition: "2026",
+            name: "Dynamic Top Sponsor",
+            website: "https://dynamictop.dev",
+            logo_url: "https://cdn.dev/top.png",
+            status: "published",
+            category: { name: "Top" },
+          },
+        ],
+        error: null,
+      })),
+    });
+
+    createClientMock.mockReturnValue({
+      from: jest.fn(() => ({
+        select: jest.fn(() => ({
+          in: inMock,
+        })),
+      })),
+    });
+
+    const { getPastFeaturedSponsors } = await import("@/lib/supabase/public-queries");
+    const result = await getPastFeaturedSponsors();
+
+    expect(inMock).toHaveBeenCalledTimes(1);
+    expect(inMock).toHaveBeenCalledWith("edition", ["2023", "2024", "2025", "2026"]);
+    expect(result.some((sponsor) => sponsor.name === "Dynamic Top Sponsor")).toBe(true);
+  });
+
+  it("falls back to static past sponsors when Supabase fails", async () => {
+    createClientMock.mockReturnValue({
+      from: jest.fn(() => ({
+        select: jest.fn(() => ({
+          in: jest.fn(() => ({
+            in: jest.fn(async () => ({ data: null, error: { message: "timeout" } })),
+          })),
+        })),
+      })),
+    });
+
+    const { getPastFeaturedSponsors } = await import("@/lib/supabase/public-queries");
+    const result = await getPastFeaturedSponsors();
+
+    expect(result.some((sponsor) => sponsor.name === "JetBrains")).toBe(true);
+  });
+});

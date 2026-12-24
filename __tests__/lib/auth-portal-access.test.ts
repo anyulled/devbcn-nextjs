@@ -97,4 +97,14 @@ describe("portal-access helpers", () => {
     expect(access.hasLookupError).toBe(true);
     expect(access.role).toBeNull();
   });
+
+  it("skips sponsor_users query when user is already a global_admin", async () => {
+    const stub = createSupabaseStub(MOCK_USER, "global_admin", ["sp-1"]);
+    const { getPortalAccess } = await import("@/lib/auth/portal-access");
+
+    const access = await getPortalAccess(stub);
+    expect(access.isGlobalAdmin).toBe(true);
+    expect(stub.from).toHaveBeenCalledTimes(1);
+    expect(stub.from).toHaveBeenCalledWith("user_roles");
+  });
 });

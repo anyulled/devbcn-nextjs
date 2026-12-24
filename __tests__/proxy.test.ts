@@ -3,10 +3,14 @@ import type { NextRequest } from "next/server";
 
 import { proxy } from "@/proxy";
 
-const createRequest = (url: string) =>
+const createRequest = (url: string, cookies: Array<{ name: string; value: string }> = []) =>
   ({
     nextUrl: new URL(url),
     url,
+    headers: new Headers(),
+    cookies: {
+      getAll: () => cookies,
+    },
   }) as unknown as NextRequest;
 
 describe("middleware", () => {
@@ -78,14 +82,27 @@ describe("middleware", () => {
 });
 
 describe("unknown top-level routes", () => {
-  it("passes top-level files through to Next.js", async () => {
-    const request = {
-      nextUrl: new URL("https://www.devbcn.com/archive.tar.gz"),
-      url: "https://www.devbcn.com/archive.tar.gz",
-      headers: new Headers(),
-    } as unknown as NextRequest;
+  it("passes allowed top-level files through to Next.js", async () => {
+    const request = createRequest("https://www.devbcn.com/llms.txt");
     const response = await proxy(request);
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("returns 404 for unknown dotted bot probes at the edge", async () => {
+    for (const path of ["/archive.tar.gz", "/sitemap_index.xml", "/products.json", "/apple-touch-icon.png"]) {
+      const request = createRequest(`https://www.devbcn.com${path}`);
+      const response = await proxy(request);
+      expect(response.status).toBe(404);
+    }
+  });
+
+  it("skips Supabase auth.getUser when no sb- auth cookie is present", async () => {
+    const fetchSpy = jest.spyOn(globalThis, "fetch");
+    const request = createRequest("https://www.devbcn.com/admin/login");
+    const response = await proxy(request);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 
   it("returns a real markdown 404 for an invalid edition path", async () => {

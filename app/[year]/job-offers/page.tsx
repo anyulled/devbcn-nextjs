@@ -2,12 +2,13 @@ import PageHeader from "@/components/layout/PageHeader";
 import CTASection from "@/components/sections/CTASection";
 import { getJobOffersForEdition } from "@/lib/supabase/public-queries";
 import { Company } from "@/config/job-offers/types";
-import { getAvailableEditions, getEditionConfig } from "@/config/editions";
+import { getAvailableEditions, getEditionConfig, isValidEditionYear } from "@/config/editions";
 import { generateItemListSchema, serializeJsonLd } from "@/lib/shared/jsonld";
 import { slugify } from "@/lib/shared/slugify";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import Script from "next/script";
 
 interface JobOffersPageProps {
@@ -21,6 +22,9 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: JobOffersPageProps): Promise<Metadata> {
   const { year } = await params;
+  if (!isValidEditionYear(year)) {
+    notFound();
+  }
   const companies = await getJobOffersForEdition(year);
   const companyCount = companies.length;
 
@@ -65,6 +69,9 @@ function generateJsonLDSchema(companies: Company[], year: string) {
 
 export default async function JobOffers({ params }: JobOffersPageProps) {
   const { year } = await params;
+  if (!isValidEditionYear(year)) {
+    notFound();
+  }
   const companies = await getJobOffersForEdition(year);
   const eventData = getEditionConfig(year);
 

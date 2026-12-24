@@ -6,12 +6,13 @@ const Section3 = dynamic(() => import("@/components/sections/home8/section3"));
 const Section4 = dynamic(() => import("@/components/sections/home8/section4"));
 const Section5 = dynamic(() => import("@/components/sections/home8/section5"));
 const Section6 = dynamic(() => import("@/components/sections/home8/section6"));
-import { formatEventDateRange, getArchivedEditions, getEditionConfig } from "@/config/editions";
+import { formatEventDateRange, getArchivedEditions, getEditionConfig, isValidEditionYear } from "@/config/editions";
 import { getFeaturedSpeakers, getSpeakers } from "@/hooks/useSpeakers";
 import { generateEventSchema, generateOrganizationSchema, serializeJsonLd } from "@/lib/shared/jsonld";
 import type { Metadata } from "next";
 import Script from "next/script";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
 import { Suspense } from "react";
 
@@ -28,6 +29,9 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { year } = await params;
+  if (!isValidEditionYear(year)) {
+    notFound();
+  }
   const config = getEditionConfig(year);
   const eventDate = formatEventDateRange(config.event.startDay, config.event.endDay);
 
@@ -97,6 +101,9 @@ async function EditionContent({ year }: Readonly<{ year: string }>) {
 
 export default async function Page({ params }: Readonly<PageProps>) {
   const { year } = await params;
+  if (!isValidEditionYear(year)) {
+    notFound();
+  }
   const config = getEditionConfig(year);
 
   return (
