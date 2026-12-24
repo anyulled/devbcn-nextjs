@@ -13,6 +13,7 @@ This document provides system instructions for AI coding assistants working on t
 
 ## AI Usage Norms
 
+- **Pre-flight Git Sync**: Always start from a clean working tree and the latest snapshot of `origin/main` before reading, editing, building, or running migrations. Run `git fetch --all --prune`, check `git status` and branch divergence against `origin/main`, and rebase or merge `origin/main` if behind so local work is never based on stale code.
 - Always start with a clean state and the latest snapshot from `main`.
 - No unchecked AI-generated code should be pushed to main. All code must pass the test suite.
 - Ensure code changes are manually reviewed as per branch protection rules.
