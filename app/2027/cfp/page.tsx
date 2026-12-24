@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 
 const eventDates = formatEventDateRange(edition2027.event.startDay, edition2027.event.endDay);
 const title = `Call for Papers • DevBcn 2027: ${edition2027.theme}`;
-const description = `Call for Papers for DevBcn 2027, ${edition2027.theme}, on ${eventDates} at ${edition2027.venue.name}. Meet the CFP committee and submit your talk proposal.`;
+const description = `Call for Papers for DevBcn 2027, ${edition2027.theme}, on ${eventDates} at ${edition2027.venue.name}. Six tracks accepting 50-minute talks and 20-minute lightning talks (including Q&A), up to 2 proposals per speaker.`;
 
 export const metadata: Metadata = {
   title: "Call for Papers - DevBcn 2027",

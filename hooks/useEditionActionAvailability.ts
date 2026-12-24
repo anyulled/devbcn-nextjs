@@ -13,7 +13,7 @@ export function useEditionActionAvailability(config: EditionConfig, enabled = tr
   useEffect(() => {
     if (!enabled) return;
 
-    const boundaries = [config.cfp.startDay.getTime(), config.cfp.endDay.getTime() + 1, ticketStart.getTime(), ticketEnd.getTime() + 1];
+    const boundaries = [config.cfp.startDay.getTime(), config.cfp.endDay.getTime(), ticketStart.getTime(), ticketEnd.getTime() + 1];
     const timer: { current?: ReturnType<typeof setTimeout> } = {};
     const update = () => {
       const current = Date.now();
@@ -29,6 +29,6 @@ export function useEditionActionAvailability(config: EditionConfig, enabled = tr
     isInitialized: now !== null,
     isBeforeTicketSale: now !== null && now < ticketStart.getTime(),
     showTickets: now !== null && now >= ticketStart.getTime() && now <= ticketEnd.getTime(),
-    showCfp: now !== null && now >= config.cfp.startDay.getTime() && now <= config.cfp.endDay.getTime(),
+    showCfp: now !== null && now >= config.cfp.startDay.getTime() && now < config.cfp.endDay.getTime(),
   };
 }

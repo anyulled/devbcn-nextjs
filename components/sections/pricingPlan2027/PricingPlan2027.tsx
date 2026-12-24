@@ -80,7 +80,7 @@ export default function PricingPlan2027() {
           <div className="home-2027__intro">
             <div className="home-2027__tracks-intro">
               <Eyebrow2027 index="02">The programme</Eyebrow2027>
-              <ScrollHeading2027 id="programme-title">Two days, five tracks</ScrollHeading2027>
+              <ScrollHeading2027 id="programme-title">Two days, six tracks</ScrollHeading2027>
             </div>
             <p>
               DevBcn 2027 runs on {eventDates} at {edition2027.venue.name}, with {cfpData2027.length} tracks across the stack.

@@ -41,8 +41,8 @@ describe("ai-copy-prompts", () => {
     expect(context.dates).toBe("July 6–7, 2027 · World Trade Center, Barcelona");
     expect(context.venue).toBe("World Trade Center, Barcelona");
     expect(context.tracks).toHaveLength(6);
-    expect(context.tracks).toContain("AI engineering");
-    expect(context.tracks).toContain("AI product building");
+    expect(context.tracks).toContain("AI Engineering");
+    expect(context.tracks).toContain("AI Product Building");
     expect(context.sessionFormats).toEqual(["50-minute talks", "20-minute lightning talks"]);
     expect(context.pastAttendance).toContain("800–1000+");
     expect(context.website).toBe("https://www.devbcn.com/2027");
