@@ -25,6 +25,8 @@ test("social sync claims work against PostgreSQL 16", async (context) => {
     CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text);
     CREATE PUBLICATION supabase_realtime;
+    CREATE SCHEMA IF NOT EXISTS private;
+    CREATE FUNCTION private.is_global_admin(user_uid uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$;
     CREATE FUNCTION public.is_global_admin(user_uid uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT false $$;
     `);
     await pool.query("CREATE OR REPLACE FUNCTION public.is_global_admin(user_uid uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT true $$");
