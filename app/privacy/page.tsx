@@ -1,5 +1,6 @@
 import "@/styles/vendor/bootstrap.min.css";
 import "@/styles/main.scss";
+import CookiePreferencesButton from "@/components/consent/CookiePreferencesButton";
 import PageHeader from "@/components/layout/PageHeader";
 import PrivacyPolicy from "@/components/legal/PrivacyPolicy";
 import type { Metadata } from "next";
@@ -20,6 +21,8 @@ export default function PrivacyPage() {
             <div className="col-lg-10 m-auto">
               <div className="blog-deatils-content heading2">
                 <PrivacyPolicy />
+                <div className="space24" />
+                <CookiePreferencesButton className="vl-btn1" label="Manage Cookie Preferences" />
               </div>
             </div>
           </div>
