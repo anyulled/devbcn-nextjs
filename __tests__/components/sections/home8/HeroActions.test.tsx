@@ -21,7 +21,7 @@ describe("edition hero actions", () => {
     act(() => {
       jest.advanceTimersByTime(1);
     });
-    expect(screen.getByRole("link", { name: "Become a Speaker" })).toHaveAttribute("href", "https://sessionize.com/devbcn-2027/?e=f455b8");
+    expect(screen.getByRole("link", { name: "Become a Speaker" })).toHaveAttribute("href", "https://sessionize.com/devbcn-2027/");
     act(() => {
       jest.advanceTimersByTime(edition2027.tickets.startDay.getTime() - Date.now());
     });
