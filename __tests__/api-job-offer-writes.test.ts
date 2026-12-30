@@ -109,16 +109,18 @@ describe("sponsor offer writes", () => {
   });
 
   it("returns a conflict when the database rejects a concurrent insert", async () => {
+    const write = query({ error: { code: "23514", message: "Job offer limit reached" } });
     mockFrom
       .mockReturnValueOnce(query({ data: { edition: "2025", category_id: 1, max_job_offers_override: 2 } }))
       .mockReturnValueOnce(query({ data: { max_job_offers: 1 } }))
       .mockReturnValueOnce({ select: () => ({ eq: async () => ({ count: 1 }) }) })
-      .mockReturnValueOnce(query({ error: { code: "23514", message: "Job offer limit reached" } }));
+      .mockReturnValueOnce(write);
 
     const { POST: createOffer } = await import("@/app/api/sponsor/job-offers/route");
     const response = await createOffer(request({ ...offer, sponsorId }));
 
     expect(response.status).toBe(409);
+    expect(write.insert).toHaveBeenCalledTimes(1);
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 

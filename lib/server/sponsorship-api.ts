@@ -83,7 +83,7 @@ export async function list(request: Request): Promise<Response> {
   const parsed = z
     .object({
       limit: z.coerce.number().int().min(1).max(100).default(50),
-      offset: z.coerce.number().int().min(0).max(999999).default(0),
+      cursor: z.string().uuid().optional(),
       updatedSince: z.iso.datetime({ offset: true }).optional(),
       edition: edition.optional(),
     })
@@ -91,18 +91,18 @@ export async function list(request: Request): Promise<Response> {
     .safeParse(Object.fromEntries(params));
   if (!parsed.success || [...params.keys()].some((key) => params.getAll(key).length !== 1)) return Response.json({ error: "Invalid query" }, { status: 400 });
   try {
-    const { limit, offset, updatedSince, edition: year } = parsed.data;
+    const { limit, cursor, updatedSince, edition: year } = parsed.data;
     const query = createAdminClient()
       .from("sponsors")
       .select(selection)
-      .order("updated_at")
       .order("id")
-      .range(offset, offset + limit);
-    const withDate = updatedSince ? query.gte("updated_at", updatedSince) : query;
+      .limit(limit + 1);
+    const afterCursor = cursor ? query.gt("id", cursor) : query;
+    const withDate = updatedSince ? afterCursor.gte("updated_at", updatedSince) : afterCursor;
     const { data, error } = await (year ? withDate.eq("edition", year) : withDate);
     if (error) return failure(error);
     const rows = (data ?? []) as unknown as SponsorRow[];
-    return Response.json({ items: rows.slice(0, limit).map(present), pagination: { offset, limit, nextOffset: rows.length > limit ? offset + limit : null } });
+    return Response.json({ items: rows.slice(0, limit).map(present), pagination: { limit, nextCursor: rows.length > limit ? rows[limit - 1].id : null } });
   } catch (error) {
     return failure(error);
   }
@@ -150,6 +150,7 @@ export async function mutate(payload: Mutation, operation: "create" | "update" |
       p_cancelled: payload.cancelled ?? false,
       p_operation: operation,
     });
+    if (error?.code === "23505") return Response.json({ error: "conflict" }, { status: 409 });
     if (error) return failure(error);
     const parsed = z
       .array(z.object({ outcome: z.string(), sponsor_id: z.string().uuid().nullable(), version: z.number().nullable() }))

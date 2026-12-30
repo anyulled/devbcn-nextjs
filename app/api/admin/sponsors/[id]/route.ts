@@ -21,7 +21,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const parsed = sponsorWriteSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success || parsed.data.version === undefined) return NextResponse.json({ error: "Invalid sponsor payload" }, { status: 400 });
     const result = await saveSponsor(parsed.data, access.user.id, id);
-    if (result.outcome === "conflict") return NextResponse.json({ error: "This sponsor was changed by someone else. Reload before saving." }, { status: 409 });
+    if (result.outcome === "conflict")
+      return NextResponse.json(
+        { error: "This sponsor changed or its linked edition cannot be modified. Reload and verify the edition before saving." },
+        { status: 409 }
+      );
     if (result.outcome === "not_found") return NextResponse.json({ error: "Sponsor not found" }, { status: 404 });
     if (result.outcome !== "updated") throw new Error(`Unexpected save outcome: ${result.outcome}`);
     invalidateSponsorEditions(result.previous_edition, parsed.data.edition);

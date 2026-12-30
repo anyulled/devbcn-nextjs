@@ -194,6 +194,10 @@ function SocialSection({ register, errors }: Readonly<{ register: UseFormRegiste
   );
 }
 
+function applyCancellationStatus(next: boolean, previous: boolean, resetStatus: () => void) {
+  if (next || previous) resetStatus();
+}
+
 function getSubmitLabel(isSubmitting: boolean, submitMode: "create" | "edit") {
   if (isSubmitting) return "Saving...";
   return submitMode === "create" ? "Create Sponsor" : "Save Sponsor";
@@ -277,7 +281,7 @@ export default function AdminSponsorForm({ sponsor, categories, ownerOptions, su
         return;
       }
       if (payload.version !== undefined) setVersion(payload.version);
-      if (nextCancelled !== cancelled) setValue("status", "draft");
+      applyCancellationStatus(nextCancelled, cancelled, () => setValue("status", "draft"));
       setCancelled(nextCancelled);
       setSuccessMessage("Sponsor updated successfully.");
       router.refresh();

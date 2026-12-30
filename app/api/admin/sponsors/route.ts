@@ -1,5 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getPortalAccess } from "@/lib/auth/portal-access";
 import { InvalidSponsorLogo, removeNewSponsorLogo, uploadNewSponsorLogo } from "@/lib/admin/sponsor-logo";
 import { saveSponsor, sponsorWriteSchema } from "@/lib/admin/sponsor-write";
@@ -18,10 +19,7 @@ export async function POST(request: Request) {
   try {
     const logo = await uploadNewSponsorLogo(form?.get("logo") ?? null, id);
     const data = { ...parsed.data, logo_url: logo?.url ?? parsed.data.logo_url };
-    const result = await saveSponsor(data, access.user.id, id, true).catch(async (error: unknown) => {
-      if (logo) await removeNewSponsorLogo(logo.path);
-      throw error;
-    });
+    const result = await saveWithLogoCleanup(data, access.user.id, id, logo);
     if (result.outcome !== "created") {
       if (logo) await removeNewSponsorLogo(logo.path);
       throw new Error(`Sponsor creation failed: ${result.outcome}`);
@@ -30,6 +28,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, sponsorId: result.sponsor_id });
   } catch (error) {
     return createErrorResponse(error);
+  }
+}
+
+async function saveWithLogoCleanup(data: Parameters<typeof saveSponsor>[0], actor: string, id: string, logo: { path: string } | null) {
+  try {
+    return await saveSponsor(data, actor, id, true);
+  } catch (error) {
+    if (logo && (await sponsorDefinitelyAbsent(id))) await removeNewSponsorLogo(logo.path);
+    throw error;
+  }
+}
+
+async function sponsorDefinitelyAbsent(id: string) {
+  try {
+    const { data, error } = await createAdminClient().from("sponsors").select("id").eq("id", id).maybeSingle();
+    return !error && !data;
+  } catch {
+    return false;
   }
 }
 

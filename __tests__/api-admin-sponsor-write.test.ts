@@ -6,6 +6,8 @@ const upload = jest.fn<(...args: unknown[]) => Promise<{ path: string; url: stri
 const remove = jest.fn<(...args: unknown[]) => Promise<void>>();
 const access = jest.fn<() => Promise<{ user: { id: string } | null; isGlobalAdmin: boolean }>>();
 jest.mock("@/lib/auth/portal-access", () => ({ getPortalAccess: () => access() }));
+const lookup = jest.fn<() => Promise<{ data: { id: string } | null; error: { code: string } | null }>>();
+jest.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: lookup }) }) }) }) }));
 jest.mock("@/lib/supabase/server", () => ({ createRouteHandlerClient: async () => ({}) }));
 jest.mock("@/lib/admin/sponsor-write", () => {
   const actual = jest.requireActual<typeof import("@/lib/admin/sponsor-write")>("@/lib/admin/sponsor-write");
@@ -23,6 +25,7 @@ const payload = { name: "Company", edition: "2027", categoryId: 1, maxJobOffersO
 
 beforeEach(() => {
   jest.clearAllMocks();
+  lookup.mockResolvedValue({ data: null, error: null });
   access.mockResolvedValue({ user: { id }, isGlobalAdmin: true });
   upload.mockResolvedValue({ path: "logo", url: "https://example.com/logo.png" });
   remove.mockResolvedValue();
@@ -38,6 +41,16 @@ describe("admin sponsor writes", () => {
     const response = await POST(new Request("https://example.com", { method: "POST", body: form }));
     expect(response.status).toBe(500);
     expect(remove).toHaveBeenCalledWith("logo");
+  });
+
+  it("retains the logo when the database may have committed", async () => {
+    const { POST } = await import("@/app/api/admin/sponsors/route");
+    save.mockRejectedValue(new Error("Response lost"));
+    lookup.mockResolvedValue({ data: { id }, error: null });
+    const body = new FormData();
+    body.set("payload", JSON.stringify(payload));
+    expect((await POST(new Request("https://example.com", { method: "POST", body }))).status).toBe(500);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("keeps an uploaded logo after successful creation", async () => {

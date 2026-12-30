@@ -3,9 +3,11 @@ const id = { type: "string", format: "uuid" };
 const version = { type: "integer", minimum: 1 };
 const common = { externalId: string, edition: { type: "string", pattern: "^20[0-9]{2}$" } };
 const fields = { ...common, name: string, categoryId: { type: "integer", minimum: 1 } };
-const body = (properties: object, required: string[]) => ({
+const body = (properties: object, required: string[], dependentRequired?: object) => ({
   required: true,
-  content: { "application/json": { schema: { type: "object", additionalProperties: false, properties, required } } },
+  content: {
+    "application/json": { schema: { type: "object", additionalProperties: false, properties, required, ...(dependentRequired ? { dependentRequired } : {}) } },
+  },
 });
 const readiness = {
   type: "object",
@@ -54,7 +56,7 @@ const listResponses = {
       type: "object",
       properties: {
         items: { type: "array", items: sponsorship },
-        pagination: { type: "object", properties: { offset: { type: "integer" }, limit: { type: "integer" }, nextOffset: { type: ["integer", "null"] } } },
+        pagination: { type: "object", properties: { limit: { type: "integer" }, nextCursor: { type: ["string", "null"], format: "uuid" } } },
       },
     }),
   },
@@ -79,7 +81,7 @@ export const sponsorshipOpenApi = {
         { name: "edition", in: "query", schema: common.edition },
         { name: "updatedSince", in: "query", schema: { type: "string", format: "date-time" } },
         { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 50 } },
-        { name: "offset", in: "query", schema: { type: "integer", minimum: 0, default: 0 } },
+        { name: "cursor", in: "query", schema: id },
       ],
       responses: { ...responses, ...listResponses },
     },
@@ -88,7 +90,10 @@ export const sponsorshipOpenApi = {
       security,
       description:
         "Create idempotently by externalId and edition, or explicitly link an existing sponsor with sponsorId and version. Requires write credential.",
-      requestBody: body({ ...fields, sponsorId: id, version }, ["externalId", "edition", "name", "categoryId"]),
+      requestBody: body({ ...fields, sponsorId: id, version }, ["externalId", "edition", "name", "categoryId"], {
+        sponsorId: ["version"],
+        version: ["sponsorId"],
+      }),
       responses: { ...responses, "200": mutationSuccess, "201": mutationSuccess },
     },
   },
