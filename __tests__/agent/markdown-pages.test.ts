@@ -102,7 +102,7 @@ describe("Markdown page representations", () => {
     const body = await cfp2027Markdown().text();
     expect(body).toContain("opens 1 January 2027 at 00:00 CET and closes 1 March 2027 at 00:00 CET");
     expect(body).toContain("last full day to submit proposals is 28 February 2027");
-    expect(body).toContain("https://sessionize.com/devbcn-2027/?e=f455b8");
+    expect(body).toContain("[Sessionize](https://sessionize.com/devbcn-2027/)");
     expect(body).toContain("50-minute talks (including Q&A)");
     expect(body).toContain("20-minute lightning talks (including Q&A)");
     expect(body).toContain("Maximum 2 proposals per speaker");
