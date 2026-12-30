@@ -1,37 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
+import { activeSponsor } from "@/lib/auth/active-sponsor";
 import SponsorProfileForm from "@/components/sponsor/SponsorProfileForm";
-import { redirect } from "next/navigation";
 
 export default async function SponsorProfilePage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/sponsor/login");
-  }
-
-  // Get the sponsor linked to this user
-  const { data: sponsorUsers } = await supabase
-    .from("sponsor_users")
-    .select(
-      `
-      sponsor:sponsors (
-        *
-      )
-    `
-    )
-    .eq("user_id", user.id)
-    .single();
-
-  const sponsorData = sponsorUsers?.sponsor;
-  const sponsor = Array.isArray(sponsorData) ? sponsorData[0] : sponsorData;
-
-  if (!sponsor) {
-    redirect("/sponsor");
-  }
+  const { sponsor } = await activeSponsor();
 
   return (
     <div className="sponsor-profile-page">
@@ -45,7 +16,19 @@ export default async function SponsorProfilePage() {
       </div>
 
       <div className="admin-card">
-        <SponsorProfileForm initialData={sponsor} />
+        <SponsorProfileForm
+          initialData={{
+            id: sponsor.id,
+            edition: sponsor.edition,
+            website: sponsor.website ?? "",
+            logo_url: sponsor.logo_url ?? "",
+            description: sponsor.description ?? "",
+            twitter: sponsor.twitter ?? "",
+            linkedin: sponsor.linkedin ?? "",
+            bluesky: sponsor.bluesky ?? "",
+            instagram: sponsor.instagram ?? "",
+          }}
+        />
       </div>
     </div>
   );

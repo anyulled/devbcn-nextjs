@@ -5,7 +5,7 @@ export default async function AdminDashboard() {
   const supabase = await createClient();
 
   // Fetch some stats for the dashboard
-  const { count: sponsorCount } = await supabase.from("sponsors").select("*", { count: "exact", head: true });
+  const { count: sponsorCount } = await supabase.from("sponsors").select("id", { count: "exact", head: true });
 
   const { count: jobOfferCount } = await supabase.from("job_offers").select("*", { count: "exact", head: true });
 

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { assertGlobalAdmin } from "@/lib/auth/portal-access";
+import { assertSocialPlannerAdmin } from "@/lib/social-planner/access";
 import { formatEditionDatesLabel } from "@/lib/shared/social-planner-milestones";
 import type { ActionResult, FlickrGalleryPage, MediaAssetDto } from "@/lib/shared/social-planner-types";
 import { generateMilestoneComposite } from "@/lib/social-planner/ai-image";
@@ -34,7 +34,7 @@ export async function listFlickrGalleryAction(rawInput: {
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -91,7 +91,7 @@ export async function getAnalyzedFlickrPhotoIdsAction(rawInput: { edition: strin
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -224,7 +224,7 @@ export async function importAndScreenFlickrAction(rawInput: {
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -325,7 +325,7 @@ export async function curateMediaAction(rawInput: { assetId: string; decision: "
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -368,7 +368,7 @@ export async function generateCompositeImageAction(rawInput: {
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }

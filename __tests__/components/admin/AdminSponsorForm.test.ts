@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { getContactDefaults } from "@/components/admin/AdminSponsorForm";
+import { getContactDefaults, parseQuotaOverride } from "@/lib/shared/admin-sponsor-form";
 import type { AdminSponsorRecord } from "@/lib/admin/sponsors";
 
 describe("getContactDefaults", () => {
@@ -22,5 +22,14 @@ describe("getContactDefaults", () => {
         name: "anyul",
       },
     ]);
+  });
+});
+
+describe("parseQuotaOverride", () => {
+  it("keeps an untouched or empty override unset while accepting zero", () => {
+    expect(parseQuotaOverride(null)).toBeNull();
+    expect(parseQuotaOverride(undefined)).toBeNull();
+    expect(parseQuotaOverride("")).toBeNull();
+    expect(parseQuotaOverride("0")).toBe(0);
   });
 });

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { getPortalAccess } from "@/lib/auth/portal-access";
 import { getSponsorsTag } from "@/lib/revalidate";
 import { jobOfferSchema, type JobOfferValues } from "@/lib/shared/job-offer-form";
+import { getSponsorJobOfferLimit } from "@/lib/shared/sponsor-job-quota";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createRouteHandlerClient } from "@/lib/supabase/server";
 
 const payloadSchema = jobOfferSchema.extend({ sponsorId: z.string().uuid(), id: z.string().uuid().optional() });
@@ -27,12 +29,18 @@ async function saveJobOffer(request: Request, editing: boolean) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const { data: sponsor, error: sponsorError } = await supabase.from("sponsors").select("edition, category_id").eq("id", sponsorId).single();
+  const { data: sponsor, error: sponsorError } = await createAdminClient()
+    .from("sponsors")
+    .select("edition, category_id, max_job_offers_override")
+    .eq("id", sponsorId)
+    .single();
   if (sponsorError || !sponsor?.edition) {
     return NextResponse.json({ error: sponsorError?.message || "Could not resolve the sponsor edition" }, { status: 500 });
   }
 
-  const writeError = id ? await updateJobOffer(supabase, sponsorId, id, fields) : await insertJobOffer(supabase, sponsorId, sponsor.category_id, fields);
+  const writeError = id
+    ? await updateJobOffer(supabase, sponsorId, id, fields)
+    : await insertJobOffer(supabase, sponsorId, sponsor.category_id, sponsor.max_job_offers_override, fields);
   if (writeError) return writeError;
 
   revalidateTag(getSponsorsTag(sponsor.edition), { expire: 0 });
@@ -55,9 +63,11 @@ async function updateJobOffer(supabase: Client, sponsorId: string, id: string, v
   return null;
 }
 
-async function insertJobOffer(supabase: Client, sponsorId: string, categoryId: number, values: JobOfferValues) {
+async function insertJobOffer(supabase: Client, sponsorId: string, categoryId: number | null, override: number | null, values: JobOfferValues) {
   const [category, offers] = await Promise.all([
-    supabase.from("sponsor_categories").select("max_job_offers").eq("id", categoryId).single(),
+    categoryId === null
+      ? Promise.resolve({ data: { max_job_offers: 0 }, error: null })
+      : supabase.from("sponsor_categories").select("max_job_offers").eq("id", categoryId).single(),
     supabase.from("job_offers").select("id", { count: "exact", head: true }).eq("sponsor_id", sponsorId),
   ]);
 
@@ -65,11 +75,14 @@ async function insertJobOffer(supabase: Client, sponsorId: string, categoryId: n
     return NextResponse.json({ error: "Could not verify the job offer limit" }, { status: 500 });
   }
 
-  if (offers.count >= category.data.max_job_offers) {
+  if (offers.count >= getSponsorJobOfferLimit(override, category.data.max_job_offers)) {
     return NextResponse.json({ error: "Job offer limit reached" }, { status: 409 });
   }
 
   const { error } = await supabase.from("job_offers").insert({ ...values, sponsor_id: sponsorId, date_posted: new Date().toISOString() });
+  if (error?.code === "23514" && error.message === "Job offer limit reached") {
+    return NextResponse.json({ error: error.message }, { status: 409 });
+  }
   return error ? NextResponse.json({ error: error.message }, { status: 500 }) : null;
 }
 

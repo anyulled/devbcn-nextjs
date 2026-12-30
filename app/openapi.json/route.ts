@@ -1,3 +1,5 @@
+import { sponsorshipOpenApi } from "@/lib/server/sponsorship-openapi";
+
 export function GET(): Response {
   const problemSchema = {
     type: "object",
@@ -12,7 +14,7 @@ export function GET(): Response {
   };
   const specification = {
     openapi: "3.1.0",
-    info: { title: "DevBcn conference information", version: "1.0.0", description: "Read-only public information about DevBcn conference editions." },
+    info: { title: "DevBcn conference information", version: "1.0.0", description: "Public conference information and authenticated sponsorship management." },
     servers: [{ url: "https://www.devbcn.com" }],
     paths: {
       "/api/conference": {
@@ -147,8 +149,10 @@ export function GET(): Response {
   };
   return Response.json({
     ...specification,
+    components: { securitySchemes: { sponsorshipBearer: { type: "http", scheme: "bearer", description: "Separate server-side read and write credentials" } } },
     paths: {
       ...specification.paths,
+      ...sponsorshipOpenApi,
       "/api/v1/conference": { get: { ...specification.paths["/api/conference"].get, operationId: "getConferenceInformationV1" } },
     },
   });

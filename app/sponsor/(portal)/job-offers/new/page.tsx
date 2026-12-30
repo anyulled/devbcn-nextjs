@@ -1,38 +1,15 @@
-import { createClient } from "@/lib/supabase/server";
+import { getSponsorJobOfferLimit } from "@/lib/shared/sponsor-job-quota";
+import { activeSponsor } from "@/lib/auth/active-sponsor";
 import JobOfferForm from "@/components/sponsor/JobOfferForm";
 import { redirect } from "next/navigation";
 
 export default async function NewJobOfferPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/sponsor/login");
-  }
-
-  // Get the sponsor linked to this user
-  const { data: sponsorUsers } = await supabase
-    .from("sponsor_users")
-    .select("sponsor:sponsors(id, name, edition, category_id)")
-    .eq("user_id", user.id)
-    .single();
-
-  const sponsorData = sponsorUsers?.sponsor;
-  const sponsor = (Array.isArray(sponsorData) ? sponsorData[0] : sponsorData) as { id: string; name: string; edition: string; category_id: string };
-
-  if (!sponsor) {
-    redirect("/sponsor");
-  }
+  const { supabase, sponsor } = await activeSponsor();
 
   // Double-check limits server-side
   const { count: jobOfferCount } = await supabase.from("job_offers").select("*", { count: "exact", head: true }).eq("sponsor_id", sponsor.id);
 
-  const { data: category } = await supabase.from("sponsor_categories").select("max_job_offers").eq("id", sponsor.category_id).single();
-
-  const maxOffers = category?.max_job_offers || 0;
+  const maxOffers = getSponsorJobOfferLimit(sponsor.max_job_offers_override, sponsor.category?.max_job_offers);
 
   if (jobOfferCount !== null && jobOfferCount >= maxOffers) {
     redirect("/sponsor/job-offers?error=limit_reached");

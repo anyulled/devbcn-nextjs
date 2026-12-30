@@ -1,7 +1,7 @@
 "use server";
 
 import { CURRENT_EDITION } from "@/config/editions";
-import { assertGlobalAdmin } from "@/lib/auth/portal-access";
+import { assertSocialPlannerAdmin } from "@/lib/social-planner/access";
 import type { ActionResult, MonthCalendarSlot, ProviderMetricRow, SyncRunSnapshot } from "@/lib/shared/social-planner-types";
 import { mapSyncRunRow, type RawSyncRunRow } from "@/lib/social-planner/mappers";
 import { startSocialSync } from "@/lib/social-planner/start-sync";
@@ -17,7 +17,7 @@ export async function triggerSyncAction(rawInput?: { edition?: string }): Promis
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -34,7 +34,7 @@ export async function triggerSyncAction(rawInput?: { edition?: string }): Promis
 
 export async function getSyncRunStatusAction(runId: string): Promise<ActionResult<SyncRunSnapshot>> {
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -60,7 +60,7 @@ export async function getMonthSlotsAction(rawInput: { edition: string; yearMonth
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -76,7 +76,7 @@ export async function getMonthSlotsAction(rawInput: { edition: string; yearMonth
 
 export async function getProviderMetricsAction(): Promise<ActionResult<ProviderMetricRow[]>> {
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }

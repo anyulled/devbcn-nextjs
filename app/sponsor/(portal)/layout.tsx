@@ -6,7 +6,15 @@ import { redirect } from "next/navigation";
 import { getSponsorRedirectPath, getPortalAccess } from "@/lib/auth/portal-access";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function SponsorLayout({
+export default function SponsorLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <React.Suspense fallback={<p role="status">Loading sponsor portal…</p>}>
+      <SponsorWorkspace>{children}</SponsorWorkspace>
+    </React.Suspense>
+  );
+}
+
+async function SponsorWorkspace({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -63,7 +71,9 @@ export default async function SponsorLayout({
         </div>
       </aside>
 
-      <main className="admin-main">{children}</main>
+      <main className="admin-main">
+        <React.Suspense fallback={<p role="status">Loading…</p>}>{children}</React.Suspense>
+      </main>
     </div>
   );
 }

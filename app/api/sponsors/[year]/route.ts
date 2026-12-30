@@ -65,7 +65,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const requestedStatus = new URL(request.url).searchParams.get("status");
   const adminClient = createAdminClient();
-  const baseQuery = adminClient.from("sponsors").select("id, name, logo_url, sponsor_categories(name)").eq("edition", year);
+  const baseQuery = adminClient.from("sponsors").select("id, name, logo_url, sponsor_categories(name)").eq("edition", year).is("cancelled_at", null);
 
   const filteredQuery =
     requestedStatus === "published" || requestedStatus === "needs_review"

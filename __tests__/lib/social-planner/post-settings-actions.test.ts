@@ -21,9 +21,9 @@ jest.mock("next/cache", () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
 }));
 
-jest.mock("@/lib/auth/portal-access", () => ({
+jest.mock("@/lib/social-planner/access", () => ({
   __esModule: true,
-  assertGlobalAdmin: () => mockAssertGlobalAdmin(),
+  assertSocialPlannerAdmin: () => mockAssertGlobalAdmin(),
 }));
 
 jest.mock("@/lib/supabase/server", () => ({

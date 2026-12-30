@@ -1,5 +1,8 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
+import { getSponsorFormOptions } from "@/lib/admin/sponsor-options";
+import { assertGlobalAdmin } from "@/lib/auth/portal-access";
 import AdminSponsorForm from "@/components/admin/AdminSponsorForm";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -10,20 +13,32 @@ interface AdminSponsorPageProps {
   }>;
 }
 
-export default async function AdminSponsorDetailPage({ params }: Readonly<AdminSponsorPageProps>) {
+export default function AdminSponsorDetailPage(props: Readonly<AdminSponsorPageProps>) {
+  return (
+    <Suspense fallback={<p>Loading sponsor...</p>}>
+      <AdminSponsorDetailContent {...props} />
+    </Suspense>
+  );
+}
+
+async function AdminSponsorDetailContent({ params }: Readonly<AdminSponsorPageProps>) {
   const { id } = await params;
   const supabase = await createClient();
+  if (!(await assertGlobalAdmin(supabase)).ok) notFound();
   const adminClient = createAdminClient();
 
-  const [{ data: sponsor, error: sponsorError }, { data: categories }, { data: roleRows }, { data: authUsersPage, error: authUsersError }] = await Promise.all([
-    supabase
+  const [{ data: sponsor, error: sponsorError }, { categories, ownerOptions }] = await Promise.all([
+    adminClient
       .from("sponsors")
       .select(
         `
         id,
+        version:integration_version,
+        cancelled_at,
         name,
         edition,
         category_id,
+        max_job_offers_override,
         status,
         internal_owner_user_id,
         website,
@@ -41,43 +56,22 @@ export default async function AdminSponsorDetailPage({ params }: Readonly<AdminS
       )
       .eq("id", id)
       .maybeSingle(),
-    supabase.from("sponsor_categories").select("id, name").order("name"),
-    supabase.from("user_roles").select("user_id").eq("role", "global_admin"),
-    adminClient.auth.admin.listUsers({
-      page: 1,
-      perPage: 100,
-    }),
+    getSponsorFormOptions(adminClient),
   ]);
-
-  if (sponsorError || !sponsor) {
-    notFound();
-  }
-
-  if (authUsersError) {
-    throw new Error(authUsersError.message);
-  }
-
-  const adminUserIds = new Set((roleRows ?? []).map((row) => row.user_id).filter((userId): userId is string => typeof userId === "string"));
-
-  const ownerOptions = authUsersPage.users
-    .filter((user) => adminUserIds.has(user.id))
-    .map((user) => ({
-      userId: user.id,
-      label: user.email ? `${user.email}${user.user_metadata?.full_name ? ` (${user.user_metadata.full_name as string})` : ""}` : user.id,
-    }))
-    .sort((left, right) => left.label.localeCompare(right.label));
+  if (sponsorError) throw new Error("Cannot load sponsor", { cause: sponsorError });
+  if (!sponsor) notFound();
 
   return (
     <div className="admin-sponsor-detail-page">
       <div className="admin-content-header compact">
         <div>
           <h2>Edit Sponsor</h2>
-          <p className="subtitle">Keep the canonical sponsor profile polished, assign access, and control its public status.</p>
+          <p className="subtitle">Manage the company profile, publication status and portal access.</p>
         </div>
       </div>
 
       <div className="admin-card">
-        <AdminSponsorForm sponsor={sponsor} categories={categories ?? []} ownerOptions={ownerOptions} />
+        <AdminSponsorForm sponsor={sponsor} categories={categories} ownerOptions={ownerOptions} />
       </div>
     </div>
   );

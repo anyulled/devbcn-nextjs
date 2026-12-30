@@ -7,7 +7,7 @@ const mockCreateClient = jest.fn<() => Promise<SupabaseClient>>();
 const mockAssertAdmin = jest.fn<() => Promise<{ ok: true } | { ok: false; error: string }>>();
 
 jest.mock("@/lib/supabase/server", () => ({ createClient: () => mockCreateClient() }));
-jest.mock("@/lib/auth/portal-access", () => ({ assertGlobalAdmin: () => mockAssertAdmin() }));
+jest.mock("@/lib/social-planner/access", () => ({ assertSocialPlannerAdmin: () => mockAssertAdmin() }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 
 it("blocks slot media changes while a post needs reconciliation", async () => {

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionResult, SlotStatus, TriggerType } from "@/lib/shared/social-planner-types";
 import { findMilestoneCompositeOption, formatEditionDatesLabel } from "@/lib/shared/social-planner-milestones";
 import { swapSlotMediaAction } from "@/lib/social-planner/actions/posts";
-import { assertGlobalAdmin } from "@/lib/auth/portal-access";
+import { assertSocialPlannerAdmin } from "@/lib/social-planner/access";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
@@ -33,10 +33,12 @@ function getMilestoneCopy(slot: RegenerableSlot) {
     const phaseKey = slot.trigger_type === "cfp_end" ? `${slot.edition}:cfp:end` : slot.trigger_key;
     return findMilestoneCompositeOption(slot.edition, phaseKey);
   }
-  const daysRemaining = slot.facts_snapshot.daysRemaining;
+  const { categoryName, daysRemaining } = slot.facts_snapshot;
+  const category = typeof categoryName === "string" ? categoryName : "Current";
+  const days = typeof daysRemaining === "number" || typeof daysRemaining === "string" ? daysRemaining : "";
   return {
-    defaultHeadline: `${String(slot.facts_snapshot.categoryName ?? "Current")} tickets`,
-    defaultCta: daysRemaining === 0 ? "Ends today" : `${String(daysRemaining ?? "")} days left`,
+    defaultHeadline: `${category} tickets`,
+    defaultCta: daysRemaining === 0 ? "Ends today" : `${days} days left`,
   };
 }
 
@@ -62,7 +64,7 @@ export async function regenerateSlotImageAction(rawInput: { slotId: string }): P
   const parsed = slotIdSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid slot ID" };
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) return { ok: false, error: auth.error };
 
   const loaded = await loadRegenerableSlot(parsed.data.slotId);
