@@ -12,6 +12,7 @@ const mockAccess = jest.fn();
 
 jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
 jest.mock("@/lib/auth/portal-access", () => ({ getPortalAccess: () => mockAccess() }));
+jest.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: mockFrom }) }));
 jest.mock("@/lib/supabase/server", () => ({
   createClient: () => ({ from: mockFrom }),
   createRouteHandlerClient: () => ({ from: mockFrom }),
@@ -92,6 +93,33 @@ describe("sponsor offer writes", () => {
     expect(response.ok).toBe(true);
     expect(write.insert).toHaveBeenCalledWith(expect.objectContaining({ sponsor_id: sponsorId, date_posted: expect.any(String) }));
     expect(revalidateTag).toHaveBeenCalledWith("sponsors:2025", { expire: 0 });
+  });
+
+  it("honors a zero override even when the category allows offers", async () => {
+    mockFrom
+      .mockReturnValueOnce(query({ data: { edition: "2025", category_id: 1, max_job_offers_override: 0 } }))
+      .mockReturnValueOnce(query({ data: { max_job_offers: 2 } }))
+      .mockReturnValueOnce({ select: () => ({ eq: async () => ({ count: 0 }) }) });
+
+    const { POST: createOffer } = await import("@/app/api/sponsor/job-offers/route");
+    const response = await createOffer(request({ ...offer, sponsorId }));
+
+    expect(response.status).toBe(409);
+    expect(mockFrom).toHaveBeenCalledTimes(3);
+  });
+
+  it("returns a conflict when the database rejects a concurrent insert", async () => {
+    mockFrom
+      .mockReturnValueOnce(query({ data: { edition: "2025", category_id: 1, max_job_offers_override: 2 } }))
+      .mockReturnValueOnce(query({ data: { max_job_offers: 1 } }))
+      .mockReturnValueOnce({ select: () => ({ eq: async () => ({ count: 1 }) }) })
+      .mockReturnValueOnce(query({ error: { code: "23514", message: "Job offer limit reached" } }));
+
+    const { POST: createOffer } = await import("@/app/api/sponsor/job-offers/route");
+    const response = await createOffer(request({ ...offer, sponsorId }));
+
+    expect(response.status).toBe(409);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it("edits only the selected sponsor's offer and preserves its posting date", async () => {

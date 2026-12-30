@@ -1,82 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, type UseFormRegister, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
+import { adminSponsorSchema, getDefaultValues, parseQuotaOverride, type AdminSponsorValues } from "@/lib/shared/admin-sponsor-form";
 import type { AdminSponsorRecord } from "@/lib/admin/sponsors";
 import LogoUpload from "@/components/ui/LogoUpload";
 import { createClient } from "@/lib/supabase/client";
 import { ContactsSection } from "./ContactsSection";
 
-export const sponsorContactSchema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
-  name: z.string().trim().max(255, "Name is too long").optional().or(z.literal("")),
-});
-
-export type SponsorContact = z.infer<typeof sponsorContactSchema>;
-
-const adminSponsorSchema = z.object({
-  name: z.string().min(2, "Name is too short").max(255, "Name is too long"),
-  edition: z.string().min(4, "Edition is required").max(50, "Edition is too long"),
-  categoryId: z.number().int().positive("Choose a category"),
-  status: z.enum(["draft", "published", "needs_review"]),
-  internalOwnerUserId: z.string().uuid().optional().or(z.literal("")),
-  website: z.string().url("Invalid URL").optional().or(z.literal("")),
-  logo_url: z.string().optional(),
-  description: z.string().max(2000, "Description cannot exceed 2000 characters").optional().or(z.literal("")),
-  twitter: z.string().max(255).optional().or(z.literal("")),
-  linkedin: z.string().max(255).optional().or(z.literal("")),
-  bluesky: z.string().max(255).optional().or(z.literal("")),
-  instagram: z.string().max(255).optional().or(z.literal("")),
-  contacts: z.array(sponsorContactSchema),
-});
-
-export type AdminSponsorValues = z.infer<typeof adminSponsorSchema>;
+export type { AdminSponsorValues } from "@/lib/shared/admin-sponsor-form";
 
 interface AdminSponsorFormProps {
   sponsor: AdminSponsorRecord;
   categories: Array<{ id: number; name: string }>;
   ownerOptions: Array<{ userId: string; label: string }>;
   submitMode?: "create" | "edit";
+  previousSponsors?: Array<
+    Pick<AdminSponsorRecord, "id" | "name" | "edition" | "website" | "logo_url" | "description" | "twitter" | "linkedin" | "bluesky" | "instagram">
+  >;
 }
 
-function toInputValue(value: string | null | undefined) {
-  return value ?? "";
-}
-
-export function getContactDefaults(contacts: AdminSponsorFormProps["sponsor"]["contacts"]) {
-  return (
-    contacts
-      ?.filter((contact): contact is NonNullable<typeof contact> => typeof contact?.email === "string" && contact.email.trim().length > 0)
-      .map((contact) => ({
-        email: toInputValue(contact.email).trim(),
-        name: toInputValue(contact.name).trim(),
-      })) ?? []
-  );
-}
-
-function getDefaultValues(sponsor: AdminSponsorFormProps["sponsor"]): AdminSponsorValues {
-  return {
-    name: sponsor.name,
-    edition: sponsor.edition,
-    categoryId: sponsor.category_id ?? 0,
-    status: sponsor.status ?? "published",
-    internalOwnerUserId: toInputValue(sponsor.internal_owner_user_id),
-    website: toInputValue(sponsor.website),
-    logo_url: toInputValue(sponsor.logo_url),
-    description: toInputValue(sponsor.description),
-    twitter: toInputValue(sponsor.twitter),
-    linkedin: toInputValue(sponsor.linkedin),
-    bluesky: toInputValue(sponsor.bluesky),
-    instagram: toInputValue(sponsor.instagram),
-    contacts: getContactDefaults(sponsor.contacts),
-  };
-}
-
-function FieldError({ message }: { message?: string }) {
+function FieldError({ message }: Readonly<{ message?: string }>) {
   return message ? <p className="field-error">{message}</p> : null;
 }
 
@@ -86,13 +33,17 @@ function GeneralSection({
   logoUrl,
   onLogoChange,
   sponsorId,
-}: {
+  logoFile,
+  onFileChange,
+}: Readonly<{
   register: UseFormRegister<AdminSponsorValues>;
   errors: FieldErrors<AdminSponsorValues>;
   logoUrl?: string;
   onLogoChange: (url: string | null) => void;
   sponsorId: string | null;
-}) {
+  logoFile: File | null;
+  onFileChange: (file: File | null) => void;
+}>) {
   return (
     <>
       <div className="form-row">
@@ -124,8 +75,23 @@ function GeneralSection({
             />
           ) : (
             <div className="form-group">
-              <label>Company Logo</label>
-              <p className="text-muted mb-0">Save the sponsor first to enable logo uploads.</p>
+              <label htmlFor="new-logo">Company Logo</label>
+              <input
+                id="new-logo"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
+                ref={(input) => {
+                  if (input && !logoFile) input.value = "";
+                }}
+              />
+              <p className="text-muted mb-0">PNG, JPEG or WebP, up to 500 KB.</p>
+              {logoUrl && <img src={logoUrl} alt="Logo preview" width={120} />}
+              {logoUrl && (
+                <button type="button" className="action-button secondary" onClick={() => onFileChange(null)}>
+                  Remove logo
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -144,12 +110,12 @@ function GovernanceSection({
   errors,
   categories,
   ownerOptions,
-}: {
+}: Readonly<{
   register: UseFormRegister<AdminSponsorValues>;
   errors: FieldErrors<AdminSponsorValues>;
   categories: AdminSponsorFormProps["categories"];
   ownerOptions: AdminSponsorFormProps["ownerOptions"];
-}) {
+}>) {
   return (
     <div className="form-row">
       <div className="form-group flex-1">
@@ -163,6 +129,19 @@ function GovernanceSection({
           ))}
         </select>
         <FieldError message={errors.categoryId?.message} />
+      </div>
+      <div className="form-group flex-1">
+        <label htmlFor="maxJobOffersOverride">Job offer limit override</label>
+        <input
+          id="maxJobOffersOverride"
+          type="number"
+          min="0"
+          step="1"
+          placeholder="Category default"
+          {...register("maxJobOffersOverride", { setValueAs: parseQuotaOverride })}
+        />
+        <p className="text-muted mb-0">Leave blank to use the category limit.</p>
+        <FieldError message={errors.maxJobOffersOverride?.message} />
       </div>
       <div className="form-group flex-1">
         <label htmlFor="status">Status</label>
@@ -188,7 +167,7 @@ function GovernanceSection({
   );
 }
 
-function SocialSection({ register, errors }: { register: UseFormRegister<AdminSponsorValues>; errors: FieldErrors<AdminSponsorValues> }) {
+function SocialSection({ register, errors }: Readonly<{ register: UseFormRegister<AdminSponsorValues>; errors: FieldErrors<AdminSponsorValues> }>) {
   return (
     <div className="social-grid">
       <div className="form-group">
@@ -215,20 +194,38 @@ function SocialSection({ register, errors }: { register: UseFormRegister<AdminSp
   );
 }
 
-export default function AdminSponsorForm({ sponsor, categories, ownerOptions, submitMode = "edit" }: AdminSponsorFormProps) {
+function getSubmitLabel(isSubmitting: boolean, submitMode: "create" | "edit") {
+  if (isSubmitting) return "Saving...";
+  return submitMode === "create" ? "Create Sponsor" : "Save Sponsor";
+}
+
+export default function AdminSponsorForm({ sponsor, categories, ownerOptions, submitMode = "edit", previousSponsors = [] }: Readonly<AdminSponsorFormProps>) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [version, setVersion] = useState(sponsor.version);
+  const [cancelled, setCancelled] = useState(Boolean(sponsor.cancelled_at));
   const [logoUrl, setLogoUrl] = useState<string | undefined>(sponsor.logo_url ?? undefined);
   const [magicLinkStates, setMagicLinkStates] = useState<Record<string, { isSending: boolean; sendSuccess: boolean; sendError: string | null }>>({});
 
   const {
     register,
     control,
+    reset,
+    setValue,
+    watch,
     handleSubmit,
     formState: { errors },
   } = useForm<AdminSponsorValues>({ resolver: zodResolver(adminSponsorSchema), defaultValues: getDefaultValues(sponsor) });
+
+  useEffect(() => {
+    if (!logoFile) return;
+    const preview = URL.createObjectURL(logoFile);
+    setLogoUrl(preview);
+    return () => URL.revokeObjectURL(preview);
+  }, [logoFile]);
 
   const handleSendMagicLink = async (email: string) => {
     if (!sponsor.id) return;
@@ -248,9 +245,7 @@ export default function AdminSponsorForm({ sponsor, categories, ownerOptions, su
         setTimeout(
           () =>
             setMagicLinkStates((prev) => {
-              const { [contactId]: removedContact, ...remaining } = prev;
-              void removedContact;
-              return remaining;
+              return Object.fromEntries(Object.entries(prev).filter(([key]) => key !== contactId));
             }),
           3000
         );
@@ -260,26 +255,30 @@ export default function AdminSponsorForm({ sponsor, categories, ownerOptions, su
     }
   };
 
-  const onSubmit = async (values: AdminSponsorValues) => {
+  const onSubmit = async (values: AdminSponsorValues, nextCancelled = cancelled) => {
     setIsSubmitting(true);
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      const response = await fetch(submitMode === "create" ? "/api/admin/sponsors" : `/api/admin/sponsors/${sponsor.id}`, {
-        method: submitMode === "create" ? "POST" : "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, logo_url: logoUrl }),
-      });
+      const response = await submitSponsor(
+        submitMode,
+        sponsor.id,
+        { ...values, logo_url: logoFile ? "" : logoUrl, version, cancelled: nextCancelled },
+        logoFile
+      );
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
         throw new Error(payload?.error || "Failed to update sponsor");
       }
-      const payload = (await response.json()) as { sponsorId?: string };
+      const payload = (await response.json()) as { sponsorId?: string; version?: number };
       if (submitMode === "create" && payload.sponsorId) {
         router.push(`/admin/sponsors/${payload.sponsorId}`);
         router.refresh();
         return;
       }
+      if (payload.version !== undefined) setVersion(payload.version);
+      if (nextCancelled !== cancelled) setValue("status", "draft");
+      setCancelled(nextCancelled);
       setSuccessMessage("Sponsor updated successfully.");
       router.refresh();
     } catch (error) {
@@ -289,18 +288,73 @@ export default function AdminSponsorForm({ sponsor, categories, ownerOptions, su
     }
   };
 
+  const submitLabel = getSubmitLabel(isSubmitting, submitMode);
+  const edition = watch("edition");
+  const reusableSponsors = previousSponsors.filter((previous) => previous.edition < edition);
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="sponsor-form-container admin-sponsor-form">
+    <form onSubmit={handleSubmit((values) => onSubmit(values))} className="sponsor-form-container admin-sponsor-form">
       {errorMessage && <div className="error-alert">{errorMessage}</div>}
       {successMessage && <div className="success-alert">{successMessage}</div>}
-      <GeneralSection register={register} errors={errors} logoUrl={logoUrl} onLogoChange={(url) => setLogoUrl(url ?? undefined)} sponsorId={sponsor.id} />
+      {submitMode === "create" && reusableSponsors.length > 0 && (
+        <div className="form-group">
+          <label htmlFor="reuse-sponsor">Reuse a previous sponsor profile</label>
+          <select
+            id="reuse-sponsor"
+            defaultValue=""
+            onChange={(event) => {
+              const previous = previousSponsors.find((item) => item.id === event.target.value);
+              if (!previous) {
+                reset({ ...getDefaultValues(sponsor), edition });
+                setLogoFile(null);
+                setLogoUrl(undefined);
+                return;
+              }
+              reset({
+                ...getDefaultValues(sponsor),
+                edition,
+                name: previous.name,
+                website: previous.website ?? "",
+                logo_url: previous.logo_url ?? "",
+                description: previous.description ?? "",
+                twitter: previous.twitter ?? "",
+                linkedin: previous.linkedin ?? "",
+                bluesky: previous.bluesky ?? "",
+                instagram: previous.instagram ?? "",
+              });
+              setLogoFile(null);
+              setLogoUrl(previous.logo_url ?? undefined);
+            }}
+          >
+            <option value="">Start from scratch</option>
+            {reusableSponsors.map((previous) => (
+              <option key={previous.id} value={previous.id}>
+                {previous.name} ({previous.edition})
+              </option>
+            ))}
+          </select>
+          <p className="text-muted">Copies the profile and logo. Choose the category and add contacts for this edition.</p>
+        </div>
+      )}
+      <GeneralSection
+        logoFile={logoFile}
+        onFileChange={(file) => {
+          setLogoFile(file);
+          if (!file) setLogoUrl(undefined);
+        }}
+        register={register}
+        errors={errors}
+        logoUrl={logoUrl}
+        onLogoChange={(url) => setLogoUrl(url ?? undefined)}
+        sponsorId={sponsor.id}
+      />
       <GovernanceSection register={register} errors={errors} categories={categories} ownerOptions={ownerOptions} />
       <SocialSection register={register} errors={errors} />
       <ContactsSection
         control={control}
         register={register}
         errors={errors}
-        sponsorId={sponsor.id}
+        sponsorId={cancelled ? undefined : sponsor.id}
         magicLinkStates={magicLinkStates}
         onSendMagicLink={handleSendMagicLink}
       />
@@ -308,10 +362,24 @@ export default function AdminSponsorForm({ sponsor, categories, ownerOptions, su
         <Link href="/admin/sponsors" className="action-button secondary">
           Back to Sponsors
         </Link>
+        {submitMode === "edit" && (
+          <button type="button" className="action-button secondary" disabled={isSubmitting} onClick={handleSubmit((values) => onSubmit(values, !cancelled))}>
+            {cancelled ? "Restore sponsorship" : "Cancel sponsorship"}
+          </button>
+        )}
         <button type="submit" className="action-button primary" disabled={isSubmitting}>
-          {isSubmitting ? "Saving..." : submitMode === "create" ? "Create Sponsor" : "Save Sponsor"}
+          {submitLabel}
         </button>
       </div>
     </form>
   );
+}
+
+async function submitSponsor(mode: "create" | "edit", id: string, values: object, logoFile: File | null) {
+  if (mode === "edit")
+    return fetch(`/api/admin/sponsors/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
+  const body = new FormData();
+  body.set("payload", JSON.stringify(values));
+  if (logoFile) body.set("logo", logoFile);
+  return fetch("/api/admin/sponsors", { method: "POST", body });
 }

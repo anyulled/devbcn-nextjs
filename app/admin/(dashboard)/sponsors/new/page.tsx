@@ -1,54 +1,59 @@
+import { Suspense } from "react";
+import { CURRENT_EDITION } from "@/config/editions";
+import { notFound } from "next/navigation";
+import { getSponsorFormOptions } from "@/lib/admin/sponsor-options";
+import { assertGlobalAdmin } from "@/lib/auth/portal-access";
 import AdminSponsorForm from "@/components/admin/AdminSponsorForm";
-import { createEmptyAdminSponsor, getSelectedEdition, getUniqueEditions } from "@/lib/admin/sponsors";
+import { createEmptyAdminSponsor } from "@/lib/admin/sponsors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function AdminSponsorCreatePage({
+export default function AdminSponsorCreatePage(props: Readonly<{ searchParams: Promise<{ edition?: string }> }>) {
+  return (
+    <Suspense fallback={<p>Loading sponsor form...</p>}>
+      <AdminSponsorCreateContent {...props} />
+    </Suspense>
+  );
+}
+
+async function AdminSponsorCreateContent({
   searchParams,
 }: Readonly<{
   searchParams: Promise<{ edition?: string }>;
 }>) {
   const params = await searchParams;
   const supabase = await createClient();
+  if (!(await assertGlobalAdmin(supabase)).ok) notFound();
   const adminClient = createAdminClient();
 
-  const [{ data: editionsData }, { data: categories }, { data: roleRows }, { data: authUsersPage, error: authUsersError }] = await Promise.all([
-    supabase.from("sponsors").select("edition").order("edition", { ascending: false }),
-    supabase.from("sponsor_categories").select("id, name").order("name"),
-    supabase.from("user_roles").select("user_id").eq("role", "global_admin"),
-    adminClient.auth.admin.listUsers({
-      page: 1,
-      perPage: 100,
-    }),
+  const [{ data: previousSponsors, error: previousError }, { categories, ownerOptions }] = await Promise.all([
+    adminClient
+      .from("sponsors")
+      .select("id, name, edition, website, logo_url, description, twitter, linkedin, bluesky, instagram")
+      .is("cancelled_at", null)
+      .order("name"),
+    getSponsorFormOptions(adminClient),
   ]);
-
-  if (authUsersError) {
-    throw new Error(authUsersError.message);
-  }
-
-  const uniqueEditions = getUniqueEditions((editionsData || []).map((editionRow) => editionRow.edition));
-  const selectedEdition = getSelectedEdition(uniqueEditions, params.edition);
-  const adminUserIds = new Set((roleRows ?? []).map((row) => row.user_id).filter((userId): userId is string => typeof userId === "string"));
-
-  const ownerOptions = authUsersPage.users
-    .filter((user) => adminUserIds.has(user.id))
-    .map((user) => ({
-      userId: user.id,
-      label: user.email ? `${user.email}${user.user_metadata?.full_name ? ` (${user.user_metadata.full_name as string})` : ""}` : user.id,
-    }))
-    .sort((left, right) => left.label.localeCompare(right.label));
+  if (previousError) throw new Error("Cannot load previous sponsors", { cause: previousError });
+  const selectedEdition = params.edition ?? String(CURRENT_EDITION);
 
   return (
     <div className="admin-sponsor-detail-page">
       <div className="admin-content-header compact">
         <div>
           <h2>New Sponsor</h2>
-          <p className="subtitle">Create a sponsor record, set its governance fields, and assign initial portal contacts.</p>
+          <p className="subtitle">Add a logo and choose the sponsorship category. New sponsors start as drafts.</p>
         </div>
       </div>
 
       <div className="admin-card">
-        <AdminSponsorForm sponsor={createEmptyAdminSponsor(selectedEdition)} categories={categories ?? []} ownerOptions={ownerOptions} submitMode="create" />
+        <AdminSponsorForm
+          sponsor={createEmptyAdminSponsor(selectedEdition)}
+          categories={categories}
+          ownerOptions={ownerOptions}
+          previousSponsors={previousSponsors ?? []}
+          submitMode="create"
+        />
       </div>
     </div>
   );

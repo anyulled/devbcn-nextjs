@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getAdminRedirectPath, getPortalAccess } from "@/lib/auth/portal-access";
+import { canAccessSocialPlanner } from "@/lib/social-planner/access";
 import { createClient } from "@/lib/supabase/server";
 import "@/styles/admin.scss";
 
@@ -50,11 +51,13 @@ export default async function AdminLayout({
                 <i className="fas fa-briefcase"></i> Job Offers
               </Link>
             </li>
-            <li>
-              <Link href="/admin/social-planner">
-                <i className="fas fa-calendar-alt"></i> Social Planner
-              </Link>
-            </li>
+            {canAccessSocialPlanner(access) && (
+              <li>
+                <Link href="/admin/social-planner">
+                  <i className="fas fa-calendar-alt"></i> Social Planner
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
 

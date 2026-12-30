@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
-import { createClient } from "@/lib/supabase/server";
+import { getSponsorJobOfferLimit } from "@/lib/shared/sponsor-job-quota";
+import { activeSponsor } from "@/lib/auth/active-sponsor";
 
 interface JobOffer {
   id: string;
@@ -64,37 +64,12 @@ function JobOffersTable({
 }
 
 export default async function SponsorJobOffersPage() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/sponsor/login");
-  }
-
-  // Get the sponsor linked to this user
-  const { data: sponsorUsers } = await supabase
-    .from("sponsor_users")
-    .select("sponsor:sponsors(id, name, edition, category_id)")
-    .eq("user_id", user.id)
-    .single();
-
-  const sponsorData = (sponsorUsers as unknown as { sponsor: unknown })?.sponsor;
-  const sponsor = (Array.isArray(sponsorData) ? sponsorData[0] : sponsorData) as { id: string; edition: string; category_id: string };
-
-  if (!sponsor) {
-    redirect("/admin");
-  }
+  const { supabase, sponsor } = await activeSponsor();
 
   // Fetch job offers for this sponsor
   const { data: jobOffers, error } = await supabase.from("job_offers").select("*").eq("sponsor_id", sponsor.id).order("created_at", { ascending: false });
 
-  // Fetch category limits
-  const { data: category } = await supabase.from("sponsor_categories").select("max_job_offers").eq("id", sponsor.category_id).single();
-
-  const maxOffers = category?.max_job_offers || 0;
+  const maxOffers = getSponsorJobOfferLimit(sponsor.max_job_offers_override, sponsor.category?.max_job_offers);
   const currentCount = jobOffers?.length || 0;
   const canAddMore = currentCount < maxOffers;
   const usagePercentage = maxOffers > 0 ? Math.min(100, (currentCount / maxOffers) * 100) : 0;

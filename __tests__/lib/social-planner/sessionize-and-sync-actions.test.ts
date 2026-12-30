@@ -14,9 +14,9 @@ jest.mock("next/server", () => {
   return { __esModule: true, ...actual, after: (fn: () => unknown) => mockAfter(fn) };
 });
 
-jest.mock("@/lib/auth/portal-access", () => ({
+jest.mock("@/lib/social-planner/access", () => ({
   __esModule: true,
-  assertGlobalAdmin: () => mockAssertGlobalAdmin(),
+  assertSocialPlannerAdmin: () => mockAssertGlobalAdmin(),
 }));
 
 jest.mock("@/lib/supabase/server", () => ({

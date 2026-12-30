@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 
-import { assertGlobalAdmin } from "@/lib/auth/portal-access";
+import { assertSocialPlannerAdmin } from "@/lib/social-planner/access";
 import type { ActionResult, BufferTagMappings, EditorialTheme, PostCategory, SocialNetwork } from "@/lib/shared/social-planner-types";
 import {
   fetchBufferCategoryHistory,
@@ -101,6 +101,16 @@ function mergeAutoDetectedTagMappings(existing: BufferTagMappings | null, tags: 
   return Object.fromEntries(entries) as BufferTagMappings;
 }
 
+async function addEditorialTag(organizationId: string, name: string, color: string, resolvedTags: BufferTagSummary[], warnings: string[]): Promise<void> {
+  try {
+    resolvedTags.push(await createBufferTag(organizationId, name, color));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown Buffer error";
+    console.error(`[Settings Action] Could not create Buffer editorial tag ${name}:`, message);
+    warnings.push(`${name}: ${message}`);
+  }
+}
+
 async function ensureEditorialTags(
   organizationId: string,
   tags: BufferTagSummary[],
@@ -121,24 +131,12 @@ async function ensureEditorialTags(
     if (!definition) continue;
     const [, name, color] = definition;
 
-    try {
-      resolvedTags.push(await createBufferTag(organizationId, name, color));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown Buffer error";
-      console.error(`[Settings Action] Could not create Buffer editorial tag ${name}:`, message);
-      warnings.push(`${name}: ${message}`);
-    }
+    await addEditorialTag(organizationId, name, color, resolvedTags, warnings);
   }
 
   for (const [theme, name, color] of EDITORIAL_THEME_TAGS) {
     if (mappedCategories.has(theme) || resolvedTags.some((tag) => matchesEditorialThemeTag(theme, tag.name))) continue;
-    try {
-      resolvedTags.push(await createBufferTag(organizationId, name, color));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown Buffer error";
-      console.error(`[Settings Action] Could not create Buffer editorial tag ${name}:`, message);
-      warnings.push(`${name}: ${message}`);
-    }
+    await addEditorialTag(organizationId, name, color, resolvedTags, warnings);
   }
 
   return { tags: resolvedTags, warnings };
@@ -250,7 +248,7 @@ export async function updateSettingsAction(rawInput: {
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -360,7 +358,7 @@ async function syncChannelDirectoryAndHistory(
 
 export async function listBufferTagsAction(): Promise<ActionResult<BufferTagsDiscoveryResult>> {
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -435,7 +433,7 @@ async function performBufferDirectoryAndHistorySync(supabase: SupabaseClient): P
 
 export async function syncBufferDirectoryAndHistoryAction(): Promise<ActionResult<SyncBufferDirectoryResult>> {
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }

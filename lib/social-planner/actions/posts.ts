@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { assertGlobalAdmin } from "@/lib/auth/portal-access";
+import { assertSocialPlannerAdmin } from "@/lib/social-planner/access";
 import type { ActionResult, AiProvider, PostCategory, PostStatus, SocialNetwork } from "@/lib/shared/social-planner-types";
 import { generateChannelCopy, linkSupersededCopyLog } from "@/lib/social-planner/ai-copy";
 import {
@@ -72,7 +72,7 @@ export async function updatePostAction(rawInput: {
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -89,7 +89,7 @@ export async function discardPostAction(rawInput: { postId: string }): Promise<A
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -162,7 +162,7 @@ export async function discardSlotAction(rawInput: { slotId: string }): Promise<A
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -214,7 +214,7 @@ export async function swapSlotMediaAction(rawInput: { slotId: string; mediaAsset
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -308,7 +308,7 @@ export async function regeneratePostAction(rawInput: {
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -334,7 +334,7 @@ export async function approvePostAction(rawInput: { postId: string; content?: st
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -363,7 +363,7 @@ export async function approveSlotAction(rawInput: { slotId: string }): Promise<A
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }
@@ -393,7 +393,7 @@ export async function reconcilePostAction(rawInput: { postId: string }): Promise
   }
 
   const supabase = await createClient();
-  const auth = await assertGlobalAdmin(supabase);
+  const auth = await assertSocialPlannerAdmin(supabase);
   if (!auth.ok) {
     return { ok: false, error: auth.error };
   }

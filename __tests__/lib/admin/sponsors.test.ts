@@ -14,10 +14,10 @@ describe("admin sponsors edition filtering", () => {
     expect(getSelectedEdition(["2026", "2025", "2024"], "2025")).toBe("2025");
   });
 
-  it("builds a new admin sponsor with published status and the selected edition", () => {
+  it("builds a new admin sponsor with draft status and the selected edition", () => {
     expect(createEmptyAdminSponsor("2026")).toMatchObject({
       edition: "2026",
-      status: "published",
+      status: "draft",
       contacts: [],
       name: "",
     });

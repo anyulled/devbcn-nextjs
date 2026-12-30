@@ -12,7 +12,7 @@ const mockSwap =
 const mockGenerate = jest.fn<(input: Record<string, unknown>) => Promise<{ asset: { id: string } }>>();
 
 jest.mock("@/lib/supabase/server", () => ({ createClient: () => mockCreateClient() }));
-jest.mock("@/lib/auth/portal-access", () => ({ assertGlobalAdmin: () => mockAssertAdmin() }));
+jest.mock("@/lib/social-planner/access", () => ({ assertSocialPlannerAdmin: () => mockAssertAdmin() }));
 jest.mock("@/lib/social-planner/actions/posts", () => ({ swapSlotMediaAction: (input: { slotId: string; mediaAssetId: string }) => mockSwap(input) }));
 jest.mock("@/lib/social-planner/ai-image", () => ({ generateMilestoneComposite: (_client: unknown, input: Record<string, unknown>) => mockGenerate(input) }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));

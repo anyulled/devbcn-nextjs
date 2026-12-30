@@ -12,6 +12,7 @@ jest.mock("@/lib/supabase/admin", () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
+          is: jest.fn().mockReturnThis(),
           eq: mockEqStatus,
           in: mockInStatus,
         }),
