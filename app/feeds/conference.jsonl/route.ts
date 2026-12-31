@@ -5,6 +5,7 @@ import { getTalks } from "@/hooks/useTalks";
 import { applyEditionCacheLife, DEFAULT_EDITION_CACHE_LIFE, getSessionizeTag, getSponsorsTag } from "@/lib/revalidate";
 import { generateConferenceOverviewSchema, generateEducationEventSchema, generateOrganizationSchema, generatePersonSchema } from "@/lib/shared/jsonld";
 import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
+import { PUBLIC_API_CACHE_CONTROL } from "@/lib/server/public-api-guards";
 import { cacheTag } from "next/cache";
 
 async function getConferenceFeed(): Promise<string> {
@@ -38,7 +39,9 @@ async function getConferenceFeed(): Promise<string> {
 
 export async function GET(): Promise<Response> {
   try {
-    return new Response(await getConferenceFeed(), { headers: { "Content-Type": "application/x-jsonlines; charset=utf-8" } });
+    return new Response(await getConferenceFeed(), {
+      headers: { "Content-Type": "application/x-jsonlines; charset=utf-8", "Cache-Control": PUBLIC_API_CACHE_CONTROL },
+    });
   } catch (error) {
     console.error("Failed to build conference schema feed", error);
     return new Response("Conference information is temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });

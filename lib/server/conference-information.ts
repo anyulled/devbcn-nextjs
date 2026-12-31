@@ -1,7 +1,9 @@
 import { CURRENT_EDITION, getEditionConfig, isValidEditionYear } from "@/config/editions";
 import { getSpeakers } from "@/hooks/useSpeakers";
 import { getTalks } from "@/hooks/useTalks";
+import { applyEditionCacheLife, DEFAULT_EDITION_CACHE_LIFE, getSessionizeTag, getSponsorsTag } from "@/lib/revalidate";
 import { getSponsorsForEdition } from "@/lib/supabase/public-queries";
+import { cacheTag } from "next/cache";
 
 export const CONFERENCE_DATA_SECTIONS = ["event", "tickets", "speakers", "talks", "sponsors"] as const;
 export type ConferenceDataSection = (typeof CONFERENCE_DATA_SECTIONS)[number];
@@ -11,8 +13,14 @@ export function isConferenceDataSection(value: string): value is ConferenceDataS
   return conferenceDataSectionSet.has(value);
 }
 
-export async function getConferenceData(section: ConferenceDataSection, year: string = CURRENT_EDITION): Promise<unknown> {
-  if (!isValidEditionYear(year)) throw new RangeError("Unknown conference edition");
+async function getCachedConferenceData(section: ConferenceDataSection, year: string): Promise<unknown> {
+  "use cache";
+  applyEditionCacheLife(year, DEFAULT_EDITION_CACHE_LIFE);
+  if (section === "speakers" || section === "talks") {
+    cacheTag(getSessionizeTag(year));
+  } else if (section === "sponsors") {
+    cacheTag(getSponsorsTag(year));
+  }
   const edition = getEditionConfig(year);
   switch (section) {
     case "event":
@@ -55,4 +63,9 @@ export async function getConferenceData(section: ConferenceDataSection, year: st
     case "sponsors":
       return { year, sponsors: await getSponsorsForEdition(year, { strict: true }) };
   }
+}
+
+export async function getConferenceData(section: ConferenceDataSection, year: string = CURRENT_EDITION): Promise<unknown> {
+  if (!isValidEditionYear(year)) throw new RangeError("Unknown conference edition");
+  return getCachedConferenceData(section, year);
 }

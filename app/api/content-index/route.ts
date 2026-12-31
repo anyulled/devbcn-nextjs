@@ -1,6 +1,9 @@
 import { getEditionConfig, isValidEditionYear } from "@/config/editions";
 import { getSpeakers } from "@/hooks/useSpeakers";
 import { getTalks } from "@/hooks/useTalks";
+import { hasOnlyAllowedQueryParams, PUBLIC_API_CACHE_CONTROL } from "@/lib/server/public-api-guards";
+
+const ALLOWED_QUERY_PARAMS = new Set(["year", "kind"]);
 
 function isHiddenContent(year: string, kind: "speakers" | "talks"): boolean {
   const edition = getEditionConfig(year);
@@ -11,8 +14,10 @@ export async function GET(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const year = params.get("year") ?? "";
   const kind = params.get("kind");
-  if (!isValidEditionYear(year) || (kind !== "speakers" && kind !== "talks")) return Response.json({ error: "Invalid request" }, { status: 400 });
-  const headers = { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=30" };
+  if (!hasOnlyAllowedQueryParams(params, ALLOWED_QUERY_PARAMS) || !isValidEditionYear(year) || (kind !== "speakers" && kind !== "talks")) {
+    return Response.json({ error: "Invalid request" }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  }
+  const headers = { "Cache-Control": PUBLIC_API_CACHE_CONTROL };
   if (isHiddenContent(year, kind)) return Response.json({ ids: [] }, { headers });
   try {
     const ids =
