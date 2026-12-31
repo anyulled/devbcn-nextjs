@@ -106,7 +106,7 @@ describe("Markdown page representations", () => {
     expect(body).toContain("50-minute talks (including Q&A)");
     expect(body).toContain("20-minute lightning talks (including Q&A)");
     expect(body).toContain("Maximum 2 proposals per speaker");
-    expect(body).toContain("18 unique reviewers across 6 tracks");
+    expect(body).toContain("13 unique reviewers across 6 tracks");
     expect(body).toContain("### AI Engineering");
     expect(body).toContain("### AI Product Building");
     expect(body).not.toContain("workshop");

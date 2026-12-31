@@ -42,7 +42,7 @@ describe("2027 CFP page", () => {
     expect(edition2027.tracks).toBe(EXPECTED_TRACKS.join(" | "));
     expect(cfpData2027[2].members).toBe(cfpData2027[3].members);
     expect(cfpData2027[3].id).toBe("ai-product-building");
-    expect(countUniqueCfpMembers(cfpData2027)).toBe(18);
+    expect(countUniqueCfpMembers(cfpData2027)).toBe(13);
 
     jest.setSystemTime(startDay.getTime() - 1000);
     const { default: CfpPage } = await loadPage();
@@ -60,7 +60,7 @@ describe("2027 CFP page", () => {
     const leadershipHeading = within(committeeRegion).getByRole("heading", { level: 3, name: "Leadership" });
     expect(cloudHeading.closest("li")).toHaveTextContent("L5");
     expect(leadershipHeading.closest("li")).toHaveTextContent("L6");
-    expect(screen.getByText("18 reviewers")).toBeInTheDocument();
+    expect(screen.getByText("13 reviewers")).toBeInTheDocument();
   });
 
   it("renders every track and all committee members with shared AI reviewers and accessible social links", async () => {
