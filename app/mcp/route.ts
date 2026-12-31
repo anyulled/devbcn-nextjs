@@ -3,10 +3,20 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { searchConference } from "@/lib/server/conference-search";
 import { CONFERENCE_DATA_SECTIONS, getConferenceData } from "@/lib/server/conference-information";
+import { readBoundedBody } from "@/lib/server/public-api-guards";
 
 export async function POST(request: Request): Promise<Response> {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return new Response("Forbidden origin", { status: 403 });
+  const rawBody = await readBoundedBody(request);
+  if (!rawBody.ok) {
+    return new Response("Payload Too Large", { status: 413, headers: { "Cache-Control": "no-store" } });
+  }
+  const boundedRequest = new Request(request.url, {
+    method: request.method,
+    headers: request.headers,
+    body: rawBody.text,
+  });
   const server = new McpServer({ name: "com.devbcn/conference", version: "1.0.0" });
   server.registerTool(
     "conference_information",
@@ -47,5 +57,5 @@ export async function POST(request: Request): Promise<Response> {
   );
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
-  return transport.handleRequest(request);
+  return transport.handleRequest(boundedRequest);
 }

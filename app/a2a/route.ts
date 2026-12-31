@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { searchConference } from "@/lib/server/conference-search";
+import { parseJsonSafely, readBoundedBody } from "@/lib/server/public-api-guards";
 
 const requestSchema = z.object({
   jsonrpc: z.literal("2.0"),
@@ -19,10 +20,14 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request): Promise<Response> {
-  const body: unknown = await request.json().catch((error: unknown) => {
-    console.error("Invalid JSON request", error);
-    return null;
-  });
+  const rawBody = await readBoundedBody(request);
+  if (!rawBody.ok) {
+    return Response.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request body too large" } },
+      { status: 413, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const body = parseJsonSafely(rawBody.text);
   const parsed = requestSchema.safeParse(body);
   if (!parsed.success) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } }, { status: 400 });
   try {
