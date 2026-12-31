@@ -75,6 +75,14 @@
   }
 }
 
+.d-none {
+  display: none !important;
+}
+
+.d-block {
+  display: block !important;
+}
+
 @media (width >= 992px) {
   .col-lg-3 {
     flex: 0 0 auto;
@@ -98,12 +106,4 @@
   .d-lg-none {
     display: none !important;
   }
-}
-
-.d-none {
-  display: none !important;
-}
-
-.d-block {
-  display: block !important;
 }
