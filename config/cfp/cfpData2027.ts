@@ -59,12 +59,6 @@ export const cfpData2027: CfpTrack[] = [
     id: "2684b568-2836-4713-99af-643f8a4d7972",
     members: [
       {
-        name: "Carles Nuñez",
-        twitter: "https://twitter.com/carlesnunez",
-        linkedIn: "https://www.linkedin.com/in/carles-nunez-tomeo/",
-        photo: "/assets/img/all-images/cfp/carles_nunez.jpg",
-      },
-      {
         name: "Iago Lastra",
         photo: "/assets/img/all-images/cfp/iago.png",
         twitter: "https://twitter.com/iagolast",
@@ -98,20 +92,9 @@ export const cfpData2027: CfpTrack[] = [
         twitter: "https://x.com/raelga",
       },
       {
-        name: "Ana Carmona",
-        photo: "/assets/img/all-images/cfp/ana_carmona.jpg",
-        twitter: "https://twitter.com/nhan_bcn",
-        linkedIn: "https://www.linkedin.com/in/ana-carmona-ag?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=ios_app",
-      },
-      {
         name: "Aurelie Vache",
         linkedIn: "https://www.linkedin.com/in/aurelievache/",
         photo: "/assets/img/all-images/cfp/aurelie_vache.jpg",
-      },
-      {
-        name: "Diana Todea",
-        linkedIn: "https://www.linkedin.com/in/diana-todea-b2a79968/",
-        photo: "/assets/img/all-images/cfp/diana_todea.jpg",
       },
     ],
   },
@@ -129,17 +112,6 @@ export const cfpData2027: CfpTrack[] = [
         name: "Raquel Dominguez",
         photo: "/assets/img/all-images/cfp/raquel-andujar.jpg",
         linkedIn: "https://www.linkedin.com/in/raqueldominguezandujar/",
-      },
-      {
-        name: "Angels Gilabert",
-        linkedIn: "https://www.linkedin.com/in/angelsgilabertviciana/",
-        photo: "/assets/img/all-images/cfp/angels-gilabert.jpg",
-      },
-      {
-        name: "Julio Cesar",
-        photo: "/assets/img/all-images/cfp/julio_cesar.jpg",
-        linkedIn: "https://www.linkedin.com/in/juliocesarperezarques/",
-        twitter: "https://twitter.com/jcesarperez",
       },
     ],
   },
