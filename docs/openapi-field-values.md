@@ -116,15 +116,17 @@ Field constraints: `externalId` is 1–255 characters, `edition` matches `^20[0-
 
 ### Status codes
 
-| Code | Meaning                                              |
-| ---- | ---------------------------------------------------- |
-| 200  | Success                                              |
-| 400  | Invalid request, query or body                       |
-| 401  | Invalid credential                                   |
-| 404  | Not found                                            |
-| 409  | Mapping or version conflict                          |
-| 422  | Invalid category or sponsorship                      |
-| 503  | Integration unavailable (secrets missing or invalid) |
+| Code | Meaning                                                                  |
+| ---- | ------------------------------------------------------------------------ |
+| 200  | Success                                                                  |
+| 201  | Sponsorship created (`POST /api/v1/sponsorships` with outcome `created`) |
+| 400  | Invalid request, query or body                                           |
+| 401  | Invalid credential                                                       |
+| 404  | Not found                                                                |
+| 409  | Mapping or version conflict                                              |
+| 422  | Invalid category or sponsorship                                          |
+| 500  | Database operation failed                                                |
+| 503  | Integration unavailable (secrets missing or invalid)                     |
 
 ## Known gaps
 
