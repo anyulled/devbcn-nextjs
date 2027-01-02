@@ -10,11 +10,28 @@ const edition = z.string().regex(/^20\d{2}$/);
 const name = z.string().trim().min(2).max(255);
 const categoryId = z.number().int().positive();
 const version = z.number().int().positive();
+const contact = z
+  .object({
+    name: z.string().trim().max(255).optional(),
+    email: z.string().trim().max(255).email().toLowerCase(),
+  })
+  .strict();
+const contacts = z.array(contact).refine((items) => new Set(items.map((item) => item.email)).size === items.length, {
+  message: "Duplicate contact emails are not allowed",
+});
 export const createSchema = z
-  .object({ externalId: identifier, edition, name, categoryId, sponsorId: z.string().uuid().optional(), version: version.optional() })
+  .object({
+    externalId: identifier,
+    edition,
+    name,
+    categoryId,
+    sponsorId: z.string().uuid().optional(),
+    version: version.optional(),
+    contacts: contacts.optional(),
+  })
   .strict()
   .refine((value) => Boolean(value.sponsorId) === Boolean(value.version));
-export const updateSchema = z.object({ externalId: identifier, edition, name, categoryId, version }).strict();
+export const updateSchema = z.object({ externalId: identifier, edition, name, categoryId, version, contacts: contacts.optional() }).strict();
 export const cancelSchema = z.object({ externalId: identifier, edition, version }).strict();
 
 function invalidSecrets(read: string | undefined, write: string | undefined): boolean {
@@ -126,7 +143,17 @@ export async function categories(): Promise<Response> {
     return failure(error);
   }
 }
-type Mutation = { externalId: string; edition: string; name?: string; categoryId?: number; sponsorId?: string; version?: number; cancelled?: boolean };
+type ContactInput = { name?: string; email: string };
+type Mutation = {
+  externalId: string;
+  edition: string;
+  name?: string;
+  categoryId?: number;
+  sponsorId?: string;
+  version?: number;
+  cancelled?: boolean;
+  contacts?: ContactInput[];
+};
 function mutationResponse(result: { outcome: string; sponsor_id: string | null; version: number | null }, editionValue: string): Response {
   if (["conflict", "version_conflict"].includes(result.outcome)) return Response.json({ error: result.outcome }, { status: 409 });
   if (result.outcome === "not_found") return Response.json({ error: "Not found" }, { status: 404 });
@@ -138,18 +165,22 @@ function mutationResponse(result: { outcome: string; sponsor_id: string | null; 
     { status: result.outcome === "created" ? 201 : 200 }
   );
 }
+function rpcParams(payload: Mutation, operation: "create" | "update" | "cancel") {
+  return {
+    p_external_id: payload.externalId,
+    p_edition: payload.edition,
+    p_expected_version: payload.version ?? null,
+    p_sponsor_id: payload.sponsorId ?? null,
+    p_name: payload.name ?? null,
+    p_category_id: payload.categoryId ?? null,
+    p_cancelled: payload.cancelled ?? false,
+    p_operation: operation,
+    p_contacts: payload.contacts ?? null,
+  };
+}
 export async function mutate(payload: Mutation, operation: "create" | "update" | "cancel" = "create"): Promise<Response> {
   try {
-    const { data, error } = await createAdminClient().rpc("upsert_crm_sponsorship", {
-      p_external_id: payload.externalId,
-      p_edition: payload.edition,
-      p_expected_version: payload.version ?? null,
-      p_sponsor_id: payload.sponsorId ?? null,
-      p_name: payload.name ?? null,
-      p_category_id: payload.categoryId ?? null,
-      p_cancelled: payload.cancelled ?? false,
-      p_operation: operation,
-    });
+    const { data, error } = await createAdminClient().rpc("upsert_crm_sponsorship", rpcParams(payload, operation));
     if (error?.code === "23505") return Response.json({ error: "conflict" }, { status: 409 });
     if (error) return failure(error);
     const parsed = z
@@ -163,6 +194,28 @@ export async function mutate(payload: Mutation, operation: "create" | "update" |
   }
 }
 
+type ExistingSponsorRow = {
+  name: string;
+  category_id: number | null;
+  cancelled_at: string | null;
+};
+function existingMutationPayload(id: string, data: ExistingSponsorRow, payload: Omit<Mutation, "sponsorId">, cancel: boolean): Mutation {
+  if (cancel) {
+    return {
+      ...payload,
+      sponsorId: id,
+      name: data.name,
+      categoryId: data.category_id ?? undefined,
+      cancelled: true,
+      contacts: undefined,
+    };
+  }
+  return {
+    ...payload,
+    sponsorId: id,
+    cancelled: Boolean(data.cancelled_at),
+  };
+}
 export async function mutateExisting(id: string, payload: Omit<Mutation, "sponsorId">, cancel = false): Promise<Response> {
   try {
     const { data, error } = await createAdminClient()
@@ -175,16 +228,7 @@ export async function mutateExisting(id: string, payload: Omit<Mutation, "sponso
     if (!data.crm_external_id || data.crm_external_id !== payload.externalId || data.edition !== payload.edition) {
       return Response.json({ error: "conflict" }, { status: 409 });
     }
-    return mutate(
-      {
-        ...payload,
-        sponsorId: id,
-        name: cancel ? data.name : payload.name,
-        categoryId: cancel ? data.category_id : payload.categoryId,
-        cancelled: cancel || Boolean(data.cancelled_at),
-      },
-      cancel ? "cancel" : "update"
-    );
+    return mutate(existingMutationPayload(id, data, payload, cancel), cancel ? "cancel" : "update");
   } catch (error) {
     return failure(error);
   }

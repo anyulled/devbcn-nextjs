@@ -98,13 +98,13 @@ Cancelled sponsorships (`cancelledAt` not null) are hidden from the public site 
 
 Bodies are strict: unknown properties return `400`.
 
-| Endpoint                                | Required fields                                          | Optional                                               |
-| --------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
-| `POST /api/v1/sponsorships`             | `externalId`, `edition`, `name`, `categoryId`            | `sponsorId` and `version`, which must be sent together |
-| `PATCH /api/v1/sponsorships/{id}`       | `externalId`, `edition`, `name`, `categoryId`, `version` | none                                                   |
-| `POST /api/v1/sponsorships/{id}/cancel` | `externalId`, `edition`, `version`                       | none                                                   |
+| Endpoint                                | Required fields                                          | Optional                                                                 |
+| --------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `POST /api/v1/sponsorships`             | `externalId`, `edition`, `name`, `categoryId`            | `contacts`, plus `sponsorId` and `version` (which must be sent together) |
+| `PATCH /api/v1/sponsorships/{id}`       | `externalId`, `edition`, `name`, `categoryId`, `version` | `contacts`                                                               |
+| `POST /api/v1/sponsorships/{id}/cancel` | `externalId`, `edition`, `version`                       | none                                                                     |
 
-Field constraints: `externalId` is 1–255 characters, `edition` matches `^20[0-9]{2}$`, `name` is 2–255 characters, `categoryId` is an integer ≥ 1 that must exist, `sponsorId` is a UUID, and `version` is an integer ≥ 1 equal to the current version.
+Field constraints: `externalId` is 1–255 characters, `edition` matches `^20[0-9]{2}$`, `name` is 2–255 characters, `categoryId` is an integer ≥ 1 that must exist, `sponsorId` is a UUID, `version` is an integer ≥ 1 equal to the current version, and `contacts` is an optional array of `{ email, name? }` where `email` is a valid email (max 255 characters, trimmed and lowercased, unique within the array) and `name` is an optional string (max 255 characters, trimmed).
 
 ### Mutation response
 

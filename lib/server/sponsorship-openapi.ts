@@ -3,6 +3,16 @@ const id = { type: "string", format: "uuid" };
 const version = { type: "integer", minimum: 1 };
 const common = { externalId: string, edition: { type: "string", pattern: "^20[0-9]{2}$" } };
 const fields = { ...common, name: string, categoryId: { type: "integer", minimum: 1 } };
+const contact = {
+  type: "object",
+  additionalProperties: false,
+  required: ["email"],
+  properties: {
+    name: { type: "string", maxLength: 255 },
+    email: { type: "string", format: "email", maxLength: 255 },
+  },
+};
+const contacts = { type: "array", items: contact };
 const body = (properties: object, required: string[], dependentRequired?: object) => ({
   required: true,
   content: {
@@ -95,7 +105,7 @@ export const sponsorshipOpenApi = {
       security,
       description:
         "Create idempotently by externalId and edition, or explicitly link an existing sponsor with sponsorId and version. Requires write credential.",
-      requestBody: body({ ...fields, sponsorId: id, version }, ["externalId", "edition", "name", "categoryId"], {
+      requestBody: body({ ...fields, sponsorId: id, version, contacts }, ["externalId", "edition", "name", "categoryId"], {
         sponsorId: ["version"],
         version: ["sponsorId"],
       }),
@@ -114,7 +124,7 @@ export const sponsorshipOpenApi = {
       security,
       parameters: [idParameter],
       description: "Requires write credential and current version.",
-      requestBody: body({ ...fields, version }, ["externalId", "edition", "name", "categoryId", "version"]),
+      requestBody: body({ ...fields, version, contacts }, ["externalId", "edition", "name", "categoryId", "version"]),
       responses: { ...responses, "200": mutationSuccess },
     },
   },
