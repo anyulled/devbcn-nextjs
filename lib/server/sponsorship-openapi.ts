@@ -12,7 +12,12 @@ const body = (properties: object, required: string[], dependentRequired?: object
 const readiness = {
   type: "object",
   required: ["logo", "website", "contactConfigured", "publication"],
-  properties: { logo: { type: "boolean" }, website: { type: "boolean" }, contactConfigured: { type: "boolean" }, publication: string },
+  properties: {
+    logo: { type: "boolean" },
+    website: { type: "boolean" },
+    contactConfigured: { type: "boolean" },
+    publication: { type: "string", enum: ["draft", "published", "needs_review"] },
+  },
 };
 const sponsorship = {
   type: "object",
